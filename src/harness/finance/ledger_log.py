@@ -1,11 +1,12 @@
 """The ledger's history: what portfolio.yaml used to say, and the evidence for each change.
 
-portfolio.yaml holds what is true now. How it got there lives here, in three tables:
+portfolio.yaml holds what is true now. How it got there lives here, in four tables:
 
   fills    one row per buy applied by `log-fill`: the fill, and the holding before and after.
   syncs    one row per change made against a broker screen (a balance, a NAV, an order placed or
            cancelled), as the sentence that was written at the time.
   grades   one row per day a fund's proxy estimate was checked against its published NAV.
+  bank_edits  one row per projections-bank entry written by `bank apply`: the entry before and after.
 
 The rows live in the shared history database (`harness.history_store`), which is never committed:
 after every write the whole history is exported as JSON lines beside the portfolio file
@@ -75,7 +76,20 @@ class GradeRow(_Row):
     miss_pp: float | None = None  # |estimate − actual|, in percentage points
 
 
-ROW_TYPES: tuple[type[_Row], ...] = (FillRow, SyncRow, GradeRow)
+class BankEditRow(_Row):
+    """One projections-bank entry written by `bank apply`: the entry before and after."""
+
+    table = "bank_edits"
+
+    ts: str = ""
+    symbol: str = ""
+    artifact: str = ""  # the research file the new entry came from
+    ruling: str = ""  # the stated reason, when the screen note or the EPS basis changed
+    before: dict[str, Any] = Field(default_factory=dict)  # empty for a new name
+    after: dict[str, Any] = Field(default_factory=dict)
+
+
+ROW_TYPES: tuple[type[_Row], ...] = (FillRow, SyncRow, GradeRow, BankEditRow)
 
 
 class Ledger(Store):

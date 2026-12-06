@@ -15,6 +15,11 @@ const status = (over: Partial<PocketStatus> = {}): PocketStatus => ({
 });
 
 describe("groupEntries", () => {
+  it("keeps a runner notice as its own row, apart from messages and errors", () => {
+    const items = groupEntries([e(1, "notice", "this is a new conversation"), e(2, "user", "Hello"), e(3, "assistant", "Hi.")]);
+    expect(items.map((i) => i.kind)).toEqual(["notice", "user", "assistant"]);
+  });
+
   it("folds tool calls, results and refusals between messages into one steps row", () => {
     const items = groupEntries([
       e(1, "user", "price?"),

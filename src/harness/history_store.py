@@ -6,6 +6,9 @@ rewrites its export in full, and `rebuild` reproduces its tables from that expor
 checkout has its history: a read that finds the export and none of the store's rows rebuilds first.
 
 A store is declared by subclassing `Row` once per table and passing those types to `Store`.
+
+A store of operational measurements (many small rows, of no use to a reader of the corpus) passes no
+export path: its rows live in the database only.
 """
 
 from __future__ import annotations
@@ -46,7 +49,7 @@ def _json_fields(row_type: type[Row]) -> list[str]:
 
 
 class Store:
-    def __init__(self, db_path: Path, export_path: Path, row_types: Sequence[type[Row]]) -> None:
+    def __init__(self, db_path: Path, export_path: Path | None, row_types: Sequence[type[Row]]) -> None:
         self.db_path = db_path
         self.export_path = export_path
         self.row_types = tuple(row_types)
@@ -58,7 +61,7 @@ class Store:
         with closing(sqlite3.connect(self.db_path)) as conn:
             conn.row_factory = sqlite3.Row
             self._create(conn)
-            if restore and self.export_path.exists() and self._is_empty(conn):
+            if restore and self.export_path and self.export_path.exists() and self._is_empty(conn):
                 self._load_export(conn)
                 conn.commit()
             yield conn
@@ -96,6 +99,13 @@ class Store:
             conn.execute(f"UPDATE {row.table} SET {sets} WHERE id = ?", [*self._values(row, names), row.id])  # noqa: S608
         self.export()
 
+    def delete(self, row_type: type[Row], where: str, params: Sequence[Any] = ()) -> int:
+        """Delete the rows of one table that match `where`, then rewrite the export. Returns the count."""
+        with self._connect() as conn, conn:
+            count = conn.execute(f"DELETE FROM {row_type.table} WHERE {where}", list(params)).rowcount  # noqa: S608
+        self.export()
+        return count
+
     @staticmethod
     def _values(row: Row, names: list[str]) -> list[Any]:
         return [
@@ -113,6 +123,8 @@ class Store:
 
     def export(self) -> None:
         """Write every row as one JSON line (`{"table": …, …}`), tables in a fixed order, oldest first."""
+        if self.export_path is None:
+            return
         lines = [
             json.dumps({"table": row.table, **row.model_dump()}, ensure_ascii=False)
             for row_type in self.row_types
@@ -126,12 +138,15 @@ class Store:
     def rebuild(self) -> int:
         """Replace this store's tables with the export's contents. Returns the number of rows loaded.
         Other stores' tables in the same database are left alone."""
+        if self.export_path is None:
+            return 0
         with self._connect(restore=False) as conn, conn:
             for table in self._by_table:
                 conn.execute(f"DELETE FROM {table}")  # noqa: S608
             return self._load_export(conn)
 
     def _load_export(self, conn: sqlite3.Connection) -> int:
+        assert self.export_path is not None
         count = 0
         for line in self.export_path.read_text(encoding="utf-8").splitlines():
             if line.strip():
@@ -144,8 +159,16 @@ class Store:
 
     def all[R: Row](self, row_type: type[R]) -> list[R]:
         """Every row of one table, oldest first."""
+        return self.select(row_type)
+
+    def select[R: Row](self, row_type: type[R], where: str = "", params: Sequence[Any] = ()) -> list[R]:
+        """The rows of one table that match `where` (a SQL condition over its columns, values passed
+        in `params`), oldest first. With no condition, every row."""
+        clause = f" WHERE {where}" if where else ""
         with self._connect() as conn:
-            found = conn.execute(f"SELECT * FROM {row_type.table} ORDER BY id").fetchall()  # noqa: S608
+            found = conn.execute(
+                f"SELECT * FROM {row_type.table}{clause} ORDER BY id", list(params)  # noqa: S608
+            ).fetchall()
         json_fields = _json_fields(row_type)
         rows = []
         for record in found:

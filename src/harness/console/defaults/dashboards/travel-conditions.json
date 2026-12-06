@@ -236,14 +236,25 @@
       },
       "refresh": "local30m",
       "span": 4,
-      "value_path": "days",
+      "value_path": "rows",
       "prefix": null,
       "suffix": null,
       "signed": null,
       "title_path": "location",
       "symbols": [],
       "symbols_from": null,
-      "columns": [],
+      "columns": [
+        "day",
+        "date",
+        "sky",
+        "high",
+        "low",
+        "feels",
+        "rain",
+        "gusts",
+        "uv",
+        "daylight"
+      ],
       "tickers": [],
       "rows": 1,
       "layout": null
@@ -286,6 +297,26 @@
       "tickers": [],
       "rows": 1,
       "layout": null
+    },
+    {
+      "id": "trips",
+      "title": "At the destination — trips in the next 60 days",
+      "kind": "tripconditions",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "travel",
+          "trip-conditions",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local30m",
+      "span": 4,
+      "rows": 3
     },
     {
       "id": "reports",

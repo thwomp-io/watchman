@@ -36,6 +36,7 @@ GROUPS: dict[str, str] = {
     "pocket": "harness.pocket.cli:app",  # the read-only phone chat with an agent
     "places": "harness.places.cli:app",  # local place search
     "calibration": "harness.calibration.cli:app",  # scored predictions
+    "probe": "harness.probe.cli:app",  # availability and latency of the install's own HTTP services
 }
 
 

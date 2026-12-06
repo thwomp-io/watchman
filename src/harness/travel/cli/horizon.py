@@ -60,8 +60,15 @@ def nudge(
     )
     nudges = result["nudges"]
     if as_json:
+        from harness.travel.destinations import pricer_for_settings
+
+        pricer = pricer_for_settings()  # what the reports on file say each card's trip costs
         payload = {
-            "nudges": [n.model_dump(mode="json") | {"line": n.line} for n in nudges],
+            "nudges": [
+                n.model_dump(mode="json")
+                | {"line": n.line, "price": pricer.price(n.slug, n.window.start, n.window.end)}
+                for n in nudges
+            ],
             "skipped": result["skipped"],
             "note": result["note"],
             "lanes": result["lanes"],

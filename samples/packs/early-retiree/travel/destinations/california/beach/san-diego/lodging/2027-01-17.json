@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-12-02",
+ "location": "San Diego, California",
+ "check_in": "2027-01-17",
+ "check_out": "2027-01-20",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Meridian Inn (sample)",
+   "hotel_class": 4,
+   "rating": 4.3,
+   "reviews": 2606,
+   "price_per_night": 213,
+   "total": 639,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Marigold Lodge (sample)",
+   "hotel_class": 4,
+   "rating": 4.5,
+   "reviews": 4038,
+   "price_per_night": 309,
+   "total": 927,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Harbor Hotel (sample)",
+   "hotel_class": 4,
+   "rating": 4.8,
+   "reviews": 3567,
+   "price_per_night": 548,
+   "total": 1644,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Cypress Lodge (sample)",
+   "hotel_class": 5,
+   "rating": 4.4,
+   "reviews": 2174,
+   "price_per_night": 766,
+   "total": 2298,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Saguaro Inn (sample)",
+   "hotel_class": 5,
+   "rating": 4.4,
+   "reviews": 3337,
+   "price_per_night": 1154,
+   "total": 3462,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

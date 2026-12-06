@@ -62,7 +62,8 @@ for the verb that answers the question — you rarely need more than one or two 
   `concentration` / `allocation` (current vs. target), `unwind` (a concentration-diversification /
   sell-planning surface), `holdings` (the held book appraised through the projections lens).
 - **Registries written by the user's loop, read back:** `scorecards` (graded earnings prints — the
-  Prints tab), `projections` (scenario-grid bands from the params registry — the Projections tab),
+  Prints tab), `projections` (scenario-grid bands from the params registry — the Projections tab's Growth view; its
+  Defensive view is `defensive`, a roster graded on bad days from price history),
   `gates` (upcoming prints + macro events inside a horizon — the Plans tab's countdown board). These
   are read-only views of judgment the user recorded at grade/research time; never author them from
   a live feed.

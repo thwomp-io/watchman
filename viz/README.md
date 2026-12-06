@@ -1,54 +1,54 @@
-# viz/ — D3 → static-SVG renderer (quarantined Node subproject)
+# viz — the static diagram renderer
 
-The visualization layer for the toolkit. **Quarantined JS toolchain**: a self-contained Node
-project the Python side shells out to. Python never imports JS; it calls `node render.js` and reads
-the SVG back. Keeps the JS deps out of the Python (uv) toolchain.
+A small Node project that turns JSON into SVG with D3. The Python engine shells out to it
+(`src/harness/viz.py`) and reads the file back; Python never imports JavaScript, and the JavaScript
+dependencies stay out of the Python toolchain.
 
-## Bootstrap (one-time)
+## Set up
 
 ```sh
-cd viz && npm install        # installs d3 + jsdom (node_modules is gitignored)
+cd viz && npm install        # d3 and jsdom; needs Node on PATH
 ```
-Requires **Node on PATH** (`brew install node`). The Python bridge (`src/harness/viz.py`)
-errors clearly if Node or the renderer is missing.
+
+The Python bridge says so plainly when Node or the renderer is missing.
 
 ## How it works
 
 ```
 node render.js <type> <data.json> <out.svg>
 ```
-- Builds an SVG **server-side** using D3 (`d3-selection`/`scale`/`time`/`shape`) against a jsdom DOM,
-  then serializes `<svg>.outerHTML` to a standalone `.svg` file.
-- **Static SVG by design** — renders as a standalone SVG, version-controlled and diffable. NOT
-  interactive HTML. If interactivity is ever wanted, that's a separate artifact — revisit deliberately.
-- Normally invoked via the Python `hn <lane> viz` CLI (finance / career / travel) / `make_diagram` MCP tool (which preps the data +
-  writes into `{doc}/visuals/`), not by hand.
 
-## Diagram types (a sample — the full map is `RENDERERS` in `render.js`, 18 types)
+- It builds the SVG with D3 against a jsdom document and writes a standalone file: version-controlled,
+  diffable, no script inside.
+- You rarely call it by hand. `hn <lane> viz` and the `make_diagram` MCP tool prepare the data and write
+  the result beside the document that uses it.
+- Each type here has an interactive twin in the web console (`bus-app/src/`), drawn from the same JSON.
+  This renderer is the one for documents and docs.
 
-- **`timeline`** — date-window day-grid; weekend shading; per-day event chips by lane; legend.
-- **`schedule`** — compact day-planner: day columns × time-of-day axis; hour gridlines; **data-driven
-  availability bands** (`d.availability`; default = a sample weekday/weekend availability pattern); time-positioned
-  item blocks; optional ambient **`markers` rail** above the grid (awareness, not blocks).
-- **`schedule-bank`** — `schedule` **plus an options-bank panel** below the grid (`d.bank`), grouped +
-  color-dotted by lane to match the grid. Shares the `paintGrid` painter with `schedule` (so they never
-  drift); `schedule` calls `paintGrid` only, `schedule-bank` calls `paintGrid` + `paintBank`.
-- **`radial`** — drive-time map: home at center; sqrt-spaced rings = travel time; options by bearing;
-  indoor/outdoor coloring.
-- **`compare`** — radar/spider: candidates × qualitative axes as overlaid translucent polygons (the
-  diverge-pool decision view). Data: `{axes, candidates:[{label, values}], max?}`. Reuses `makeSvg`.
+## Diagram types
 
-### Adding a type
-1. Write `function renderMyType(root, d) { … }` (append a `<svg>` to `root`; reuse `parseDay`,
-   `isWeekend`, `truncate`, `fmtClock`).
-2. Register it in `RENDERERS` (top of `render.js`).
-3. Add the string to `KNOWN_TYPES` in `src/harness/viz.py`.
-4. **Always eyeball** the output: `qlmanage -t -s 1600 -o /tmp out.svg` → inspect the PNG. Structural
-   validation (element counts) is NOT enough — a `d3.timeDay.range` start-ceil off-by-one once shifted
-   every date by +1 day and *only the visual* caught it. Floor day-ranges to local midnight.
+Twenty, registered in the `RENDERERS` map at the top of `render.js`. A few:
 
-## Gotchas
-- `parseDay` uses **noon-local** to avoid TZ rollover; `d3.timeDay.range` **ceils** its start to the
-  next midnight, so floor first (`d3.timeDay.floor`) or you silently drop day 0.
-- Top-level `render()` runs before `const` helpers defined below it would initialize — keep shared
-  helpers as **hoisted `function` declarations**, not `const` arrows.
+| Type | What it draws |
+|---|---|
+| `timeline` | A date window as a day grid: weekend shading, event chips per day by lane, a legend |
+| `schedule` | A day planner: day columns against a time axis, availability bands from the data, items at their times, an optional markers rail above the grid |
+| `schedule-bank` | `schedule` plus an options panel below the grid, grouped and colored by lane. Both share one grid painter, so they cannot drift |
+| `radial` | A drive-time map: home at the center, rings spaced by the square root of travel time, options by bearing |
+| `compare` | A radar chart: candidates as overlaid polygons across qualitative axes |
+
+### Add a type
+
+1. Write `function renderMyType(root, d) { … }`. Append one `<svg>` to `root`, and reuse `parseDay`,
+   `isWeekend`, `truncate` and `fmtClock`.
+2. Register it in `RENDERERS`.
+3. Add the name to `KNOWN_TYPES` in `src/harness/viz.py`.
+4. Rasterize the output and look at it (`rsvg-convert -w 1600 out.svg -o out.png`). Counting elements is
+   not enough: a date-range off-by-one once shifted every day by one, and only the picture showed it.
+
+## Two traps
+
+- `parseDay` uses local noon so a time zone cannot roll the date. `d3.timeDay.range` rounds its start
+  up to the next midnight, so floor it first (`d3.timeDay.floor`) or day zero disappears.
+- `render()` runs at the top of the file, before any `const` helper below it exists. Shared helpers
+  are hoisted `function` declarations, not `const` arrows.

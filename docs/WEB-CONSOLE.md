@@ -27,10 +27,8 @@ uv run hn bus serve --console --ui bus-app/dist
   cleartext, so a wildcard bind also puts that token on whatever wifi segment the node sits on. A
   node reaches its own overlay address too, so local tooling (screenshot tooling, health probes)
   can use it instead of loopback.
-- Changing `--host` in a launchd plist needs a **bootout + bootstrap** (`launchctl bootout gui/$UID/<label>`
-  then `launchctl bootstrap gui/$UID <plist>`) — `kickstart -k` restarts the *loaded* definition and
-  keeps the old arguments. If bootstrap returns `Input/output error` right after the bootout, wait a
-  couple of seconds and retry; the unload is asynchronous.
+- Under macOS launchd, a changed argument such as `--host` takes effect only after `launchctl bootout`
+  and `bootstrap`; `kickstart -k` restarts the loaded definition with its old arguments.
 - Open `http://<host>:8787/`. The page prompts for the token on first visit and remembers it.
 
 ## The token
@@ -121,6 +119,20 @@ The intended private-mesh deploy (no port-forwarding, nothing public):
 Both flags or neither — half a TLS pair is a config error, never a silent plain-HTTP fallback. The
 token model is unchanged: TLS is transport privacy; the bearer token stays the auth.
 
+## Compression and caching
+
+The server does both itself, with or without TLS, so a phone on a relayed mesh path downloads the
+console once and small:
+
+| What | Policy |
+|---|---|
+| Text responses (the page, script, styles, JSON) of 1 KB or more | gzip, for a client that sends `Accept-Encoding: gzip`. Images, fonts and event streams are never compressed. |
+| Files under `assets/` (named by a hash of their content) | `Cache-Control: public, max-age=31536000, immutable`: fetched once per build. |
+| Everything else in the console's directory (`index.html`, `sw.js`, the manifest, icons) | `Cache-Control: no-cache`: the browser asks each time and gets a 304 when nothing changed, so a new deploy shows on the next load. |
+| `Strict-Transport-Security` | Sent only when the server terminates TLS itself: `max-age=2592000` (30 days), this host only, no `includeSubDomains`. |
+
+A reverse proxy in front should leave compression to one side or the other, not both.
+
 ## What it can and can't do
 
 The web console is **read-only by default**. The RPC door serves the console's read commands
@@ -130,6 +142,15 @@ enables them.
 
 A fresh machine gets the full console: the engine ships the built-in dashboards and seeds any missing
 tab into `~/.config/harness/dashboards/` on first load. A file there overrides its default.
+
+Two things a dashboard file can say beyond its widgets:
+
+- **Views.** A widget may name a `view`. A tab whose widgets name two or more shows a toggle (Projections
+  has Growth and Defensive) and runs one view's widgets at a time.
+- **Parameters.** A command widget may declare `params` (a `ticker`, `number` or `int`, each with a
+  default, the numeric ones with `min` and `max`) and use `{name}` inside a `--flag=…` argument. A
+  viewer's value is accepted only for a declared name and only after the door checks it against the
+  declaration, so a control on a dashboard can never add a flag, a path or a second argument.
 
 It serves the corpus of the operator who launched it. To try the console without a corpus, run the
 sealed demo:

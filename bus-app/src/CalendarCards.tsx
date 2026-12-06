@@ -7,7 +7,7 @@
 
 import { useNav } from "./nav";
 import type { CalendarCard, PlanningCalendar } from "./generated/contracts";
-import { Cover } from "./TripPicker";
+import { Cover, datePlate } from "./TripPicker";
 
 export type CalendarData = PlanningCalendar;
 
@@ -39,7 +39,7 @@ export default function CalendarCards({ data }: { data: CalendarData }) {
         return (
           <button key={c.slug} type="button" className={`cal-card kind-${c.kind}`}
                   onClick={() => open(c)} title={`${c.title} — open on the ${c.kind === "trip" ? "Trips" : "Visits"} tab`}>
-            <Cover path={c.cover} />
+            <Cover path={c.cover} plate={datePlate(c.start)} />
             <span className="cal-card-body">
               <span className="cal-card-top">
                 <em className={`cal-kind cal-kind-${c.kind}`}>{c.kind}</em>

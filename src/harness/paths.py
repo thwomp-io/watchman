@@ -29,6 +29,14 @@ def cache_file(*parts: str) -> Path:
     return harness_cache_dir().joinpath(*parts)
 
 
+def launch_agents_dir() -> Path:
+    """`HARNESS_LAUNCH_AGENTS_DIR` if set (expanded), else `~/Library/LaunchAgents`: where the
+    operator's scheduled-job files are installed. Read-only here (the timers roll-up looks for a job
+    that is installed and not loaded)."""
+    env = os.environ.get("HARNESS_LAUNCH_AGENTS_DIR", "").strip()
+    return Path(env).expanduser() if env else Path.home() / "Library" / "LaunchAgents"
+
+
 def harness_config_dir() -> Path:
     """`HARNESS_CONFIG_DIR` if set (expanded), else `~/.config/harness` — the user-config home
     (.env, dashboards, the browser profile the career fill runs under). Resolved at call time.

@@ -19,6 +19,7 @@ from harness.travel.models import (
     PriceInsight,
 )
 from harness.travel.providers.base import ProviderError
+from harness.travel.providers.serpapi_client import SerpApiSearch
 
 _FLIGHT_NUM_IATA = re.compile(r"^([A-Z0-9]{2})\s")
 
@@ -33,26 +34,14 @@ def _carrier_iata(flight_number: str | None) -> str | None:
     return m.group(1) if m else None
 
 
-class SerpApiFlightProvider:
+class SerpApiFlightProvider(SerpApiSearch):
     name = "serpapi"
+    what = "Google Flights"
 
     def __init__(self, api_key: str | None, avoid_iata: list[str] | None = None) -> None:
-        self._api_key = api_key
+        super().__init__(api_key)
         self._avoid_iata = avoid_iata or []
-        self.search_count = 0
         self.last_insight: PriceInsight | None = None  # from the most recent search (economy = "is it high")
-
-    # --- seam for tests: override to feed canned JSON instead of hitting the network ---
-    def _raw_search(self, params: dict[str, Any]) -> dict[str, Any]:
-        if not self._api_key:
-            raise ProviderError(
-                "SERPAPI_KEY is not set — cannot run a live Google Flights search."
-            )
-        import serpapi  # imported lazily so unit tests need no network/SDK auth
-
-        client = serpapi.Client(api_key=self._api_key)
-        self.search_count += 1
-        return dict(client.search(params))
 
     def _params(
         self, origin: str, query: FlightQuery, *, travel_class: int | None = None

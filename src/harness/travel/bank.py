@@ -126,6 +126,7 @@ class TripEntry(BaseModel):
     restaurants: int
     photos: int
     scheduled: int
+    options: int = 0  # candidates in the trip's option bank (options.json)
     live: bool
     phase: Literal["live", "someday", "past"] = "live"  # someday = a parked idea
 
@@ -543,21 +544,31 @@ def build_bank(trip: Trip, vault_root: Path, kind: BankKind | None = None) -> Vi
     )
 
 
+def has_content(folder: Path) -> bool:
+    """A bank, a schedule with items, or an option bank: anything a Visits/Trips widget shows."""
+    from harness.travel.options import has_options
+
+    sched = _read_json(folder / "schedule.json")
+    scheduled = isinstance(sched, dict) and any(isinstance(i, dict) for i in sched.get("items") or [])
+    return scheduled or has_bank(folder) or has_options(folder)
+
+
 def resolve_visit(
     trips: list[Trip], vault_root: Path, slug: str | None = None, scope: str = "visit"
 ) -> Trip | None:
-    """`slug` picks that trip or visit (any status, any kind); otherwise the soonest LIVE one of
-    `scope` ("visit" | "trip") whose folder carries a bank — the Planning radar's ordering."""
+    """`slug` picks that trip or visit (any status, any kind); otherwise the default every widget on
+    the Visits/Trips tab shares with its picker: the soonest LIVE one of `scope` ("visit" | "trip")
+    whose folder carries anything (`has_content`), else the most recent past one that does. One rule
+    for every widget, so a tab on "auto" shows one trip, not one per widget."""
     if slug:
         return next((t for t in trips if t.slug == slug), None)
     visits = [t for t in trips if t.kind == scope]
     live = sorted((t for t in visits if is_live(t.status)), key=lambda t: t.sort_date)
     past = sorted((t for t in visits if t.status in DONE_STATUSES), key=lambda t: t.sort_date, reverse=True)
-    # nothing upcoming carries a bank yet → the most recent past one that does
     for t in live + past:
         doc = vault_root / t.doc
         # folder-note visits only: a flat visit's parent is visits/ itself
-        if doc.parent.name == t.slug and has_bank(doc.parent):
+        if doc.parent.name == t.slug and has_content(doc.parent):
             return t
     return None
 
@@ -578,5 +589,5 @@ __all__ = [
     "GALLERY_DIR", "BankGroup", "BankItem", "TripBanks", "TripEntry", "VisitBank", "bank_kind",
     "build_bank", "empty_bank",
     "borrow_gallery", "gallery_files", "gallery_index", "has_bank", "maps_search", "name_words",
-    "parse_outings", "parse_restaurants", "resolve_visit", "slugify",
+    "has_content", "parse_outings", "parse_restaurants", "resolve_visit", "slugify",
 ]

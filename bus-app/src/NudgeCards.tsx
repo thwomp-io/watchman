@@ -11,6 +11,7 @@
 // component breakdown inline (the touch-first read); the footer lists the windows the engine
 // skipped (family time, trips already on the calendar) so its restraint is visible.
 
+import { ageText, STALE_DAYS } from "./Destinations";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import DocPopup from "./DocPopup";
@@ -49,6 +50,30 @@ export interface Nudge {
   image?: string; // the destination note's first embedded image — the card thumb
   in_decision?: boolean; // also a candidate on the open trip decision's radar
   line: string;
+  // what the reports on file say this trip costs for its window; absent on older payloads
+  price?: NudgePrice;
+}
+
+export interface NudgePrice {
+  fare: { origin: string; price: number; nonstop: boolean; age_days: number | null; researched: string | null } | null;
+  lodging: { low: number; high: number; basis: number; age_days: number | null } | null;
+  nights: number | null;
+  total: number | null;
+}
+
+/** "HOM $967 nonstop · hotels $309–$1,168 a night · 1 day old", or "no price yet". Never a guess. */
+export function priceLine(p: NudgePrice | undefined): { text: string; stale: boolean; none: boolean } {
+  if (!p || (!p.fare && !p.lodging)) return { text: "no price yet", stale: false, none: true };
+  const usd = (n: number) => `$${n.toLocaleString()}`;
+  const bits: string[] = [];
+  if (p.fare) bits.push(`${p.fare.origin} ${usd(p.fare.price)} ${p.fare.nonstop ? "nonstop" : "1-stop"}`);
+  if (p.lodging) {
+    bits.push(p.lodging.low === p.lodging.high ? `hotel ${usd(p.lodging.low)} a night`
+      : `hotels ${usd(p.lodging.low)}–${usd(p.lodging.high)} a night`);
+  }
+  const age = Math.max(p.fare?.age_days ?? 0, p.lodging?.age_days ?? 0);
+  bits.push(ageText(age));
+  return { text: bits.join(" · "), stale: age > STALE_DAYS, none: false };
 }
 
 export interface NudgeData {
@@ -258,6 +283,10 @@ export default function NudgeCards({ data }: { data: NudgeData }) {
                         {chip && <em className="nudge-lw">{chip}</em>}
                       </span>
                       <span className="nudge-reason">{n.reason}</span>
+                      {lane !== "family" && (() => {
+                        const p = priceLine(n.price);
+                        return <span className={`nudge-price${p.none ? " none" : ""}${p.stale ? " stale" : ""}`}>{p.text}</span>;
+                      })()}
                     </button>
                     {lane !== "family" && n.components.length > 0 && (
                       <>

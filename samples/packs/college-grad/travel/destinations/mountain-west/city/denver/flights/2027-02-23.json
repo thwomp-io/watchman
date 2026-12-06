@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-11-30",
+ "origins": [
+  "AUS"
+ ],
+ "dest_iata": "DEN",
+ "depart": "2027-02-23",
+ "return": "2027-02-26",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "AUS",
+ "fares": [
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 227,
+   "stops": 1,
+   "duration_min": 277,
+   "airline": "Skyward",
+   "aircraft": "A320",
+   "depart_time": "2027-02-23 11:30",
+   "arrive_time": "2027-02-23 15:37"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 291,
+   "stops": 0,
+   "duration_min": 143,
+   "airline": "Skyward",
+   "aircraft": "A320",
+   "depart_time": "2027-02-23 08:45",
+   "arrive_time": "2027-02-23 10:23"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "first",
+   "price": 733,
+   "stops": 0,
+   "duration_min": 127,
+   "airline": "Skyward",
+   "aircraft": "A320",
+   "depart_time": "2027-02-23 06:15",
+   "arrive_time": "2027-02-23 08:07"
+  }
+ ]
+}

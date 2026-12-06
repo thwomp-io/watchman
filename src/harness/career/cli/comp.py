@@ -14,6 +14,10 @@ from rich.table import Table
 from harness.career.cli.common import console
 from harness.career.config import get_settings, role_hunt_root
 from harness.errors import HarnessError, UsageError
+from harness.jobs import Job, unattended
+
+# The feed keeps its own per-slug log beside the cache; a run that cannot start is a bus event.
+LADDERS_JOB = Job(id="ladders", lane="career", label="Ladder refresh")
 
 
 def _ladder_feed(
@@ -305,10 +309,12 @@ def comp(
         raise UsageError(f"unknown --source {source!r}: levels | blind")
     root = role_hunt_root(get_settings())
     if refresh_stale:
-        _ladder_feed(
-            root, limit=limit, include_pool=pool, dry_run=dry_run, notify=notify, commit=commit,
-            as_json=as_json,
-        )
+        # in timer mode a refresh that cannot run reaches the bus, then exits non-zero
+        with unattended(LADDERS_JOB, report=notify):
+            _ladder_feed(
+                root, limit=limit, include_pool=pool, dry_run=dry_run, notify=notify, commit=commit,
+                as_json=as_json,
+            )
         return
     if all_cached:
         _show_cached_ladders(root, as_json=as_json)

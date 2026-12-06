@@ -37,6 +37,10 @@
 .chat-msg { display: flex; flex-direction: column; max-width: 86%; }
 .chat-msg.chat-user { align-self: flex-end; align-items: flex-end; }
 .chat-msg.chat-assistant, .chat-msg.chat-error { align-self: flex-start; align-items: flex-start; }
+/* a line from the runner itself, not a message: centered, quiet, no bubble */
+.chat-msg.chat-notice { align-self: center; align-items: center; max-width: 100%; }
+.chat-notice .chat-bubble { background: none; border: 0; padding: 2px 8px; font-size: 11px; color: var(--ink-dim);
+  text-align: center; }
 .chat-bubble { padding: 8px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5;
   overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 .chat-bubble p { margin: 0; white-space: pre-wrap; }

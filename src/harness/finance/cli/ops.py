@@ -18,10 +18,14 @@ from harness.errors import HarnessError
 from harness.finance.cli.common import console, finance_service, money_short, signed
 from harness.finance.config.settings import get_settings
 from harness.finance.watch import Section
+from harness.jobs import Job, log_line, publish_note, unattended
 from harness.viz import KNOWN_TYPES, VizError, render_diagram
 
 if TYPE_CHECKING:
     from harness.finance.pulse import OpenOrderStatus, PulseReport
+
+
+PULSE_JOB = Job(id="finance.pulse", lane="finance", label="Market pulse", log="pulse.log")
 
 
 def _publish_to_bus(rep: PulseReport) -> str:
@@ -36,7 +40,7 @@ def _publish_to_bus(rep: PulseReport) -> str:
     _news = rep.digest.fresh_news if rep.digest else []
     catalysts = [it for it in _news if it.symbol and it.source != "sec.gov"]
     filtered = list(rep.digest.filtered_news) if rep.digest else []
-    if rep.quiet and not catalysts and not filtered:
+    if rep.quiet and not catalysts and not filtered and not rep.notices:
         return ""
     link_note = ""
     if catalysts:
@@ -60,7 +64,6 @@ def _publish_to_bus(rep: PulseReport) -> str:
         except Exception as e:  # noqa: BLE001 — resolution is a nicety; publishing must go on
             link_note = f"links ERROR: {e}"
     try:
-        from harness.bus.service import BusService
         from harness.finance.events import events_from_catalysts, events_from_pulse
         from harness.finance.research import resolve_research_dir
 
@@ -68,19 +71,19 @@ def _publish_to_bus(rep: PulseReport) -> str:
         # renders payload.ref as a "go to →" jump to the stock's newest report.
         tracker = get_settings().tracker_path
         ref_dirs: dict[str, str] = {}
-        for sym in {f.symbol for f in rep.flags} | {it.symbol for it in catalysts}:
+        flagged = {f.symbol for f in [*rep.flags, *rep.notices]}
+        for sym in flagged | {it.symbol for it in catalysts}:
             d = resolve_research_dir(sym, tracker, set())
             if d.is_dir():
                 ref_dirs[sym] = str(d.relative_to(tracker))
 
         drafts = events_from_pulse(rep, ref_dirs) + events_from_catalysts(catalysts + filtered, ref_dirs)
-        results = BusService().publish_many(drafts)
-        published = sum(1 for r in results if r.status == "published")
-        note = (f"bus: {published} published, {len(results) - published} dup "
-                f"({len(catalysts)} catalyst, {len(filtered)} filtered)")
-        return f"{note} · {link_note}" if link_note else note
-    except Exception as e:  # noqa: BLE001 — standing loop must survive any bus failure
+    except Exception as e:  # noqa: BLE001 — standing loop must survive a failure to build the events
         return f"bus ERROR: {e}"
+    note = publish_note(drafts)
+    if not note.startswith("bus ERROR"):
+        note += f" ({len(catalysts)} catalyst, {len(filtered)} filtered)"
+    return f"{note} · {link_note}" if link_note else note
 
 
 def _pulse_notify(rep: PulseReport, bus_note: str = "") -> None:
@@ -93,13 +96,11 @@ def _pulse_notify(rep: PulseReport, bus_note: str = "") -> None:
     fallback so delivery never regresses below today's (imperfect) baseline."""
     import json
     import subprocess
-    from datetime import datetime
 
     from harness.bus.store import harness_state_dir
 
     state_dir = harness_state_dir()  # HARNESS_STATE_DIR-sealed (a sandbox pulse never writes the real log)
     state_dir.mkdir(parents=True, exist_ok=True)
-    log = state_dir / "pulse.log"
     flag_state = state_dir / "pulse-flags.json"
 
     today = date.today().isoformat()
@@ -111,14 +112,17 @@ def _pulse_notify(rep: PulseReport, bus_note: str = "") -> None:
             seen = {}
     seen_today = set(seen.get(today, []))
 
-    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     if rep.quiet:
-        line = f"{stamp} quiet"
+        line = "quiet"
+        if rep.notices:  # logged and published, never a banner
+            line += f" · {len(rep.notices)} bank notice(s): " + ", ".join(n.symbol for n in rep.notices)
+            if bus_note:
+                line += f" [{bus_note}]"
     else:
         keys = [f"{f.kind}:{f.symbol}" for f in rep.flags]
         fresh = [f for f, k in zip(rep.flags, keys, strict=True) if k not in seen_today]
         msgs = "; ".join(f.message for f in rep.flags)
-        line = f"{stamp} {len(rep.flags)} flag(s) ({len(fresh)} new): {msgs}"
+        line = f"{len(rep.flags)} flag(s) ({len(fresh)} new): {msgs}"
         if bus_note:
             line += f" [{bus_note}]"
         if fresh:
@@ -129,8 +133,7 @@ def _pulse_notify(rep: PulseReport, bus_note: str = "") -> None:
                 ["osascript", "-e", script], check=False, capture_output=True, timeout=10
             )
         flag_state.write_text(json.dumps({today: sorted(seen_today | set(keys))}))
-    with log.open("a") as f:
-        f.write(line + "\n")
+    log_line(PULSE_JOB, line)
 
 
 def pulse(
@@ -145,10 +148,11 @@ def pulse(
     """Market pulse: watch digest + open-GTC trap distances + DETERMINISTIC flags
     (day-move / trap-proximity / print-soon; thresholds in portfolio.yaml `pulse:`). Quiet days say
     quiet — the cron consumer notifies on flags only."""
-    rep = finance_service().pulse(mark_seen=not no_mark_seen)
-
-    if notify:
-        _pulse_notify(rep, bus_note=_publish_to_bus(rep))
+    # In timer mode a run that cannot work reaches the run log and the bus, then exits non-zero.
+    with unattended(PULSE_JOB, report=notify):
+        rep = finance_service().pulse(mark_seen=not no_mark_seen)
+        if notify:
+            _pulse_notify(rep, bus_note=_publish_to_bus(rep))
     if as_json:
         console.print_json(rep.model_dump_json(exclude={"digest"}))
         return
@@ -164,6 +168,8 @@ def pulse(
             console.print(f"  [red]•[/red] [{f.kind}] {f.message}")
     if rep.orders:
         console.print(_orders_table(rep.orders))
+    for nt in rep.notices:
+        console.print(f"[dim]  · {nt.message}[/dim]")
     if rep.digest and rep.digest.fresh_news:
         n = len(rep.digest.fresh_news)
         console.print(f"[dim]  {n} fresh headline(s) since last pulse — `hn finance watch` for detail[/dim]")

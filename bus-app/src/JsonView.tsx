@@ -29,7 +29,16 @@ const isUrl = (v: unknown): v is string => typeof v === "string" && /^https?:\/\
 const isVaultDoc = (v: unknown): v is string =>
   typeof v === "string" && /\.md$/.test(v) && !isUrl(v);
 
-// A cell value that's an http(s) URL renders as a compact external link ("post ↗") instead of the
+/** The site a link goes to, as a link's text: "https://www.example.com/x" → "example.com". */
+export function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "link";
+  }
+}
+
+// A cell value that's an http(s) URL renders as a compact external link (its site, "example.com ↗") instead of the
 // raw URL — surfaces per-row links (e.g. the shortlist's posting URL, an event's Ticketmaster purchase page) the
 // way the markdown tables do. Opens in the system browser (read-rich/execute-gated: viewing is the act).
 // A `.md` cell instead routes the VAULT zone in-app. Either way the table becomes a launchpad into data.
@@ -38,7 +47,7 @@ function Cell({ value }: { value: unknown }) {
   if (isUrl(value)) {
     return (
       <a className="ext-link" href={value} target="_blank" rel="noreferrer" title={value}>
-        post ↗
+        {linkHost(value)} ↗
       </a>
     );
   }

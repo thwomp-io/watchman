@@ -1,0 +1,69 @@
+{
+  "lane": "travel-destinations",
+  "title": "Destinations",
+  "group": "Travel",
+  "owner": "default",
+  "widgets": [
+    {
+      "id": "picker",
+      "title": "Destinations \u2014 pick one",
+      "kind": "destinations",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "travel",
+          "destinations",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local60s",
+      "span": 4,
+      "value_path": null,
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [],
+      "tickers": [],
+      "rows": 1,
+      "layout": null
+    },
+    {
+      "id": "dossier",
+      "title": "Dossier \u2014 what is on file",
+      "kind": "dossier",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "travel",
+          "destination",
+          "{symbol}",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local60s",
+      "span": 4,
+      "value_path": null,
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": "destination",
+      "columns": [],
+      "tickers": [],
+      "rows": 6,
+      "layout": null
+    }
+  ]
+}

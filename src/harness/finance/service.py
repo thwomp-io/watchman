@@ -85,7 +85,7 @@ class FinanceService:
         current session). Bars come from this service's feed; a closed session also carries its official
         close and closing-auction print."""
         from harness.finance import session_shape
-        from harness.finance.sessions import CLOSE, ET, OPEN, us_session
+        from harness.finance.sessions import ET, OPEN, session_close, us_session
 
         state, current = us_session(now)
         clock = (now or datetime.now(UTC)).astimezone(ET)
@@ -98,7 +98,8 @@ class FinanceService:
                     for s in symbols]
         provider = self._provider()
         start = datetime.combine(target, OPEN, tzinfo=ET).astimezone(UTC)
-        end = datetime.combine(target, CLOSE, tzinfo=ET).astimezone(UTC) - timedelta(minutes=1)
+        close_at = datetime.combine(target, session_close(target), tzinfo=ET)
+        end = close_at.astimezone(UTC) - timedelta(minutes=1)
         closes = self.session_closes(symbols, target) if complete else {}
         out: list[SessionShape] = []
         for sym in (s.upper() for s in symbols):
@@ -422,6 +423,10 @@ class FinanceService:
             else:
                 failed.setdefault(sym, "no bars on the exchange feed")
         reasons: dict[str, str] = {}
+        if failed and getattr(self._provider(), "name", "") == "static":
+            # offline sample data: a name with no fixture closes is simply unavailable; the second
+            # source below is a live request, and a sealed demo makes none
+            reasons, failed = {sym: "no sample bars for this symbol" for sym in failed}, {}
         if failed:
             try:
                 otc = global_provider.fetch_daily_history(list(failed), start=lead, end=end)

@@ -5,6 +5,8 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-05
+
 ### Security
 - Eight code-scanning findings, each fixed where it was:
   - A page read as running text (the Fed statement, the agency release pages) is flattened by the standard
@@ -16,10 +18,141 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
     accepted `notgreenhouse.io`.
   - The apply fill's id selector escapes backslashes as well as quotes; the screenshot and tour scripts match
     a diagram's name as text, not as a pattern built from an argument.
+- RUSTSEC-2026-0543 (the `chrono` crate is unmaintained; no fixed version exists) is recorded as accepted:
+  `chrono` is in the desktop shell's `Cargo.lock` only as an optional dependency of `serde_with` that no
+  feature enables, and is not compiled into any build.
+
+### Added
+
+**Travel**
+- **Travel ▸ Destinations**, a new tab. A picker lists every destination in the corpus with what is on
+  file, a nonstop flag for the home airport, in-season, and the cheapest upcoming fare, with search and
+  filters. Picking one opens its dossier: trip shape and best months from the page, fares by travel
+  window per origin, lodging by window with nightly prices, and its food banks. Every price shows how old
+  its snapshot is. `hn travel destinations` and `hn travel destination [SLUG]` return the same as data
+  (MCP `travel_destinations`, `travel_destination`); they read the vault and fetch nothing.
+- **Report sidecars.** `hn travel flights --report` and `hn travel hotels --report` write the report's
+  numbers as JSON beside the page; `hn travel sidecars [--write]` makes one for each older report from
+  the page's own tables. `lodging.band_per_night: [low, high]` in the travel weights labels a property
+  under, in band or splurge.
+- **Prices on the Planning tab.** `hn travel fares` (widget kind `fares`) is a matrix of every researched
+  route against every upcoming travel window, shaded against each route's own lowest fare. Nudge and
+  game cards carry the fare and nightly lodging range from a matching report, with its age, and the
+  decision panel's ranked list carries a cost line.
+- **Option banks for a trip that is still being decided.** `options.json` beside a trip's note lists the
+  candidates. `hn travel options [--trip SLUG] [--check] [--json]` (MCP `travel_options`) returns each
+  with its fare, the cheapest in-band and splurge stays, and an all-in cost with the sum in words. An
+  `options` widget on Travel ▸ Trips shows one tile per candidate, with filters, three sort orders and a
+  shortlist kept in the viewer's browser.
+- **Calendars that know the plans.** Trips and visits draw as bars on the 180-day grid and as titled
+  bands on the month board. Every item carries a `layer` (personal, followed teams, holidays, events
+  near home, the league slate, seasonal), with chips to switch them. `events.home_city` names the city
+  that ticketed events are searched in.
+- **`hn travel trip-conditions`** (MCP `travel_trip_conditions`) and a card on Travel ▸ Conditions: for
+  each trip in the next 60 days, the forecast, air quality and daylight at every place it could be once
+  it is inside the 16-day forecast; before that, when the forecast opens and whether the month is one
+  of the place's listed best months.
+- **`hn travel landscape`** (MCP `travel_landscape`): the characteristics matrix with a row for every
+  destination page, scored from the page's frontmatter or a hand-scored file, and a page with neither
+  listed as unscored.
+- **Seasonal and free events** that no ticketing site lists, from `reference/seasonal.json`:
+  a layer on both calendars and a table on a destination's dossier. `hn travel seasonal [--days]
+  [--check]` lists and checks the file. A recurring event left on last year's dates is carried over and
+  marked to verify.
+- `hn travel pulse --report --once` does nothing when today's report is already written, so a schedule
+  can carry retry slots, and a morning report that cannot read its sources publishes one warning for
+  the day.
+
+**Finance**
+- **`hn finance defensive`** (MCP `finance_defensive`) and a **Defensive** view on the Projections tab:
+  a defensive roster scored by how it behaved on bad days. A day-set is every session in the window on
+  which a rule's symbol closed at or below a threshold (defaults: a chip index, long bonds and a software
+  index, over 251 sessions). Each name gets its average move on each day-set, a grade by tests passed,
+  correlation, volatility and held weight; a sleeve line gives the roster's held weight against a
+  target. Hover a name for a card with the company, its tags, each test in words and the bank's 12-month
+  numbers. The roster and target live in `harness.yaml`.
+- **Dashboard views and widget parameters.** A widget can name a `view`; a dashboard whose widgets name
+  two or more shows a toggle and runs one view at a time. A command widget can declare typed, bounded
+  `params`, and the console's server checks a viewer's values against the declaration before placing
+  them in the command.
+- **The projections bank keeps itself current.**
+  - `hn finance bank check` asks EDGAR for each banked company's newest earnings release; `bank queue`
+    (MCP `finance_bank_queue`) lists the entries a company's own results have overtaken. The Projections
+    tab greys an overtaken entry and counts it under a `pre-print` chip.
+  - `hn finance bank propose SYM --from <file>` reads a proposed entry out of a research file, checks it
+    and prints the field diff; `bank apply SYM` writes it, keeps the block's comments, restores the file on
+    any failure and records the change in the ledger history.
+  - Each entry reports its true 52-week closing range and any split since it was written. `band_rule:
+    bars` computes the multiple band from those closes. Entries can carry a currency and a sourced
+    conversion rate.
+- `hn finance bars --sessions N`: the last N trading days.
+- **An exchange calendar** (`harness.finance.exchange_calendar`: the exchange's holiday and early-close
+  rules, computed, nothing fetched) decides the US session, so a holiday measures the last real session
+  and an early-close day ends at 1:00 pm.
+
+**Console and operations**
+- **A Timers entry on the Inbox's watch floor**: every scheduled job the overlay names
+  (`watchmen.timers`, a list of label fragments) as one chip with a tick per job. It turns red when
+  launchd has stopped starting a job or an installed job is not loaded, the two failures a job cannot
+  report itself. `hn bus watchmen` prints it. Opt-in.
+- **Scheduled runs report their own failure.** `harness/jobs.py` gives a scheduled verb its run-log
+  line, its bus publish and a wrapper that reports any failure once a day before exiting non-zero.
+  A scheduled `hn finance pulse --notify` that cannot run now says so; before, it left no log line and
+  no event.
+- **`hn probe`**: availability and latency of the HTTP services an install runs. `run` records one row
+  per fetch (status or failure class, timing to first byte and total, bytes, certificate days left);
+  `report` prints availability and first-byte percentiles per target; `mark` announces a window, such
+  as a deploy, whose probes are counted apart.
+- **MCP tools take inputs their commands had**: `finance_multiples(source)`, `finance_calendar(refresh)`,
+  `finance_bank_queue(refresh)`, `finance_defensive(end)`, `travel_nudge(lane)`, `openings(new_only)`
+  and `bus_publish(payload)`. A test now lists every parameter difference between a tool and its
+  command with the reason for it, and fails on a new one.
+- **The offline demo has price history.** Each sample pack carries about a year of fictional daily
+  closes, a fictional defensive roster, destination pages with fare and lodging reports, an option-bank
+  trip, a followed team's schedule, seasonal events and scheduled jobs, so `hn console demo` shows every
+  tab above with no key.
+- `console-shot.mjs` reports page errors, console errors and sideways overflow after a capture
+  (`--strict` fails on them), and `--dash-view NAME` selects a dashboard view first.
 
 ### Changed
+- `hn bus serve` compresses and sets cache policy itself: text responses of 1 KB or more are gzipped,
+  files under the console's `assets/` directory are served `immutable` for a year, and the page, the
+  service worker and the manifest revalidate. A server given `--tls-cert` sends
+  `Strict-Transport-Security` for its own host.
+- A link in a dashboard table or the calendar popup is named by its site ("ticketmaster.com ↗").
+- A trip, option or planning tile with no photo shows a plate in its place (the trip's start date, a short
+  code), as destination tiles already did, not an empty box.
+- Documentation: a new travel tour, a capture of the Projections tab's Defensive view, a current Inbox
+  screenshot, and a table of the eight travel tabs.
+- Every widget on the Visits and Trips tabs resolves "auto" to the same default: the soonest upcoming
+  visit or trip with anything on file. A widget with nothing for the picked entry leaves the grid.
+- `hn travel weather --json` carries `rows`, each day as read, and the Conditions table shows them.
+- Shared building blocks in place of copies: one cache module (`harness/cache.py`) behind every on-disk
+  cache, one SerpAPI request class behind four providers, one hover-card hook and one chip-filter
+  component across the tile views. No visible change.
 - jsdom 30 → 31 in the console's test environment and the diagram renderer; `astral-sh/setup-uv`
   pinned at v10.3.3 in CI.
+
+### Fixed
+- `hn finance multiples` over-read total debt for a filer that tags short-term borrowings and one of its
+  own pieces (commercial paper) at the same date; the piece was added on top of the total that holds it.
+- `hn finance global`:
+  - Treasury's month-by-month yield feed began answering 404. The curve reads Treasury's static
+    `yield.xml`, with a small day cache so a month's first business day still has a prior day.
+  - A cash index's day move is measured against the session before it. A provider's previous close can
+    lag a session, which printed a two-session move as the day's; each index now also reads its 5-day
+    bars, and a previous close that matches no bar is kept with a note naming both.
+  - A future that has not traded since the evening reopen reads `NO PRINT YET`, not `LIVE +0.00%`.
+- The travel almanac dropped every year-less row of a schedule whose season was written `2026-27`, so a
+  followed team's games never reached the calendar or the nudges. Personal dates marked recurring are
+  placed in every year, and a game listed in two schedules shows once.
+- `hn finance bank queue` and `projections` use one rule for whether a name is held.
+- The pocket agent answered every message with an error once its conversation's session was no longer
+  on the machine. The runner now sets the old transcript aside, says so in the chat and answers in a new
+  session; a failed turn's reason is shown in the chat.
+- A dashboard's view toggle collapsed to a hairline when the widgets below it were taller than the
+  window.
+- A flight report wrote a connection with no layover detail as `1 stops · `; it reads `1 stop`.
 
 ## [0.17.0] - 2026-11-11
 

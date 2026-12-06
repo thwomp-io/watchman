@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.travel import bank as _bank
+from harness.travel import options as _opts
 from harness.travel import schedule as _sched
 from harness.travel.models import DONE_STATUSES, PARKED_STATUSES, Trip, is_live
 
@@ -65,6 +66,28 @@ def _rank_candidates(data: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def _candidate_costs(svc: TravelService, data: dict[str, Any], start: Any, end: Any) -> dict[str, Any]:
+    """Per candidate label, what the reports on file say the trip costs for its window: the fare, the
+    nightly lodging basis and their total. A candidate that names no destination, or one with no
+    report for the window, has no entry (the panel says "no price yet")."""
+    from harness.travel.destinations import Pricer
+
+    if start is None:
+        return {}
+    root = svc.reader._root
+    pricer = Pricer(root, root.parent, svc.weights)
+    out: dict[str, Any] = {}
+    for cand in data.get("candidates") or []:
+        label = str(cand.get("label") or "")
+        slug = str(cand.get("slug") or "") or pricer.slug_for(label)
+        if not slug:
+            continue
+        price = pricer.price(slug, start, end)
+        if price["fare"] or price["lodging"]:
+            out[label] = price | {"slug": slug}
+    return out
+
+
 def active_decision(svc: TravelService) -> dict[str, Any]:
     """The Planning radar's DYNAMIC source: resolve the soonest LIVE trip/visit
     whose folder carries a compare radar (`visuals/compare-data.json` beside the folder-note)
@@ -98,7 +121,9 @@ def active_decision(svc: TravelService) -> dict[str, Any]:
                 f"{_short_date(t.start)} → {_short_date(t.end)}" if t.start and t.end
                 else (_short_date(t.start) if t.start else t.window)
             )
+            data["options"] = _opts.option_count(doc.parent)
             data["ranked"] = _rank_candidates(data)
+            data["costs"] = _candidate_costs(svc, data, t.start, t.end)
             return data
     return {
         "title": "Active decision — no live trip carries a compare radar yet",
@@ -142,13 +167,14 @@ def trip_banks(svc: TravelService, scope: str = "visit", today: date | None = No
             restaurants=sum(1 for i in bank.items if i.kind == "restaurant"),
             photos=sum(len(i.images) for i in bank.items),
             scheduled=len([i for i in sched.get("items") or [] if isinstance(i, dict)]),
+            options=_opts.option_count(folder),
             live=is_live(t.status),
             phase="live" if is_live(t.status) else (
                 "someday" if t.status in PARKED_STATUSES else "past"
             ),
         ))
-    has = [e for e in entries if e.outings or e.restaurants or e.scheduled]
-    # the same rule the bank/schedule verbs apply to "auto": soonest live with content, else
+    has = [e for e in entries if e.outings or e.restaurants or e.scheduled or e.options]
+    # the rule every widget's "auto" applies (`bank.resolve_visit`): soonest live with content, else
     # the most recent past one with content (entries are already in that order)
     return _bank.TripBanks(scope=scope, default=has[0].slug if has else None, entries=entries)
 

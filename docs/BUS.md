@@ -1,11 +1,10 @@
-# The Harness Message Bus — producer contract (v1)
+# The message bus — the producer contract (v1)
 
-> The durable **human-event layer** between standing agents (OS-scheduled `hn` commands — cron / launchd / Task Scheduler) and
-> delivery surfaces (the Harness Bus tray app; future transports like self-hosted ntfy). Built to make
-> standing-agent signals durable: transient native OS banners get missed, sleep coalesces OS-scheduled
-> runs, and logs have no human surface.
-> The bus fixes all three: durable unread state survives sleep; the app posts notifications under
-> its own authorized identity; the inbox IS the human surface. **Zero model in the loop.**
+The bus is the one path by which software reaches a person. Standing agents (scheduled `hn` commands
+under cron, launchd or Task Scheduler) publish events to it; the console's Inbox, the desktop app's
+notifications and web push deliver them. It exists because a native banner is missed, a sleeping
+machine coalesces scheduled runs, and a log has no reader. On the bus an event stays unread until
+someone reads it. No model is in the loop.
 
 What events become — the inbox triages by severity into ACT / WATCH / the catalyst wire, with a
 payload inspector per signal:

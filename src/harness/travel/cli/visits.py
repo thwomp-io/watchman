@@ -84,8 +84,52 @@ def banks(
     for e in data.entries:
         mark = "→" if e.slug == data.default else " "
         bits = [e.when, f"{e.outings} ideas", f"{e.restaurants} restaurants", f"{e.photos} photos",
-                f"{e.scheduled} scheduled"]
+                f"{e.scheduled} scheduled"] + ([f"{e.options} options"] if e.options else [])
         console.print(f"{mark} [bold]{e.slug}[/bold]  [dim]{' · '.join(bits)}[/dim]")
+
+
+def options(
+    trip: str = typer.Option(
+        None, "--trip", "--visit", help="Trip slug or 'auto' (default: the one the Trips tab opens on)"
+    ),
+    scope: str = typer.Option("trip", "--scope", help="Default resolution among: visit | trip"),
+    check: bool = typer.Option(False, "--check", help="List the file's problems; exit 1 if there are any"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """A trip's option bank: the candidates in `options.json` beside the trip's note, one row each with
+    its lane, fare, the in-band and splurge stays and the all-in cost (one fare per traveler plus the
+    nights at the cheapest in-band stay). A fare the file omits comes from the destination's flights
+    reports for the trip's window. The Trips tab's option tiles read `--json`. Nothing is fetched."""
+    svc = TravelService()
+    try:
+        data = svc.option_bank(trip, scope=scope)
+    except ValueError as e:
+        raise HarnessError(str(e)) from e
+    if as_json:
+        console.print_json(data.model_dump_json())
+        return
+    if check:
+        if not data.trip or (data.note and not data.options):
+            raise HarnessError(data.note or "no trip", hint="options.json goes beside the trip's folder-note")
+        for p in data.problems:
+            console.print(f"[yellow]•[/yellow] {p}")
+        console.print(f"{len(data.options)} options, {len(data.problems)} problems")
+        if data.problems:
+            raise typer.Exit(1)
+        return
+    if not data.options:
+        console.print(f"[dim]{data.trip_name or 'no trip'}: {data.note}[/dim]")
+        return
+    head = f"{data.nights or '?'} nights · {data.travelers} travelers"
+    console.print(f"[bold]{data.trip_name}[/bold]  [dim]{head}[/dim]")
+    for c in data.options:
+        total = f"${c.all_in:,}" if c.all_in is not None else "no all-in"
+        mark = "★" if c.star else " "
+        console.print(f"{mark} {c.rank:>2}. [bold]{c.name}[/bold]  {total}  [dim]{c.lane_label or ''}[/dim]")
+        if c.all_in_basis:
+            console.print(f"       [dim]{c.all_in_basis}[/dim]")
+    if data.problems:
+        console.print(f"[yellow]{len(data.problems)} problems in the file (--check lists them)[/yellow]")
 
 
 def schedule(

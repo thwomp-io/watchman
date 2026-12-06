@@ -16,19 +16,15 @@ only finds appended (OSM coverage gaps happen — small-town data quality varies
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
-import time
-from pathlib import Path
 from typing import Any
 
 import httpx
 
 from harness._http import get_with_retry
-from harness.paths import cache_file
 from harness.travel.models import Eatery
 from harness.travel.providers.base import ProviderError
+from harness.travel.providers.serpapi_client import CachedSerpApiSearch
 
 _OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 _AMENITIES = "restaurant|cafe|bar|pub|fast_food|ice_cream"
@@ -89,29 +85,13 @@ class OverpassFoodProvider:
         return out
 
 
-class SerpApiLocalFoodProvider:
+class SerpApiLocalFoodProvider(CachedSerpApiSearch):
     """SerpAPI google_maps local results — the opt-in ratings tier. 1 search per query, cached."""
 
     name = "serpapi-food"
-
-    def __init__(
-        self, api_key: str | None, *, cache_dir: Path | None = None, ttl_s: int = _CACHE_TTL_S
-    ) -> None:
-        self._api_key = api_key
-        self._cache_dir = cache_dir or cache_file(_CACHE_SUBDIR)
-        self._ttl_s = ttl_s
-        self.search_count = 0  # live searches actually spent (quota)
-        self.cache_hits = 0
-
-    # --- seam for tests: override to feed canned JSON instead of hitting the network/quota ---
-    def _raw_search(self, params: dict[str, Any]) -> dict[str, Any]:
-        if not self._api_key:
-            raise ProviderError("SERPAPI_KEY is not set — cannot run a live local-ratings search.")
-        import serpapi  # lazy import so unit tests need no network/SDK auth
-
-        client = serpapi.Client(api_key=self._api_key)
-        self.search_count += 1
-        return dict(client.search(params))
+    what = "local-ratings"
+    cache_subdir = _CACHE_SUBDIR
+    default_ttl_s = _CACHE_TTL_S
 
     def rated_eateries(
         self, place_label: str, latitude: float, longitude: float, *, refresh: bool = False
@@ -244,13 +224,7 @@ class SerpApiLocalFoodProvider:
         of its title — read from the on-disk cache regardless of age (a place id doesn't go
         stale the way ratings do). Costs zero quota; a resolver checks here before searching."""
         out: dict[str, dict[str, Any]] = {}
-        if not self._cache_dir.is_dir():
-            return out
-        for path in sorted(self._cache_dir.glob("*.json")):
-            try:
-                raw = json.loads(path.read_text())
-            except (OSError, ValueError):
-                continue
+        for raw in self.cache.entries():
             engine = (raw.get("search_parameters") or {}).get("engine") if isinstance(raw, dict) else None
             if engine != "google_maps":
                 continue
@@ -267,13 +241,7 @@ class SerpApiLocalFoodProvider:
         searches that returned it. Any age: hours and booking links drift slowly, and an
         enrichment pass re-fetches on --refresh. Costs zero quota."""
         out: dict[str, dict[str, Any]] = {}
-        if not self._cache_dir.is_dir():
-            return out
-        for path in sorted(self._cache_dir.glob("*.json")):
-            try:
-                raw = json.loads(path.read_text())
-            except (OSError, ValueError):
-                continue
+        for raw in self.cache.entries():
             engine = (raw.get("search_parameters") or {}).get("engine") if isinstance(raw, dict) else None
             if engine != "google_maps":
                 continue
@@ -326,33 +294,6 @@ class SerpApiLocalFoodProvider:
             if url not in out:
                 out.append(url)
         return out
-
-    def _cache_path(self, params: dict[str, Any]) -> Path:
-        key = hashlib.sha1(json.dumps(params, sort_keys=True).encode()).hexdigest()
-        return self._cache_dir / f"{key}.json"
-
-    def is_cached(self, params: dict[str, Any]) -> bool:
-        """Would `params` be served from the cache (fresh, so zero quota)? Spends nothing — the
-        dry-run pricing check."""
-        path = self._cache_path(params)
-        return path.exists() and (time.time() - path.stat().st_mtime) < self._ttl_s
-
-    def search(self, params: dict[str, Any], *, refresh: bool = False) -> tuple[dict[str, Any], bool]:
-        """Any SerpAPI query through this provider's cache and counters: (raw, from_cache)."""
-        return self._cached_or_search(params, refresh=refresh)
-
-    def _cached_or_search(
-        self, params: dict[str, Any], *, refresh: bool
-    ) -> tuple[dict[str, Any], bool]:
-        """Return (raw_response, from_cache). A fresh on-disk cache entry costs zero quota."""
-        self._cache_dir.mkdir(parents=True, exist_ok=True)
-        path = self._cache_path(params)
-        if not refresh and self.is_cached(params):
-            self.cache_hits += 1
-            return json.loads(path.read_text()), True
-        raw = self._raw_search(params)
-        path.write_text(json.dumps(raw))
-        return raw, False
 
 
 def _place_record(r: dict[str, Any]) -> dict[str, Any]:

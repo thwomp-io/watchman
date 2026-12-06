@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-12-03",
+ "origins": [
+  "PHX"
+ ],
+ "dest_iata": "CHS",
+ "depart": "2027-01-20",
+ "return": "2027-01-23",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "PHX",
+ "fares": [
+  {
+   "origin": "PHX",
+   "cabin": "economy",
+   "price": 448,
+   "stops": 1,
+   "duration_min": 449,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-01-20 10:30",
+   "arrive_time": "2027-01-20 17:29"
+  },
+  {
+   "origin": "PHX",
+   "cabin": "economy",
+   "price": 473,
+   "stops": 0,
+   "duration_min": 243,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-01-20 08:30",
+   "arrive_time": "2027-01-20 12:03"
+  },
+  {
+   "origin": "PHX",
+   "cabin": "first",
+   "price": 1141,
+   "stops": 0,
+   "duration_min": 247,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-01-20 09:45",
+   "arrive_time": "2027-01-20 13:07"
+  }
+ ]
+}

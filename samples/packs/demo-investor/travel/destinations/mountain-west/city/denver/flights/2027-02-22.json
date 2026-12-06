@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-12-01",
+ "origins": [
+  "MSP"
+ ],
+ "dest_iata": "DEN",
+ "depart": "2027-02-22",
+ "return": "2027-02-25",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "MSP",
+ "fares": [
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 221,
+   "stops": 1,
+   "duration_min": 338,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2027-02-22 13:30",
+   "arrive_time": "2027-02-22 18:38"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 273,
+   "stops": 0,
+   "duration_min": 136,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2027-02-22 16:30",
+   "arrive_time": "2027-02-22 18:16"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "first",
+   "price": 703,
+   "stops": 0,
+   "duration_min": 137,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2027-02-22 09:15",
+   "arrive_time": "2027-02-22 11:17"
+  }
+ ]
+}

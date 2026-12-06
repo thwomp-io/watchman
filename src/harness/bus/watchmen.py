@@ -16,6 +16,8 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from harness.bus.store import harness_state_dir
+from harness.bus.timers import TimerFact, note, problem, short
+from harness.jobs import FAILED
 
 # The finance-pulse schedule — 9 runs per market day, Mon-Fri, local time.
 # Default slots span a NYSE trading session as seen from one local clock — edit PULSE_SCHEDULE
@@ -56,6 +58,9 @@ class AgentHealth(BaseModel):
     missed: int
     cadence: list[Tick]
     last_flags: str | None  # most-recent non-quiet run's flag text
+    # "schedule": one agent's slots today. "roster": many jobs, one tick each (`at` is the job's
+    # name; `runs_today` of `expected_by_now` are able to run; `missed` cannot).
+    kind: str = "schedule"
 
 
 class WatchmenStatus(BaseModel):
@@ -113,7 +118,9 @@ def _next_run(now: datetime, schedule: list[time]) -> str | None:
 
 
 def _pulse_health(now: datetime, log_path: Path, schedule: list[time]) -> AgentHealth:
-    entries = _parse_log(log_path.read_text()) if log_path.exists() else []
+    logged = _parse_log(log_path.read_text()) if log_path.exists() else []
+    # a line that records a run which could not do its work is not a run: its slot reads missed
+    entries = [(dt, rest) for dt, rest in logged if not rest.startswith(FAILED)]
     today = now.date()
     today_runs = [dt for dt, _ in entries if dt.date() == today]
     market_day = now.weekday() < 5
@@ -122,7 +129,7 @@ def _pulse_health(now: datetime, log_path: Path, schedule: list[time]) -> AgentH
     # agent, or the demo sandbox with a sealed-empty state). That's STANDBY, not "missed all 9 slots":
     # nothing was ever scheduled to fire here, so the watch-floor reads calm, not alarmed. "missed"
     # (red) is reserved for an agent that HAS run before but skipped a due slot.
-    if not entries:
+    if not logged:
         return AgentHealth(
             id="pulse",
             label="Finance pulse",
@@ -189,14 +196,44 @@ def _pulse_health(now: datetime, log_path: Path, schedule: list[time]) -> AgentH
     )
 
 
+def timers_health(facts: list[TimerFact]) -> AgentHealth | None:
+    """Every scheduled job as one entry: red when the scheduler cannot or will not start one."""
+    if not facts:
+        return None
+    stuck = [(f, why) for f in facts if (why := problem(f))]
+    notes = [(f, n) for f in facts if (n := note(f))]
+    lines = [f"{short(f.label)}: {text}" for f, text in [*stuck, *notes]]
+    return AgentHealth(
+        id="timers",
+        label="Timers",
+        state="red" if stuck else "green",
+        healthy=not stuck,
+        market_day=True,
+        last_run=None,
+        last_run_rel=None,
+        next_run=None,
+        runs_today=len(facts) - len(stuck),
+        expected_by_now=len(facts),
+        missed=len(stuck),
+        cadence=[Tick(at=short(f.label), state="missed" if problem(f) else "ran") for f in facts],
+        last_flags=" · ".join(lines) or None,
+        kind="roster",
+    )
+
+
 def compute_watchmen_status(
     now: datetime,
     log_path: Path = PULSE_LOG,
     schedule: list[time] = PULSE_SCHEDULE,
+    timers: list[TimerFact] | None = None,
 ) -> WatchmenStatus:
-    """Reconstruct standing-agent health from the run-log + schedule, relative to ``now``."""
+    """Reconstruct standing-agent health from the run-log + schedule, relative to ``now``.
+    `timers` are the scheduler's facts for the roll-up entry; None or empty leaves it out."""
     pulse = _pulse_health(now, log_path, schedule)
     agents = [pulse]
+    roster = timers_health(timers or [])
+    if roster is not None:
+        agents.append(roster)
     overall = (
         "red" if any(a.state == "red" for a in agents)
         else "green" if any(a.state == "green" for a in agents)

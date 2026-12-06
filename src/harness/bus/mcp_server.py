@@ -53,6 +53,7 @@ def bus_publish(
     severity: str = "info",
     producer: str = "agent",
     idempotency_key: str = "",
+    payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Publish one event to the bus (bus-side dedup via idempotency key — default
     producer:kind:subject:date gives once-per-day semantics)."""
@@ -61,7 +62,7 @@ def bus_publish(
     sev: Severity = severity  # type: ignore[assignment]  # validated just above
     draft = EventDraft(
         producer=producer, lane=lane, kind=kind, subject=subject, title=title, body=body,
-        severity=sev, idempotency_key=idempotency_key,
+        severity=sev, idempotency_key=idempotency_key, payload=payload or {},
     )
     return BusService().publish(draft).model_dump()
 

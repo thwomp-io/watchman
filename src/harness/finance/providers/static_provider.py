@@ -5,17 +5,23 @@ The clone-and-run path: when no Alpaca keys are configured but a corpus (or load
 keys. It implements the same `MarketDataProvider` protocol, so every quote-based call site (net worth,
 positions, concentration, day-moves, pulse, and the whole-market `market` snapshot) works unchanged.
 
-Scope (deliberate): only point-in-time quotes are fixtured. Historical OHLCV bars are NOT — `get_bars`
-returns `[]`, so the position-chart widget degrades gracefully offline (the agreed "graceful rest").
+Daily history is a second, optional fixture beside the quotes: `finance/bars.json`, one list of
+closes per symbol, oldest first. The closes carry no dates. `get_bars` lays them on the weekdays
+ending today, so a demo started any day shows a history that ends now, and every verb that reads
+daily bars (the price chart, moves, the defensive view) runs offline. A symbol with no closes, or
+no fixture at all, has no bars and the caller degrades as before.
 
-Fixture format — `{ "SYM": {"price": 1.0, "prev_close": 0.99, ...}, ... }`. A bare number
-(`"SYM": 1.0`) is accepted as just the price. Fields mirror the `Quote` model.
+Fixture formats:
+- quotes — `{ "SYM": {"price": 1.0, "prev_close": 0.99, ...}, ... }`. A bare number (`"SYM": 1.0`)
+  is accepted as just the price. Fields mirror the `Quote` model.
+- bars — `{ "closes": { "SYM": [c0, c1, ...], ... } }`. Open, high, low and volume are derived:
+  open is the prior close, high and low sit 0.4% outside the open-close range.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,9 +34,19 @@ _OPTIONAL_FLOATS = ("prev_close", "day_open", "day_high", "day_low")
 class StaticQuoteProvider:
     name = "static"
 
-    def __init__(self, quotes_path: Path) -> None:
+    def __init__(self, quotes_path: Path, bars_path: Path | None = None) -> None:
         self._path = Path(quotes_path)
         self._quotes = self._load()
+        self._closes = self._load_closes(Path(bars_path)) if bars_path else {}
+
+    @staticmethod
+    def _load_closes(path: Path) -> dict[str, list[float]]:
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            closes = raw["closes"]
+            return {str(k).upper(): [float(c) for c in v] for k, v in closes.items()}
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
+            raise ProviderError(f"static bars unreadable ({path}): {e}") from e
 
     def _load(self) -> dict[str, dict[str, Any]]:
         try:
@@ -78,9 +94,37 @@ class StaticQuoteProvider:
     def get_bars(
         self, symbol: str, *, start: str, end: str | None = None, timeframe: str = "1Day"
     ) -> list[Bar]:
-        # No historical fixture offline — the position chart degrades gracefully (empty series).
-        return []
+        """The symbol's fixture closes on the weekdays ending at `end` (default today), from `start`
+        on. Daily only: another timeframe, or a symbol with no closes, is no bars."""
+        closes = self._closes.get(symbol.upper())
+        if not closes or timeframe != "1Day":
+            return []
+        last = date.fromisoformat(end[:10]) if end else self._today()
+        first = date.fromisoformat(start[:10])
+        days: list[date] = []
+        d = last
+        while len(days) < len(closes):
+            if d.weekday() < 5:
+                days.append(d)
+            d -= timedelta(days=1)
+        days.reverse()
+        bars: list[Bar] = []
+        for i, (day, c) in enumerate(zip(days, closes, strict=True)):
+            if day < first:
+                continue
+            o = closes[i - 1] if i else c
+            bars.append(Bar(t=f"{day.isoformat()}T05:00:00Z", o=o, h=round(max(o, c) * 1.004, 4),
+                            l=round(min(o, c) * 0.996, 4), c=c, v=1_000_000))
+        return bars
+
+    def get_splits_many(self, symbols: list[str], since: str) -> dict[str, list[tuple[str, float]]]:
+        """The fixture closes are one continuous series: no splits."""
+        return {}
+
+    @staticmethod
+    def _today() -> date:
+        return date.today()
 
 
-def build_static_provider(quotes_path: Path) -> StaticQuoteProvider:
-    return StaticQuoteProvider(quotes_path)
+def build_static_provider(quotes_path: Path, bars_path: Path | None = None) -> StaticQuoteProvider:
+    return StaticQuoteProvider(quotes_path, bars_path)

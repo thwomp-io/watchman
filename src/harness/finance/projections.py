@@ -12,6 +12,8 @@ Honesty is structural, not decorative:
   and >1y "sketch" (bands compound wider the further out you look);
 - params carry `as_of` + `provenance`; entries older than ~a quarter flag `stale` so the tab can
   dim them rather than render confident numbers off expired inputs;
+- an entry whose company has reported since `as_of` is `overtaken` (see `bank`), the stronger of
+  the two signals: the tab takes it out of the rarity census until it is re-anchored;
 - prices prefer the live quote and degrade to the registry's `ref_price` with the source named
   (`price_source`), never silently.
 """
@@ -19,11 +21,15 @@ Honesty is structural, not decorative:
 from __future__ import annotations
 
 import datetime as _dt
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from harness.yamlio import load_yaml
+
+if TYPE_CHECKING:
+    from harness.finance.bank import FilerCheck, PriceRange
 
 # Horizons: (label, years). ≤1y renders as "estimate"; beyond that the compounding makes any
 # point-band a sketch — the tier is part of the contract so every surface inherits the honesty.
@@ -35,6 +41,7 @@ HORIZONS: tuple[tuple[str, float], ...] = (
 )
 SKETCH_BEYOND_YEARS = 1.0
 STALE_AFTER_DAYS = 100  # ~a quarter — params should be re-anchored at each print cycle
+BAND_RULES = ("judgment", "bars")
 
 
 class ProjectionError(ValueError):
@@ -50,12 +57,22 @@ class ProjectionParams:
     eps_basis: str  # e.g. "non-GAAP diluted, Q2A+Q3G annualized (latest 8-K)"
     growth_pct_low: float  # annual EPS growth band, in percent (e.g. 15 = 15%/yr)
     growth_pct_high: float
-    mult_low: float  # forward-multiple band the market has recently paid / could pay
-    mult_mid: float
-    mult_high: float
-    ref_price: float  # price when params were authored — the offline fallback + drift anchor
+    # The forward-multiple band the market has recently paid / could pay. Authored under
+    # band_rule "judgment"; under "bars" the verb computes it from the name's own 52-week closes
+    # and these are an optional fallback for when the bars are unavailable.
+    mult_low: float | None
+    mult_mid: float | None
+    mult_high: float | None
+    ref_price: float | None  # price when params were authored — optional: an offline fallback only
     as_of: _dt.date
     provenance: str  # vault path of the research artifact the numbers derive from
+    band_rule: str = "judgment"  # "judgment" | "bars"
+    # A filer that reports in another currency: the currency, the rate fwd_eps was converted at,
+    # where that rate came from and its date. Blank for a US filer.
+    currency: str | None = None
+    fx_rate: float | None = None
+    fx_source: str | None = None
+    fx_as_of: _dt.date | None = None
     notes: str | None = None
     # Values-screen status line, when the screen affects this name (e.g. excluded /
     # under review). Excluded names stay visible on the tab: the item
@@ -75,6 +92,11 @@ class ProjectionParams:
             "ref_price": self.ref_price,
             "as_of": self.as_of.isoformat(),
             "provenance": self.provenance,
+            "band_rule": self.band_rule,
+            "currency": self.currency,
+            "fx_rate": self.fx_rate,
+            "fx_source": self.fx_source,
+            "fx_as_of": self.fx_as_of.isoformat() if self.fx_as_of else None,
             "notes": self.notes,
             "screen_note": self.screen_note,
         }
@@ -105,43 +127,68 @@ def _parse_entry(raw: dict[str, Any], idx: int) -> ProjectionParams:
             )
         return float(v)
 
-    raw_date = need("as_of")
-    if isinstance(raw_date, _dt.date):
-        as_of = raw_date
-    else:
+    who = f"projections[{idx}] ({raw.get('symbol', '?')})"
+
+    def opt_num(key: str) -> float | None:
+        return None if raw.get(key) in (None, "") else num(key)
+
+    def day(key: str, v: object) -> _dt.date:
+        if isinstance(v, _dt.date):
+            return v
         try:
-            as_of = _dt.date.fromisoformat(str(raw_date))
+            return _dt.date.fromisoformat(str(v))
         except ValueError as e:
-            raise ProjectionError(
-                f"projections[{idx}] ({raw.get('symbol', '?')}): bad as_of '{raw_date}'"
-            ) from e
+            raise ProjectionError(f"{who}: bad {key} '{v}'") from e
+
+    as_of = day("as_of", need("as_of"))
+    band_rule = str(raw.get("band_rule") or "judgment")
+    if band_rule not in BAND_RULES:
+        raise ProjectionError(f"{who}: 'band_rule' must be one of {', '.join(BAND_RULES)} (got {band_rule})")
     growth_low, growth_high = num("growth_pct_low"), num("growth_pct_high")
     if growth_low > growth_high:
         raise ProjectionError(
             f"projections[{idx}] ({raw.get('symbol', '?')}): growth band inverted "
             f"({growth_low} > {growth_high})"
         )
-    mult_low, mult_mid, mult_high = num("mult_low"), num("mult_mid"), num("mult_high")
-    if not (mult_low <= mult_mid <= mult_high):
-        raise ProjectionError(
-            f"projections[{idx}] ({raw.get('symbol', '?')}): multiple band must be "
-            f"low ≤ mid ≤ high (got {mult_low}/{mult_mid}/{mult_high})"
-        )
+    # A judgment band is authored, so all three are required. A bars band is computed; the entry
+    # may still carry all three as the fallback, never one or two.
+    mults = [opt_num(k) for k in ("mult_low", "mult_mid", "mult_high")]
+    if band_rule == "judgment" or any(m is not None for m in mults):
+        mult_low, mult_mid, mult_high = num("mult_low"), num("mult_mid"), num("mult_high")
+        if not (mult_low <= mult_mid <= mult_high):
+            raise ProjectionError(
+                f"{who}: multiple band must be low ≤ mid ≤ high (got {mult_low}/{mult_mid}/{mult_high})"
+            )
+        mults = [mult_low, mult_mid, mult_high]
+    currency = str(raw["currency"]).upper() if raw.get("currency") else None
+    fx_rate = opt_num("fx_rate")
+    if fx_rate is not None and fx_rate <= 0:
+        raise ProjectionError(f"{who}: 'fx_rate' must be positive")
     return ProjectionParams(
         symbol=_symbol(need("symbol"), idx),
         fwd_eps=num("fwd_eps"),
         eps_basis=str(need("eps_basis")),
         growth_pct_low=growth_low,
         growth_pct_high=growth_high,
-        mult_low=mult_low,
-        mult_mid=mult_mid,
-        mult_high=mult_high,
-        ref_price=num("ref_price"),
+        mult_low=mults[0],
+        mult_mid=mults[1],
+        mult_high=mults[2],
+        ref_price=opt_num("ref_price"),
         as_of=as_of,
         provenance=str(need("provenance")),
+        band_rule=band_rule,
+        currency=currency,
+        fx_rate=fx_rate,
+        fx_source=str(raw["fx_source"]) if raw.get("fx_source") else None,
+        fx_as_of=day("fx_as_of", raw["fx_as_of"]) if raw.get("fx_as_of") else None,
         notes=str(raw["notes"]) if raw.get("notes") else None,
         screen_note=str(raw["screen_note"]) if raw.get("screen_note") else None,
     )
+
+
+def parse_entry(raw: dict[str, Any], idx: int = 0) -> ProjectionParams:
+    """One entry, validated: the same check the registry load applies (a proposal uses it)."""
+    return _parse_entry(raw, idx)
 
 
 def load_params(path: Path) -> list[ProjectionParams]:
@@ -157,9 +204,41 @@ def load_params(path: Path) -> list[ProjectionParams]:
     return params
 
 
-def grid_for(p: ProjectionParams, price: float) -> list[dict[str, Any]]:
-    """Public seam for sibling contracts (the holdings appraisal) — same arithmetic, one home."""
-    return _grid_for(p, price)
+def resolve_band(p: ProjectionParams, rng: PriceRange | None) -> tuple[ProjectionParams | None, str]:
+    """The entry with a concrete multiple band, and where the band came from. Pure.
+
+    `band_rule: bars` computes it from the name's own 52-week closes: low and high are the
+    lowest and highest close over forward EPS, mid is the strongest shelf (the support level with
+    the most touches) over forward EPS, held inside the two. With no bars stored it falls back to
+    the entry's own band when it carries one; with neither there is no band (None) and the caller
+    says so."""
+    authored = p.mult_low is not None
+    if p.band_rule == "bars" and rng is not None and p.fwd_eps > 0:
+        low, high = rng.low / p.fwd_eps, rng.high / p.fwd_eps
+        mid = min(max((rng.shelf or (rng.low + rng.high) / 2) / p.fwd_eps, low), high)
+        banded = replace(p, mult_low=round(low, 1), mult_mid=round(mid, 1), mult_high=round(high, 1))
+        return banded, "bars"
+    if authored:
+        return p, "entry" if p.band_rule == "judgment" else "entry (no bars stored)"
+    return None, "none (band_rule bars, no bars stored, and the entry carries no band)"
+
+
+def resolve_all(
+    params: list[ProjectionParams], ranges: Mapping[str, PriceRange] | None,
+) -> list[ProjectionParams]:
+    """Every entry that has a band, with that band made concrete (see `resolve_band`)."""
+    ranges = ranges or {}
+    banded = (resolve_band(p, ranges.get(p.symbol))[0] for p in params)
+    return [b for b in banded if b is not None]
+
+
+def grid_for(
+    p: ProjectionParams, price: float, rng: PriceRange | None = None,
+) -> list[dict[str, Any]]:
+    """Public seam for sibling contracts (the holdings appraisal) — same arithmetic, one home. An
+    entry with no band to compute from has no grid."""
+    banded, _ = resolve_band(p, rng)
+    return _grid_for(banded, price) if banded is not None else []
 
 
 def _grid_for(
@@ -170,6 +249,7 @@ def _grid_for(
     conservatively — low growth × low multiple through high × high — so the band edges are
     genuine worst/best of the stated scenario space, with mid × mid as the center read."""
     grid: list[dict[str, Any]] = []
+    assert p.mult_low is not None and p.mult_mid is not None and p.mult_high is not None  # resolve_band
     g_mid = (p.growth_pct_low + p.growth_pct_high) / 2
     for label, years in HORIZONS:
         corners = {
@@ -216,24 +296,56 @@ def build_contract(
     quotes: dict[str, float],
     holdings: dict[str, float],
     today: _dt.date | None = None,
+    filings: Mapping[str, FilerCheck] | None = None,
+    ranges: Mapping[str, PriceRange] | None = None,
 ) -> dict[str, Any]:
     """The dashboard/JSON contract. `quotes` maps symbol → live price (absent = degrade to
-    ref_price, named); `holdings` maps symbol → avg cost for held names (from-basis returns).
-    Pure function — the service layer supplies the lookups, tests supply fixtures."""
+    ref_price, named); `holdings` maps symbol → avg cost for held names (from-basis returns);
+    `filings` maps symbol → its newest results filing as last looked up (the bank's state file),
+    which decides `overtaken`; `ranges` maps symbol → its stored 52-week closes and splits (the
+    same state), which give the true range, a bars-rule band and the split check. Pure function —
+    the service layer supplies the lookups, tests supply fixtures."""
+    from harness.finance.bank import overtaken_fields
+
     today = today or _dt.date.today()
+    filings = filings or {}
+    ranges = ranges or {}
     out: list[dict[str, Any]] = []
-    for p in params:
-        live = quotes.get(p.symbol)
-        price = live if live is not None else p.ref_price
+    skipped: list[dict[str, str]] = []
+    for raw_p in params:
+        rng = ranges.get(raw_p.symbol)
+        banded, band_source = resolve_band(raw_p, rng)
+        live = quotes.get(raw_p.symbol)
+        price, price_source = (
+            (live, "live") if live is not None
+            else (raw_p.ref_price, "ref") if raw_p.ref_price is not None
+            else (rng.last_close, "last close") if rng is not None
+            else (None, "")
+        )
+        if banded is None or price is None:
+            skipped.append({"symbol": raw_p.symbol, "reason": (
+                f"no band: {band_source}" if banded is None
+                else "no price: no live quote, no ref_price and no bars stored")})
+            continue
+        p = banded
         stale = (today - p.as_of).days > STALE_AFTER_DAYS
         grid = _grid_for(p, price)
         mid_12mo = next(r["return_pct"]["mid"] for r in grid if r["horizon"] == "12mo")
+        splits = [s for s in (rng.splits if rng else []) if s.ex_date > p.as_of.isoformat()]
         entry: dict[str, Any] = {
             **p.to_dict(),
             "price": round(price, 2),
-            "price_source": "live" if live is not None else "ref",
+            "price_source": price_source,
             "fwd_multiple_now": round(price / p.fwd_eps, 1) if p.fwd_eps else None,
+            "band_source": band_source,
+            # The true 52-week closing range with its dates (None until the bars are stored), and
+            # any split with an ex-date after as_of: the entry's per-share numbers predate it.
+            "range_52w": rng.to_range() if rng is not None else None,
+            "split_since": [s.model_dump() for s in splits],
             "stale": stale,
+            # Overtaken = the company reported after as_of: the numbers predate a print. True,
+            # false, or None with the reason when the filings could not decide it.
+            **overtaken_fields(p.as_of, filings.get(p.symbol)),
             "held": p.symbol in holdings,
             # The loot-tier read: item_level = the 12mo mid return (rounded), rarity from the
             # ladder above. A scannable convention, not a verdict — the disclaimer governs.
@@ -248,14 +360,20 @@ def build_contract(
         out.append(entry)
     return {
         "projections": out,
+        "skipped": skipped,
         "summary": {
             "total": len(out),
+            "skipped": len(skipped),
+            "split_since": sum(1 for e in out if e["split_since"]),
             "held": sum(1 for e in out if e["held"]),
             "stale": sum(1 for e in out if e["stale"]),
+            "overtaken": sum(1 for e in out if e["overtaken"]),
+            "unchecked": sum(1 for e in out if e["overtaken"] is None),
+            # An overtaken entry's rarity rests on numbers a print has replaced: not counted.
             "by_rarity": {
                 r: n
                 for r in ("legendary", "epic", "rare", "common", "poor")
-                if (n := sum(1 for e in out if e["rarity"] == r))
+                if (n := sum(1 for e in out if e["rarity"] == r and not e["overtaken"]))
             },
         },
         "disclaimer": (

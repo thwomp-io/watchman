@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-11-30",
+ "location": "Chicago, Illinois",
+ "check_in": "2027-01-19",
+ "check_out": "2027-01-22",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Granite Resort (sample)",
+   "hotel_class": 4,
+   "rating": 4.4,
+   "reviews": 3589,
+   "price_per_night": 215,
+   "total": 645,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Juniper Suites (sample)",
+   "hotel_class": 4,
+   "rating": 4.6,
+   "reviews": 3201,
+   "price_per_night": 318,
+   "total": 954,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Alder Resort (sample)",
+   "hotel_class": 4,
+   "rating": 4.9,
+   "reviews": 3450,
+   "price_per_night": 503,
+   "total": 1509,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Meridian House (sample)",
+   "hotel_class": 5,
+   "rating": 4.2,
+   "reviews": 2125,
+   "price_per_night": 738,
+   "total": 2214,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Saguaro Hotel (sample)",
+   "hotel_class": 5,
+   "rating": 4.3,
+   "reviews": 3560,
+   "price_per_night": 1232,
+   "total": 3696,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

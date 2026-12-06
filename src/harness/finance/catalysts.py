@@ -19,7 +19,6 @@ Three deterministic steps on the single-name catalysts the watch gathers:
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable, Iterable
 from typing import Any
@@ -113,19 +112,17 @@ def _cache_path() -> Any:
 
 
 def load_resolved() -> dict[str, str]:
-    try:
-        data = json.loads(_cache_path().read_text())
-        return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    from harness.cache import read_json
+
+    data: dict[str, Any] = read_json(_cache_path(), {})
+    return {str(k): str(v) for k, v in data.items()}
 
 
 def save_resolved(cache: dict[str, str]) -> None:
-    path = _cache_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
+    from harness.cache import write_json
+
     # bounded: the newest 3000 entries (insertion order) — older catalysts have aged off the bus
-    keep = dict(list(cache.items())[-3000:])
-    path.write_text(json.dumps(keep))
+    write_json(_cache_path(), cache, keep_last=3000)
 
 
 def _default_resolver(url: str) -> str:

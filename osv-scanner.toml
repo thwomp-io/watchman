@@ -82,3 +82,13 @@ reason = "zvariant_derive via zbus (Linux-only D-Bus under the notification/sing
 [[IgnoredVulns]]
 id = "GHSA-qwgh-2vcv-g2f7"
 reason = "block-buffer 0.10 via sha2 0.10 in tauri-codegen (build-time proc-macro only); fixed only in 0.12.1, no stable Tauri path"
+
+# chrono 0.4.45 (RUSTSEC-2026-0543, "chrono is unmaintained", every version affected, no fixed version)
+# — ACCEPTED 2026-11-19. It is in Cargo.lock only as an OPTIONAL dependency of serde_with (under
+# tauri-utils) that no feature turns on: `cargo metadata` lists no package depending on it and
+# `cargo tree --target all -i chrono` prints nothing, so it is never compiled into any build. Re-check
+# when either command starts naming a dependent, or when serde_with drops the optional dependency (then
+# a lockfile bump removes the entry).
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono unmaintained — in Cargo.lock only as an optional dependency of serde_with that no feature enables; not compiled into any build (cargo tree -i chrono is empty)"

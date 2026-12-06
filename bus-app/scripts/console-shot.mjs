@@ -10,6 +10,7 @@
 //                                                 [--tab DASH|INBOX|VIZ|VAULT|SURFACES]
 //                                                 [--viz-item NAME]  (VIZ rail entry, case-insensitive)
 //                                                 [--dash-group Finance] [--dash-lane Global]
+//                                                 [--dash-view Defensive]  (a view toggle on that lane)
 //                                                 [--settle-ms 4000]
 //
 // Notes for future readers:
@@ -26,6 +27,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { chromium } from "playwright";
 import { SANDBOXED } from "./browser.mjs";
+import { horizontalOverflow, layoutFindings, watchErrors } from "./page-checks.mjs";
 
 const VIEWPORTS = {
   phone: { width: 390, height: 844 }, // iPhone-class viewport
@@ -60,13 +62,17 @@ const tokenFile = arg("--token-file", `${homedir()}/.config/harness/bus-token`);
 const tab = arg("--tab", "");
 const dashGroup = arg("--dash-group", "");
 const dashLane = arg("--dash-lane", "");
+const dashView = arg("--dash-view", ""); // a dashboard view's toggle text (a lane whose widgets name views)
 const vizItem = arg("--viz-item", "");
 const hoverSel = arg("--hover", ""); // CSS selector to hover before capture (tooltip verification)
 const clickSel = arg("--click", ""); // CSS selector(s), comma-separated, clicked in order (modal/popup + tab verification)
 const settleMs = Number(arg("--settle-ms", "4000"));
+// --strict: fail the shot on a page error, a console error or sideways overflow (always reported)
+const strict = process.argv.includes("--strict");
 
 const browser = await chromium.launch(SANDBOXED); // trusted page (our console); sandbox on
 const page = await browser.newPage({ viewport, deviceScaleFactor: 2 });
+const problems = watchErrors(page);
 if (tokenFile) {
   const token = readFileSync(tokenFile, "utf8").trim();
   await page.addInitScript((t) => window.localStorage.setItem("watchman.token", t), token);
@@ -108,6 +114,12 @@ if (dashGroup) {
 if (dashLane) {
   await page.waitForTimeout(400);
   await clickNav(dashLane);
+}
+if (dashView) {
+  // the toggle exists once the lane's dashboard has loaded
+  const toggle = page.locator(".viewstrip button", { hasText: new RegExp(`^\\s*${dashView}\\s*$`, "i") }).first();
+  await toggle.waitFor({ timeout: 8000 }).catch(() => {});
+  await toggle.click().catch(() => {});
 }
 // VIZ rail is grouped (top toggle → doc → item) — --viz-item selects a rail entry by
 // case-insensitive name, expanding collapsed top groups (chev "▸") first so fresh vault
@@ -161,5 +173,10 @@ if (clickSel) {
 // (that's what the installed app's screen IS); --viewport-only forces it anywhere.
 const viewportOnly = process.argv.includes("--standalone") || process.argv.includes("--viewport-only");
 await page.screenshot({ path: out, fullPage: !viewportOnly });
+problems.push(...layoutFindings({ overflow: await horizontalOverflow(page) }));
 await browser.close();
 console.log(`wrote ${out} (${viewport.width}x${viewport.height}${tab ? ` · ${tab}` : ""})`);
+if (problems.length) {
+  console.error(problems.map((p) => `${strict ? "✗" : "⚠"} ${p}`).join("\n"));
+  if (strict) process.exit(1);
+}

@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-12-02",
+ "origins": [
+  "MSP"
+ ],
+ "dest_iata": "BCN",
+ "depart": "2027-01-17",
+ "return": "2027-01-20",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "MSP",
+ "fares": [
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 847,
+   "stops": 1,
+   "duration_min": 858,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-01-17 12:45",
+   "arrive_time": "2027-01-17 23:18"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 888,
+   "stops": 0,
+   "duration_min": 648,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-01-17 07:00",
+   "arrive_time": "2027-01-17 17:48"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "first",
+   "price": 1990,
+   "stops": 0,
+   "duration_min": 669,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-01-17 13:30",
+   "arrive_time": "2027-01-17 23:09"
+  }
+ ]
+}

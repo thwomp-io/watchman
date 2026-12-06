@@ -25,6 +25,7 @@ class Kind(StrEnum):
     FILLS = "fills"
     SYNCS = "syncs"
     GRADES = "grades"
+    BANK_EDITS = "bank_edits"
 
 
 def _ledger() -> Ledger:
@@ -44,21 +45,22 @@ def ledger_log(
     symbol: str = typer.Option(None, "--symbol", "-s", help="Rows about this symbol, or naming it"),
     since: str = typer.Option(None, "--since", help="Rows dated on or after YYYY-MM-DD"),
     kind: list[Kind] = typer.Option(
-        [], "--kind", "-k", help="fills | syncs | grades (repeatable; default all)"
+        [], "--kind", "-k", help="fills | syncs | grades | bank_edits (repeatable; default all)"
     ),
     grep: str = typer.Option(None, "--grep", help="Rows whose text contains this (case-insensitive)"),
     limit: int = typer.Option(20, "--limit", "-n", help="Newest N rows (0 = all)"),
     rebuild: bool = typer.Option(False, "--rebuild", help="Rebuild the database from the export first"),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
-    """The ledger's history, newest first: fills, syncs against a broker screen, and fund-proxy grades.
+    """The ledger's history, newest first: fills, syncs against a broker screen, fund-proxy grades,
+    and projections-bank entries written by `bank apply`.
 
     portfolio.yaml holds the current state only; this is where a prior basis, an old balance or a
     past grade is found. The database lives in the state directory and is reproduced from the
     committed export (`ledger-history/ledger.jsonl`), which `--rebuild` does on demand."""
     ledger = _ledger()
     if rebuild:
-        if not ledger.export_path.exists():
+        if ledger.export_path is None or not ledger.export_path.exists():
             raise HarnessError(f"no export to rebuild from at {ledger.export_path}")
         console.print(f"[dim]rebuilt {ledger.rebuild()} rows from {ledger.export_path}[/dim]")
     rows = ledger.rows(

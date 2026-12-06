@@ -12,6 +12,8 @@ conditions:
   home: "Scottsdale, AZ"
   horizon_days: 3
 lodging:
+  # the nightly range this persona is comfortable in: lodging rows are labeled against it
+  band_per_night: [300, 800]
   prefer_best_available_in_area: true
   top_tier_available_bonus: 14.0
 events:

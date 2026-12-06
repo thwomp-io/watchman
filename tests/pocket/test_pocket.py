@@ -102,6 +102,21 @@ def test_stream_error_result_and_long_tool_output() -> None:
     assert effs[-1].data["ok"] is False
 
 
+# What the CLI prints, verbatim in shape, when asked to resume a session whose transcript is gone
+# (captured 2026-11-25): exit 0, no `result` text, the reason only in `errors`.
+LOST = {"type": "result", "subtype": "error_during_execution", "is_error": True, "num_turns": 0,
+        "duration_ms": 0, "total_cost_usd": 0, "session_id": "sess-old", "modelUsage": {},
+        "permission_denials": [], "errors": ["No conversation found with session ID: sess-old"]}
+
+
+def test_stream_error_reason_comes_from_errors_when_there_is_no_result_text() -> None:
+    effs = run_stream([LOST])
+    err = next(e.data for e in effs if e.data.get("role") == "error")
+    assert err["text"] == "No conversation found with session ID: sess-old"
+    bare = run_stream([{"type": "result", "is_error": True, "subtype": "error_max_turns"}])
+    assert next(e.data for e in bare if e.data.get("role") == "error")["text"] == "error_max_turns"
+
+
 def test_parse_line_skips_noise() -> None:
     assert parse_line("Warning: no stdin data received") is None
     assert parse_line("{not json") is None
@@ -299,6 +314,53 @@ def test_runner_turn_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     finally:
         svc.close()
     assert kinds.count("pocket_turn") == 2 and "pocket_denied" in kinds
+
+
+FAKE_LOST = '''#!{python}
+import json, sys, os
+prompt = sys.stdin.read()
+args = sys.argv[1:]
+with open(os.environ["FAKE_ARGS"], "a") as f:
+    f.write(json.dumps({{"args": args, "prompt": prompt}}) + "\\n")
+events = json.loads({lost!r}) if "--resume" in args else json.loads({events!r})
+for ev in events:
+    print(json.dumps(ev), flush=True)
+'''
+
+
+def test_runner_starts_a_new_conversation_when_the_resumed_session_is_gone(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HARNESS_BUS_DB", str(tmp_path / "bus.db"))
+    monkeypatch.setenv("FAKE_ARGS", str(tmp_path / "calls.jsonl"))
+    fake = tmp_path / "claude"
+    fake.write_text(FAKE_LOST.format(python=sys.executable, lost=json.dumps([LOST]),
+                                     events=json.dumps([INIT, TEXT, RESULT])))
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setattr(seal, "claude_bin", lambda: str(fake))
+    monkeypatch.setattr(seal, "auth_method", lambda env: "claude.ai")
+    store = PocketStore(tmp_path / "pocket")
+    runner = Runner(cfg_for(tmp_path), store)
+    runner.prepare()
+    store.append({"role": "user", "text": "a question from last month"})
+    store.append({"role": "assistant", "text": "an answer from last month"})
+    store.update_status(session_id="sess-old", turns=4, cost_usd=2.4)
+
+    out = runner.run_turn("Hello")
+
+    assert out["ok"] is True
+    rows = store.entries()
+    # the old conversation is set aside, the reader is told, and the prompt is answered
+    assert [r["role"] for r in rows][:3] == ["notice", "user", "assistant"]
+    assert "new one" in rows[0]["text"] and rows[1]["text"] == "Hello"
+    (archived,) = list(store.archive.glob("transcript-*.jsonl"))
+    kept = archived.read_text()
+    assert "a question from last month" in kept and "No conversation found" in kept
+    status = store.status()
+    assert status["session_id"] == "sess-1" and status["turns"] == 1  # counters restart with the session
+    first, second = (json.loads(line) for line in (tmp_path / "calls.jsonl").read_text().splitlines())
+    assert first["args"][first["args"].index("--resume") + 1] == "sess-old"
+    assert "--session-id" in second["args"] and "--resume" not in second["args"]
+    assert second["prompt"] == "Hello"
 
 
 # ————— sanctioned writes (the take writer) —————————————————————————————————————————————————————————

@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-12-02",
+ "origins": [
+  "PHX"
+ ],
+ "dest_iata": "SAN",
+ "depart": "2027-01-17",
+ "return": "2027-01-20",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "PHX",
+ "fares": [
+  {
+   "origin": "PHX",
+   "cabin": "economy",
+   "price": 231,
+   "stops": 1,
+   "duration_min": 208,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2027-01-17 08:30",
+   "arrive_time": "2027-01-17 11:28"
+  },
+  {
+   "origin": "PHX",
+   "cabin": "economy",
+   "price": 275,
+   "stops": 0,
+   "duration_min": 91,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2027-01-17 16:45",
+   "arrive_time": "2027-01-17 17:31"
+  },
+  {
+   "origin": "PHX",
+   "cabin": "first",
+   "price": 718,
+   "stops": 0,
+   "duration_min": 105,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2027-01-17 15:30",
+   "arrive_time": "2027-01-17 16:45"
+  }
+ ]
+}

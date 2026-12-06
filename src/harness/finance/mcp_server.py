@@ -229,19 +229,19 @@ def finance_filing(
 
 
 @mcp.tool()
-def finance_multiples(symbol: str, cik: str | None = None, recent: int = 8) -> dict[str, Any]:
-    """Valuation multiples for a US SEC filer from SEC EDGAR (keyless) + a LIVE Alpaca price:
-    EV/EBITDA, P/E (= mktcap / net income TTM), P/S (= mktcap / revenue TTM). Returns the FULL
-    auditable component breakdown — shares, price, market_cap, total debt, cash, enterprise_value,
-    operating income (TTM), D&A (TTM), EBITDA (TTM), net income (TTM), revenue (TTM) — each traced to
-    its resolving XBRL tag + TTM basis (4Q / annual / instant). GAAP-HONEST: unprofitable (EBITDA or
-    net income ≤ 0) returns the multiple as the STRING "N/M" (not a misleading huge/negative number);
-    a concept not reported under the tags tried returns "unavailable" with the missing piece named —
-    never a fabricated figure. TTM = sum of the 4 most-recent discrete quarters (fallback: most-recent
-    annual). Only the price is real-time; reported figures LAG (newest = most recent 10-Q/10-K). `cik`
-    overrides the ticker→CIK map for symbols it can't resolve. READ-ONLY observation — surfaces the
-    math; the judgment is the user's. Serves valuation research."""
-    return _svc().multiples(symbol.upper(), cik=cik, recent=recent).model_dump()
+def finance_multiples(
+    symbol: str, cik: str | None = None, recent: int = 8, source: str = "auto"
+) -> dict[str, Any]:
+    """Valuation multiples for a company: EV/EBITDA, P/E, P/S (and PEG on the FMP path). `source`:
+    "auto" (default) uses FMP's pre-computed TTM ratios when a key is set, else EDGAR; "fmp" or
+    "edgar" forces one. Only the **edgar** path returns the full auditable component breakdown —
+    shares, price, market_cap, total debt, cash, enterprise_value, operating income, D&A, EBITDA, net
+    income, revenue (TTM), each traced to its XBRL tag and basis — so ask for `source="edgar"` when
+    a figure needs checking against the filing. GAAP-honest on both: unprofitable returns the STRING
+    "N/M"; a concept that is not reported returns "unavailable" with the missing piece named, never
+    a made-up figure. Only the price is live; reported figures lag to the newest 10-Q/10-K. `cik`
+    overrides the ticker→CIK map. Read-only: it surfaces the math; the judgment is the user's."""
+    return _svc().multiples(symbol.upper(), cik=cik, recent=recent, source=source).model_dump()
 
 
 @mcp.tool()
@@ -380,7 +380,7 @@ def finance_global(sections: list[str] | None = None) -> dict[str, Any]:
 
 
 @mcp.tool()
-def finance_calendar(days: int = 7, show_all: bool = False) -> dict[str, Any]:
+def finance_calendar(days: int = 7, show_all: bool = False, refresh: bool = False) -> dict[str, Any]:
     """The macro release calendar from primary sources: releases with actual/consensus/previous once
     printed, FOMC decisions + minutes, Fed speakers, Treasury auctions, market holidays. A printed
     number carries `actual_source` when it was read from the publishing agency (bls, bea, census);
@@ -388,7 +388,7 @@ def finance_calendar(days: int = 7, show_all: bool = False) -> dict[str, Any]:
     every release. Use it for any date/time claim — never a remembered date. READ-ONLY."""
     from harness.finance.reads import calendar_payload
 
-    return calendar_payload(days, show_all=show_all)
+    return calendar_payload(days, show_all=show_all, refresh=refresh)
 
 
 @mcp.tool()
@@ -452,7 +452,7 @@ def finance_projections() -> dict[str, Any]:
 
     path = get_settings().projections_path
     if path is None:
-        return {"projections": [], "summary": {"total": 0, "held": 0, "stale": 0}}
+        return {"projections": [], "summary": {"total": 0, "held": 0, "stale": 0, "overtaken": 0}}
     params = load_params(path)
     quotes: dict[str, float] = {}
     try:
@@ -466,7 +466,65 @@ def finance_projections() -> dict[str, Any]:
         for h in _svc().reader.read_portfolio().holdings
         if h.avg_cost
     }
-    return build_contract(params, quotes, holdings)
+    from harness.finance.bank import BankFilings, BankRanges
+
+    return build_contract(params, quotes, holdings, filings=BankFilings.load().names,
+                          ranges=BankRanges.load().names)
+
+
+@mcp.tool()
+def finance_bank_queue(refresh: bool = False) -> dict[str, Any]:
+    """The projections bank's refresh queue: every entry whose company has filed an earnings
+    release since the entry's as_of (8-K item 2.02; for a foreign filer a 6-K reporting on a fiscal
+    quarter end), oldest filing first, with held flag, filing date, accession and the research
+    directory, plus the entries that could not be checked and why. Reads the stored lookups (the
+    standing pulse and `hn finance bank check` refresh them) with no network; `refresh=True` runs
+    that check first (filing lookups, and the stored lookups are updated). Changes no bank entry."""
+    from harness.finance.bank import BankFilings, build_queue, check_bank
+    from harness.finance.config.settings import get_settings
+    from harness.finance.projections import load_params
+
+    path = get_settings().projections_path
+    params = load_params(path) if path is not None else []
+    from harness.finance.bank import held_symbols
+
+    state = check_bank(params)[0] if refresh else BankFilings.load()
+    return build_queue(params, state, held_symbols(_svc().reader.read_portfolio().holdings))
+
+
+@mcp.tool()
+def finance_defensive(rules: list[str] | None = None, sessions: int = 0,
+                    pass_line: float | None = None, end: str | None = None) -> dict[str, Any]:
+    """The defensive view: the configured defensive roster scored on bad days, from daily closes.
+    A day-set is every session in the window on which a rule's symbol closed at or below its
+    threshold (defaults ai=SOXX:-4, rates=TLT:-1, software=IGV:-3 over 251 sessions; pass `rules`
+    as key=SYMBOL:PCT strings to replace or add). Per name: the average close-to-close move on each
+    day-set with pass or fail, correlation to the first rule's symbol, annualized volatility,
+    distance from the window's high close, the projections bank's 12-month low corner and forward
+    multiple when banked, held weight, and a profile (the company's name, plus the description and
+    tags the roster entry gives, or the SEC industry label when it gives no tags); plus the
+    sleeve's held weight, the part passing every test, and its target. Price returns only; no
+    forecast. READ-ONLY."""
+    from datetime import date as _date
+
+    from harness.finance import defensive as bl
+    from harness.finance.service import FinanceService
+    from harness.settings import overlay_get
+
+    cfg = overlay_get("finance", "defensive")
+    roster = bl.roster_from_config(cfg)
+    cfg = cfg if isinstance(cfg, dict) else {}
+    base = bl.rules_from_config(cfg.get("rules"))
+    known = {**{r.key: r for r in bl.DEFAULT_RULES}, **{r.key: r for r in base}}
+    merged = bl.merge_rules(base, [bl.parse_rule(r, known) for r in rules or []])
+    svc = FinanceService(feed="delayed_sip")
+    return bl.build_view(
+        svc, roster, merged,
+        sessions=sessions or int(cfg.get("sessions") or bl.DEFAULT_SESSIONS),
+        pass_line=pass_line if pass_line is not None else float(cfg.get("pass_line") or 0.0),
+        end=_date.fromisoformat(end) if end else None,  # the window's last session; default today
+        industries=bl.industry_lookup(svc),
+    )
 
 
 @mcp.tool()
@@ -501,7 +559,10 @@ def finance_holdings() -> dict[str, Any]:
         for pos in snap.positions
         if pos.valuation in ("live", "last_known") and pos.shares > 0
     ]
-    return build_holdings_contract(params, rows)
+    from harness.finance.bank import BankRanges
+    from harness.finance.projections import resolve_all
+
+    return build_holdings_contract(resolve_all(params, BankRanges.load().names), rows)
 
 
 @mcp.tool()

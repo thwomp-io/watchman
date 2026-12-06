@@ -7,3 +7,40 @@ career:
     comp_anchor:
       anchor_tc: 260000
       bands: [staff, principal]
+
+finance:
+  global_settings:
+    # The defensive roster the Projections tab's Defensive view scores (FICTIONAL sample
+    # choices): names judged on the days a chip index, long bonds or a software index fell.
+    defensive:
+      target_pct: 25
+      # A name is a symbol, or {symbol, about, tags} to say what the company is; the view's
+      # name card shows it. A bare symbol shows the company's registered name alone.
+      roster:
+        - {symbol: JNJ, about: "Drug and medical-device maker.", tags: [Health care, Pharma]}
+        - {symbol: PG, about: "Household brands: detergent, diapers, razors.", tags: [Consumer staples, Household]}
+        - {symbol: KO, about: "Sells beverage concentrate to bottlers; asset-light with a long dividend record.", tags: [Consumer staples, Beverages]}
+        - {symbol: PEP, about: "Snacks and beverages; the snack business earns most of the profit.", tags: [Consumer staples, Food]}
+        - {symbol: WMT, about: "The largest US grocer and general retailer by revenue.", tags: [Consumer staples, Retail]}
+        - {symbol: MCD, about: "Franchisor and landlord to its restaurants.", tags: [Restaurants, Franchise]}
+        - {symbol: DUK, about: "Regulated electric and gas utility in the Carolinas, Florida and the Midwest.", tags: [Utilities, Regulated]}
+        - {symbol: SO, about: "Regulated electric and gas utility in the US Southeast.", tags: [Utilities, Regulated]}
+        - VZ
+        - {symbol: KMB, about: "Tissue, diapers and other paper staples.", tags: [Consumer staples, Household]}
+        - GIS
+        - {symbol: O, about: "A real-estate trust that leases single-tenant retail buildings and pays monthly.", tags: [Real estate, Income]}
+        - {symbol: ABBV, about: "Drug maker built on immunology franchises.", tags: [Health care, Pharma]}
+      screened_out:
+        - {symbol: MO, about: "US cigarette maker. Screened out in this sample: tobacco.", tags: [Tobacco]}
+
+watchmen:
+  global_settings:
+    # The Timers chip on the Inbox: one entry for every scheduled job, red when the scheduler
+    # cannot start one. A real install lists label fragments under `timers`; a sample pack shows
+    # canned facts instead (FICTIONAL jobs), so the demo never reads the machine it runs on.
+    timers_sample:
+      - {label: org.example.console.pulse, state: exited, last_exit: 0}
+      - {label: org.example.console.conditions, state: exited, last_exit: 0}
+      - {label: org.example.console.backup, state: exited, last_exit: 0}
+      - {label: org.example.console.serve, state: running}
+      - {label: org.example.console.ladders, state: exited, last_exit: 1}

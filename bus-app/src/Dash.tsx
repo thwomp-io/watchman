@@ -23,15 +23,22 @@ import RoleTiles, { type RolesData } from "./RoleTiles";
 import CampaignBoard, { type CampaignData } from "./CampaignBoard";
 import LaddersGrid, { type LaddersData } from "./LaddersGrid";
 import BankTiles from "./BankTiles";
+import OptionTiles from "./OptionTiles";
+import TripConditions from "./TripConditions";
 import ScheduleBoard from "./ScheduleBoard";
 import TripPicker, { type TripPickerData } from "./TripPicker";
 import { PICKER_SCOPES, setSelection, useSelection } from "./selection";
 import CalendarCards, { type CalendarData } from "./CalendarCards";
+import { DestinationDossier, DestinationPicker } from "./Destinations";
+import FareMatrix from "./FareMatrix";
 import DecisionPanel, { type DecisionData, hasDecision } from "./DecisionPanel";
 import { TickerStrip } from "./TickerStrip";
 import PriceChart from "./PriceChart";
 import CorrelationHeatmap from "./CorrelationHeatmap";
-import type { BarsReport, CorrelationReport, VisitBank, VisitSchedule } from "./generated/contracts";
+import type {
+  BarsReport, CorrelationReport, DestinationDossier as DossierData, DestinationIndex,
+  FareMatrix as FareMatrixData, OptionBank, TripConditionsReport, VisitBank, VisitSchedule,
+} from "./generated/contracts";
 import type { BusEvent, Dashboard, DirDoc, NewsItem, SurfaceState, Widget, WireDigest } from "./types";
 import { fmtNum } from "./viz/common";
 import BarChart from "./viz/BarChart";
@@ -49,6 +56,7 @@ import GatesBoard from "./viz/GatesBoard";
 import BeadTree from "./viz/BeadTree";
 import Calendar from "./viz/Calendar";
 import { useNav } from "./nav";
+import DefensiveBoard, { type DefensiveData, type ParamValues } from "./DefensiveBoard";
 import FailureNote, { toFailure } from "./FailureNote";
 import { preprocessLinks, VaultImage } from "./VaultZone";
 
@@ -354,7 +362,10 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
   const effSymbol = pickerScope
     ? (picked ?? "auto")
     : symbol && symbolList?.includes(symbol) ? symbol : (symbolList?.[0] ?? null);
-  const ck = effSymbol ? `${widget.id}:${effSymbol}` : widget.id;
+  // parameterized widgets (a `params` declaration): the viewer's values scope the run and the cache
+  const [params, setParams] = useState<ParamValues | null>(null);
+  const paramKey = params && Object.keys(params).length ? JSON.stringify(params) : "";
+  const ck = (effSymbol ? `${widget.id}:${effSymbol}` : widget.id) + (paramKey ? `:${paramKey}` : "");
   // boot from cache: instant paint with last-known data, honest CACHED chip
   const [state, setState] = useState<SurfaceState>(() => {
     const c = loadCache(lane, ck);
@@ -383,8 +394,8 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
           listEvents({ lane: (widget.source as { lane?: string }).lane || lane, limit: 12 }));
       } else {
         data = await dedupedFetch(
-          `${lane}:${JSON.stringify(widget.source)}:${effSymbol ?? ""}`,
-          async () => JSON.parse(await runWidget(lane, widget.id, effSymbol)) as unknown,
+          `${lane}:${JSON.stringify(widget.source)}:${effSymbol ?? ""}:${paramKey}`,
+          async () => JSON.parse(await runWidget(lane, widget.id, effSymbol, params)) as unknown,
         );
       }
       saveCache(lane, ck, data);
@@ -393,7 +404,7 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
     } catch (e) {
       setState({ status: "error", ...toFailure(e), at: new Date() });
     }
-  }, [lane, widget, effSymbol, ck]);
+  }, [lane, widget, effSymbol, ck, paramKey]);
 
   useEffect(() => {
     // on mount/symbol-switch: run only if cache is missing or stale per the widget's policy (manual widgets
@@ -437,6 +448,11 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
   const expandable = widget.kind === "viz" || widget.kind === "chart" || widget.kind === "correlation";
   // a decision panel with no live decision leaves the grid entirely (no empty frame to explain)
   if (widget.kind === "decision" && state.status === "ok" && !hasDecision(pluck(state.data, widget.value_path))) {
+    return null;
+  }
+  // likewise a trip/visit widget with nothing for the picked entry: the picker tile already says
+  // "nothing planned yet", and a trip still being decided shows only its option bank
+  if (state.status === "ok" && emptyForPick(widget.kind, pluck(state.data, widget.value_path))) {
     return null;
   }
 
@@ -497,6 +513,12 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
           {widget.kind === "projections" && (
             <ProjectionTiles data={pluck(state.data, widget.value_path) as ProjectionData} />
           )}
+          {widget.kind === "defensive" && (
+            <DefensiveBoard
+              data={pluck(state.data, widget.value_path) as DefensiveData}
+              params={widget.params} values={params ?? {}} onParams={setParams}
+            />
+          )}
           {widget.kind === "holdings" && (
             <HoldingsGrid data={pluck(state.data, widget.value_path) as HoldingsData} />
           )}
@@ -518,8 +540,23 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
           {widget.kind === "bank" && (
             <BankTiles data={pluck(state.data, widget.value_path) as VisitBank} />
           )}
+          {widget.kind === "tripconditions" && (
+            <TripConditions data={pluck(state.data, widget.value_path) as TripConditionsReport} />
+          )}
+          {widget.kind === "options" && (
+            <OptionTiles data={pluck(state.data, widget.value_path) as OptionBank} />
+          )}
           {widget.kind === "picker" && (
             <TripPicker lane={lane} data={pluck(state.data, widget.value_path) as TripPickerData} />
+          )}
+          {widget.kind === "destinations" && (
+            <DestinationPicker lane={lane} data={pluck(state.data, widget.value_path) as DestinationIndex} />
+          )}
+          {widget.kind === "fares" && (
+            <FareMatrix data={pluck(state.data, widget.value_path) as FareMatrixData} />
+          )}
+          {widget.kind === "dossier" && (
+            <DestinationDossier data={pluck(state.data, widget.value_path) as DossierData} />
           )}
           {widget.kind === "calendar" && (
             <CalendarCards data={pluck(state.data, widget.value_path) as CalendarData} />
@@ -680,6 +717,20 @@ export function orderDashboards(ds: Dashboard[]): Dashboard[] {
     .map((x) => x.d);
 }
 
+/** The views a dashboard's widgets name, in first-appearance order. Fewer than two = no toggle. */
+export function dashboardViews(d: Dashboard): string[] {
+  const names = [...new Set(d.widgets.map((w) => w.view).filter((v): v is string => !!v))];
+  return names.length >= 2 ? names : [];
+}
+
+/** The dashboard as one view shows it: that view's widgets plus the ones that name none. A
+ *  dashboard with no views, or an unknown view name, is returned whole. */
+export function inView(d: Dashboard, view: string | null): Dashboard {
+  const views = dashboardViews(d);
+  if (!view || !views.includes(view)) return views.length ? inView(d, views[0]) : d;
+  return { ...d, widgets: d.widgets.filter((w) => !w.view || w.view === view) };
+}
+
 export default function Dash({ reloadKey }: { reloadKey?: string } = {}) {
   const compact = useCompact();
   const [dashboards, setDashboards] = useState<Dashboard[]>([]);
@@ -762,6 +813,15 @@ export default function Dash({ reloadKey }: { reloadKey?: string } = {}) {
   // Expand-in-place: a `widget` ref (set by clicking a viz widget's title) renders just that widget
   // full-bleed; the masthead ◀ pops the ref and restores the grid (the subtab is local state, preserved).
   const nav = useNav();
+  // a dashboard with named views shows one at a time; the choice is kept per lane for the session
+  const [viewByLane, setViewByLane] = useState<Record<string, string>>({});
+  const views = useMemo(() => (current ? dashboardViews(current) : []), [current]);
+  const shown = useMemo(() => {
+    if (!current) return null;
+    const picked = viewByLane[current.lane];
+    const view = views.length ? (views.includes(picked) ? picked : views[0]) : null;
+    return { view, dashboard: inView(current, view) };
+  }, [current, views, viewByLane]);
   const expandedWidget = useMemo(
     () => (nav.current.zone === "dash" && nav.current.widget && current
       ? current.widgets.find((w) => w.id === nav.current.widget)
@@ -801,9 +861,13 @@ export default function Dash({ reloadKey }: { reloadKey?: string } = {}) {
   // Studio commit: fold an RGL layout change back into the dashboard, update state, persist.
   // Auto-save on every drag/resize commit — unlock is the deliberate act, so edits inside it are
   // intentional; the rust side writes temp-then-rename and stamps owner:"user".
-  const commitLayout = useCallback((d: Dashboard, rawCells: StudioCell[], activeId: string | null) => {
-    // the no-widget-loss invariant: resolve every overlap BEFORE the merge (see resolveOverlaps)
-    const cells = resolveOverlaps(d, rawCells, studioCols(d.lane), activeId);
+  const commitLayout = useCallback((
+    d: Dashboard, rawCells: StudioCell[], activeId: string | null, shownAs: Dashboard = d,
+  ) => {
+    // the no-widget-loss invariant: resolve every overlap BEFORE the merge (see resolveOverlaps).
+    // Overlaps are judged among the widgets on screen (`shownAs`, one view of the dashboard); the
+    // merge below writes into the whole dashboard, so the other views' widgets keep their places.
+    const cells = resolveOverlaps(shownAs, rawCells, studioCols(d.lane), activeId);
     const byId = new Map(cells.map((c) => [c.i, c]));
     const next: Dashboard = {
       ...d,
@@ -917,12 +981,22 @@ export default function Dash({ reloadKey }: { reloadKey?: string } = {}) {
           <WidgetCard key={expandedWidget.id} lane={current.lane} widget={expandedWidget} forceTick={allTick} />
         </div>
       )}
-      {current && !expandedWidget && (
+      {current && !expandedWidget && views.length > 0 && (
+        <div className="viewstrip" role="tablist" aria-label={`${current.title} views`}>
+          {views.map((v) => (
+            <button key={v} role="tab" aria-selected={v === shown!.view} className={v === shown!.view ? "active" : ""}
+                    onClick={() => setViewByLane((m) => ({ ...m, [current.lane]: v }))}>
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
+      {current && shown && !expandedWidget && (
         isStudioManaged(current) && !compact
-          ? <StudioGrid dashboard={current} forceTick={allTick} editable={unlocked}
-                        onCommit={(cells, activeId) => commitLayout(current, cells, activeId)} />
-          : <div className={`dash-grid lane-${current.lane}`} key={current.lane}>
-              {current.widgets.map((w) =>
+          ? <StudioGrid dashboard={shown.dashboard} forceTick={allTick} editable={unlocked}
+                        onCommit={(cells, activeId) => commitLayout(current, cells, activeId, shown.dashboard)} />
+          : <div className={`dash-grid lane-${current.lane}`} key={`${current.lane}:${shown.view ?? ""}`}>
+              {shown.dashboard.widgets.map((w) =>
                 w.kind === "doc_series"
                   ? <DocSeriesCard key={w.id} widget={w} forceTick={allTick} />
                   : <WidgetCard key={w.id} lane={current.lane} widget={w} forceTick={allTick} />,
@@ -1042,6 +1116,21 @@ export function resolveOverlaps(
 // grid cannot express): stat = 1 unit (~110px) · doc_series = 6 (its CSS is tall) · everything
 // else = 3 units per legacy row-span (≈ the 340px card). The result is a STARTING POINT the user
 // drags into shape, not a pixel-faithful copy — say so in any UX copy near this.
+/** A trip's schedule with no items or markers (a visit's open days stay: they are what a host plans
+ *  around), a bank with no items, an option bank with no options. */
+export function emptyForPick(kind: string, data: unknown): boolean {
+  const d = data as Record<string, unknown> | null;
+  if (!d || typeof d !== "object") return false;
+  if (kind === "schedule") {
+    if (d.kind !== "trip") return false;
+    const days = (d.days ?? []) as { items?: unknown[]; markers?: unknown[] }[];
+    return days.every((day) => !day.items?.length && !day.markers?.length);
+  }
+  if (kind === "bank") return Array.isArray(d.items) && d.items.length === 0;
+  if (kind === "options") return Array.isArray(d.options) && d.options.length === 0;
+  return false;
+}
+
 export function migrateLegacyLayouts(d: Dashboard, cols: number): Dashboard {
   const { fits, claim } = makeOccupancy(cols);
   const widgets = d.widgets.map((wg) => {
@@ -1049,7 +1138,10 @@ export function migrateLegacyLayouts(d: Dashboard, cols: number): Dashboard {
     const w = Math.max(1, Math.min(wg.span || 2, cols));
     const h = wg.kind === "stat" ? 1
       : wg.kind === "doc_series" || wg.kind === "scorecards" || wg.kind === "holdings"
-        || wg.kind === "pool" || wg.kind === "ladders" || wg.kind === "bank" ? 6
+        || wg.kind === "defensive" || wg.kind === "pool" || wg.kind === "ladders" || wg.kind === "bank"
+        || wg.kind === "options" ? 6
+      : wg.kind === "destinations" || wg.kind === "fares" ? 5
+      : wg.kind === "dossier" ? 9
       // the timeline is a full day axis + its chips, unclipped: ~830px (7 × 110 + margins)
       : wg.kind === "schedule" ? 7
       // role tiles: two chip rows + the on-profile pane; the campaign: the in-flight cards + the calendar

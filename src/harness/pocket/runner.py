@@ -32,6 +32,8 @@ TURN_TIMEOUT_S = 900.0
 STOP_GRACE_S = 5.0
 SEAL_RETRY_S = 900.0
 LANE = "pocket"
+LOST_SESSION_NOTICE = ("The earlier conversation is no longer on this machine, so this is a new one. "
+                       "The agent does not remember it; its transcript is archived.")
 
 
 def log(msg: str) -> None:
@@ -178,10 +180,17 @@ class Runner:
         st.update_status(state="working", turn_started_at=now_iso(), cwd=str(self.cfg.cwd),
                          branch=git_branch(self.cfg.cwd), effort=self.cfg.effort)
         result = self._execute(cmd, prompt, user["seq"])
-        if not result.get("ok") and session and "conversation" in result.get("error", "").lower():
-            # the resumed session is gone (pruned, or a different machine) — start a fresh one once
-            log(f"resume of {session} failed; starting a new session")
-            st.update_status(session_id=None)
+        if not result.get("ok") and session and "no conversation found" in result.get("error", "").lower():
+            # The resumed session is gone: the CLI deletes a transcript left idle past its retention
+            # period, and a restored machine never had it. The agent remembers none of the old
+            # conversation, so the visible transcript is set aside too (archived, never deleted), the
+            # reader is told, and the prompt is answered in a new session.
+            log(f"session {session} no longer exists; starting a new conversation")
+            st.archive_conversation()
+            st.append({"role": "notice", "text": LOST_SESSION_NOTICE})
+            user = st.append({"role": "user", "text": prompt})
+            st.update_status(state="working", turn_started_at=now_iso(), cwd=str(self.cfg.cwd),
+                             branch=git_branch(self.cfg.cwd), effort=self.cfg.effort)
             result = self._execute(self.command(session_id=str(uuid.uuid4())), prompt, user["seq"])
         st.set_live("")
         st.update_status(state="idle")
@@ -332,7 +341,8 @@ class Runner:
                 text = str(item.get("text", ""))[: self.cfg.max_prompt_chars]
                 log(f"turn start ({len(text)} chars)")
                 res = self.run_turn(text)
-                log(f"turn end ok={res.get('ok')}")
+                why = "" if res.get("ok") else f" ({str(res.get('error') or 'no reason given')[:300]})"
+                log(f"turn end ok={res.get('ok')}{why}")
                 if once:
                     return 0
                 continue

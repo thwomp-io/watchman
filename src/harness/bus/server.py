@@ -33,9 +33,13 @@ from typing import Any
 from pydantic import ValidationError
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import MutableHeaders
+from starlette.middleware import Middleware
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import BaseRoute, Route
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from harness import __version__
 from harness.bus import push
@@ -101,8 +105,37 @@ async def _json_object(request: Request, shape: str, *, optional: bool = False) 
     return body
 
 
+HSTS_MAX_AGE = 30 * 86400
+
+
+class _Hsts:
+    """Adds `Strict-Transport-Security` to every response. Only a server that terminates TLS itself
+    sends it. No `includeSubDomains`: the policy is this host's, and a parent domain can carry
+    services this server knows nothing about. Thirty days, so a host that stops serving TLS is not
+    locked out of plain HTTP for a year."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_policy(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["Strict-Transport-Security"] = f"max-age={HSTS_MAX_AGE}"
+            await send(message)
+
+        await self.app(scope, receive, send_with_policy)
+
+
 def create_app(
-    *, token: str, db_path: Path | None = None, extra_routes: list[BaseRoute] | None = None
+    *,
+    token: str,
+    db_path: Path | None = None,
+    extra_routes: list[BaseRoute] | None = None,
+    hsts: bool = False,
 ) -> Starlette:
     """Build the bus HTTP app. `token` is required — the caller (the CLI verb) owns generation
     and persistence; an empty token is a config error, not an open-server mode.
@@ -111,7 +144,12 @@ def create_app(
     can't be added without it. `extra_routes` is the mount seam (one server, one token, one bind):
     a caller appends its own routes, e.g. `harness.console.api.console_routes(token)`, wrapped in
     `require_token`. Deliberately a plain list, not an import: `bus/` stays extractable, with no
-    domain or console imports."""
+    domain or console imports.
+
+    Responses are gzipped for a client that accepts it (a JSON list, the console's script and
+    styles; never an image, a font or an event stream, which Starlette's middleware leaves alone).
+    Level 6: about the size of level 9 at a fraction of the time. `hsts` is for a server that
+    terminates TLS itself."""
     if not token:
         raise ValueError("bus server requires a non-empty token (see `hn bus serve --help`)")
 
@@ -128,11 +166,17 @@ def create_app(
         ("/api/push/unsubscribe", "POST", api.push_unsubscribe),
         ("/api/push/test", "POST", api.push_test),
     ]
-    return Starlette(routes=[
-        Route("/health", _health, methods=["GET"]),
-        *(Route(path, guarded(handler), methods=[method]) for path, method, handler in guarded_routes),
-        *(extra_routes or []),
-    ])
+    middleware = [Middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)]
+    if hsts:
+        middleware.append(Middleware(_Hsts))
+    return Starlette(
+        routes=[
+            Route("/health", _health, methods=["GET"]),
+            *(Route(path, guarded(handler), methods=[method]) for path, method, handler in guarded_routes),
+            *(extra_routes or []),
+        ],
+        middleware=middleware,
+    )
 
 
 async def _health(_: Request) -> JSONResponse:

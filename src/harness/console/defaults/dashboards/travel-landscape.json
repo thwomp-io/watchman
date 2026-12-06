@@ -9,8 +9,16 @@
       "title": "Destination characteristics — the whole corpus",
       "kind": "viz",
       "source": {
-        "type": "file",
-        "path": "travel/destinations/_meta/meta-ranking.json"
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "travel",
+          "landscape",
+          "--json"
+        ],
+        "cwd": "."
       },
       "refresh": "local60s",
       "span": 4,

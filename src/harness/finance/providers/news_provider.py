@@ -139,12 +139,11 @@ def fetch_yahoo_headlines(symbol: str, limit: int = 5) -> list[NewsItem]:
     return out
 
 
-def _submissions_recent(cik: str, *, label: str) -> dict[str, Any]:
-    """Fetch + unwrap `filings.recent` from the data.sec.gov submissions JSON.
+def _submissions(cik: str, *, label: str) -> dict[str, Any]:
+    """The data.sec.gov submissions JSON for one filer, whole.
 
-    Shared transport/parse guard for BOTH filing surfaces (news rail + filing_drop feed) — one
-    host, one error contract (everything wraps to ProviderError; a standing agent must never die
-    on a single source)."""
+    Shared transport/parse guard for every surface that reads it: one host, one error contract
+    (everything wraps to ProviderError; a standing agent must never die on a single source)."""
     import httpx as _httpx
 
     try:
@@ -159,12 +158,43 @@ def _submissions_recent(cik: str, *, label: str) -> dict[str, Any]:
     if resp.status_code != 200:
         raise ProviderError(f"{label}: HTTP {resp.status_code}")
     try:
-        recent = resp.json().get("filings", {}).get("recent", {})
+        doc = resp.json()
     except json.JSONDecodeError as e:
         raise ProviderError(f"{label}: bad JSON") from e
+    if not isinstance(doc, dict):
+        raise ProviderError(f"{label}: unexpected submissions shape")
+    return doc
+
+
+def _submissions_recent(cik: str, *, label: str) -> dict[str, Any]:
+    """`filings.recent` from the submissions JSON: the news rail and the filing readers."""
+    recent = _submissions(cik, label=label).get("filings", {})
+    recent = recent.get("recent", {}) if isinstance(recent, dict) else None
     if not isinstance(recent, dict):
         raise ProviderError(f"{label}: unexpected submissions shape")
     return recent
+
+
+def fetch_industry(cik: str) -> str:
+    """The filer's SEC industry label (its SIC code's description, e.g. "Services-Prepackaged
+    Software"), or "" when the filer has none. One request."""
+    return str(_submissions(cik, label=f"edgar filer CIK{cik}").get("sicDescription") or "").strip()
+
+
+def fetch_filing_rows(cik: str) -> list[dict[str, str]]:
+    """Every recent filing as a plain row, newest first: `form`, `filed`, `accession`, `items` (an
+    8-K's item codes, comma-joined; blank on other forms) and `report_date` (the period the filing
+    reports on, when the filer states one). One request; the bank's overtaken check reads it."""
+    recent = _submissions_recent(cik, label=f"edgar filings CIK{cik}")
+    cols = [recent.get(k, []) for k in ("form", "filingDate", "accessionNumber", "items", "reportDate")]
+    n = len(cols[0])
+    rows = []
+    for i in range(n):
+        form, filed, accession, items, report = (str(c[i] or "") if i < len(c) else "" for c in cols)
+        if form and filed and accession:
+            rows.append({"form": form, "filed": filed, "accession": accession, "items": items,
+                         "report_date": report})
+    return rows
 
 
 def fetch_filing_refs(cik: str, form: str = "8-K", limit: int = 8) -> list[FilingRef]:

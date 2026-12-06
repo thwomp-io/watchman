@@ -4,13 +4,18 @@ export interface Contracts {
 BarsReport?: BarsReport
 CampaignReport?: CampaignReport
 CorrelationReport?: CorrelationReport
+DestinationDossier?: DestinationDossier
+DestinationIndex?: DestinationIndex
+FareMatrix?: FareMatrix
 GateItem?: GateItem
 GatesBoard?: GatesBoard
 GlobalQuote?: GlobalQuote
+OptionBank?: OptionBank
 PlanningCalendar?: PlanningCalendar
 PocketSnapshot?: PocketSnapshot
 RolesReport?: RolesReport
 TripBanks?: TripBanks
+TripConditionsReport?: TripConditionsReport
 VisitBank?: VisitBank
 VisitSchedule?: VisitSchedule
 }
@@ -127,6 +132,181 @@ members: {
 }
 }
 /**
+ * `hn travel destination SLUG --json`.
+ */
+export interface DestinationDossier {
+access: string
+airport: string
+archetype: string
+best_months: number[]
+blurb: string
+cheapest: (CheapestFare | null)
+counts: DestinationCounts
+doc: string
+fares: FareWindow[]
+food: FoodBank[]
+hero: (string | null)
+hero_caption: string
+home_airport: string
+home_direct: boolean
+in_season: (boolean | null)
+lodging: LodgingWindow[]
+lodging_anchors: string[]
+name: string
+region: string
+screens: string[]
+season_note: string
+seasonal: SeasonalRow[]
+slug: string
+tags: string[]
+trip_shape: string
+}
+export interface CheapestFare {
+age_days: (number | null)
+depart: string
+home: boolean
+nonstop: boolean
+origin: string
+price: number
+researched: (string | null)
+}
+export interface DestinationCounts {
+flights: number
+food: number
+lodging: number
+}
+export interface FareWindow {
+age_days: (number | null)
+depart: string
+dest_iata: (string | null)
+origins: OriginFares[]
+past: boolean
+report: string
+researched: (string | null)
+return: (string | null)
+}
+export interface OriginFares {
+aircraft: string
+airline: string
+duration_min: (number | null)
+economy: (number | null)
+economy_nonstop: (number | null)
+first: (number | null)
+home: boolean
+origin: string
+}
+export interface FoodBank {
+report: string
+researched: string
+rows: FoodRow[]
+}
+export interface FoodRow {
+area: (string | null)
+label: (string | null)
+note: string
+place: string
+rating: (string | null)
+}
+export interface LodgingWindow {
+age_days: (number | null)
+check_in: string
+check_out: (string | null)
+hotels: LodgingProperty[]
+nights: (number | null)
+past: boolean
+report: string
+researched: (string | null)
+}
+export interface LodgingProperty {
+band: (string | null)
+deal: string
+hotel_class: (number | null)
+link: string
+name: string
+photo: (string | null)
+price_per_night: (number | null)
+rating: (number | null)
+reviews: (number | null)
+total: (number | null)
+}
+export interface SeasonalRow {
+cost: string
+end: string
+name: string
+note: string
+place: string
+start: string
+times: string
+url: string
+verified: string
+verify: string
+}
+/**
+ * `hn travel destinations --json`.
+ */
+export interface DestinationIndex {
+archetypes: string[]
+default: (string | null)
+entries: DestinationEntry[]
+home_airport: string
+regions: string[]
+scope: string
+}
+/**
+ * One destination in the picker.
+ */
+export interface DestinationEntry {
+airport: string
+archetype: string
+best_months: number[]
+blurb: string
+cheapest: (CheapestFare | null)
+counts: DestinationCounts
+doc: string
+hero: (string | null)
+home_airport: string
+home_direct: boolean
+in_season: (boolean | null)
+name: string
+region: string
+slug: string
+}
+/**
+ * `hn travel fares --json`.
+ */
+export interface FareMatrix {
+home_airport: string
+rows: FareRoute[]
+today: string
+windows: FareWindowHead[]
+}
+export interface FareRoute {
+cells: {
+[k: string]: FareCell
+}
+dest_iata: string
+home: boolean
+low: number
+names: string[]
+origin: string
+slugs: string[]
+}
+export interface FareCell {
+age_days: (number | null)
+first: (number | null)
+nonstop: boolean
+price: number
+report: string
+researched: (string | null)
+with_stops: (number | null)
+}
+export interface FareWindowHead {
+depart: string
+key: string
+label: string
+return: (string | null)
+}
+/**
  * One upcoming binary on the plan's calendar — a held-name print, a macro event, or an RSU
  * vest of the concentrated holding (a vest re-arms the wash window + fires the
  * sell-at-vest pattern, so it ranks on the same countdown).
@@ -178,6 +358,87 @@ session_date: (string | null)
 session_label: string
 session_note: string
 symbol: string
+}
+export interface OptionBank {
+doc: string
+end: (string | null)
+lanes: OptionLane[]
+nights: (number | null)
+note: string
+options: OptionCard[]
+problems: string[]
+researched: (string | null)
+start: (string | null)
+tags: OptionTag[]
+travelers: number
+trip: string
+trip_name: string
+}
+export interface OptionLane {
+count: number
+id: string
+label: string
+}
+export interface OptionCard {
+all_in: (number | null)
+all_in_basis: (string | null)
+destination: (string | null)
+destination_doc: (string | null)
+drive: boolean
+fare: (OptionFare | null)
+food: (string | null)
+hero: (string | null)
+id: string
+in_band: (OptionStay | null)
+lane: (string | null)
+lane_label: (string | null)
+lodging: (OptionLodging | null)
+name: string
+note: string
+rank: number
+shortlist: boolean
+splurge: (OptionStay | null)
+star: boolean
+stays: OptionStay[]
+tags: string[]
+why: string
+}
+export interface OptionFare {
+age_days: (number | null)
+nonstop: boolean
+origin: string
+price: number
+report: (string | null)
+researched: (string | null)
+source: string
+}
+export interface OptionStay {
+age_days: (number | null)
+image: (string | null)
+link: (string | null)
+name: string
+nightly: (number | null)
+rating: (number | null)
+researched: (string | null)
+reviews: (number | null)
+stars: (number | null)
+tier: (string | null)
+}
+/**
+ * The nightly range a lodging report gives when the file lists no stays for the option.
+ */
+export interface OptionLodging {
+age_days: (number | null)
+basis: number
+basis_name: string
+high: number
+low: number
+report: string
+researched: (string | null)
+}
+export interface OptionTag {
+count: number
+tag: string
 }
 /**
  * `hn travel upcoming --json`: the Planning tab's top band. `upcoming` = live and dated,
@@ -383,6 +644,7 @@ doc: string
 end: (string | null)
 kind: string
 live: boolean
+options: number
 outings: number
 phase: ("live" | "someday" | "past")
 photos: number
@@ -393,6 +655,36 @@ start: (string | null)
 status: string
 title: string
 when: string
+}
+export interface TripConditionsReport {
+horizon_days: number
+today: string
+trips: TripConditions[]
+}
+export interface TripConditions {
+doc: string
+end: string
+forecast_from: string
+kind: string
+note: string
+places: PlaceConditions[]
+slug: string
+start: string
+starts_in: number
+status: string
+title: string
+}
+export interface PlaceConditions {
+air: {
+[k: string]: unknown
+}[]
+in_season: (boolean | null)
+location: string
+name: string
+note: string
+rows: {
+[k: string]: string
+}[]
 }
 /**
  * `hn travel bank --json`: the resolved visit and its merged bank.
@@ -467,6 +759,7 @@ days: ScheduleDay[]
 doc: string
 end: (string | null)
 evening_start: (string | null)
+kind: string
 marker_cats: MarkerCat[]
 marker_label: string
 precip_unit: string

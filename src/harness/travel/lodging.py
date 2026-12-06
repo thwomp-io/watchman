@@ -7,6 +7,7 @@ the booking link. Non-destructive: refuses to overwrite a human-edited report wi
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from pathlib import Path
 
@@ -83,6 +84,7 @@ def write_lodging_report(
         f"(fares drift; re-run `travel hotels` near booking). Booking stays manual (the gated escalation).",
         "",
     ]
+    heroes: dict[str, str] = {}  # property name → the vault path of its first stored photo
     for o in search.offers:
         # full bank, exact-dup-deduped, capped at photos_per — the hotel's curated photo set
         urls = list(dict.fromkeys(o.image_urls or ([o.image_url] if o.image_url else [])))[:photos_per]
@@ -100,10 +102,15 @@ def write_lodging_report(
                 )
                 res = store_image(cand, vault_root, lodging_dest, subject)
                 embeds.append(res.markdown(560 if idx == 0 else 320))  # hero + gallery thumbnails
+                if idx == 0 and (hit := re.search(r"!\[\[([^\]|]+)", embeds[-1])):
+                    heroes[o.name] = hit.group(1)
             except (RuntimeError, OSError, ValueError):
                 continue  # a single photo failing shouldn't sink the report
         lines += _property_block(o, embeds)
     report.write_text("\n".join(lines))
+    from harness.travel.reports import lodging_sidecar, write_sidecar
+
+    write_sidecar(report, lodging_sidecar(search, stamped, heroes))  # the page's numbers, for the surfaces
     return report
 
 

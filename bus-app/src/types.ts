@@ -23,7 +23,7 @@ export interface DistinctMeta {
 
 // Watchmen health — `hn bus watchmen --json`, rendered as the Inbox watch-floor band.
 export interface WatchmanTick {
-  at: string; // "HH:MM"
+  at: string; // "HH:MM", or a job's name in a roster
   state: "ran" | "missed" | "pending";
 }
 export interface AgentHealth {
@@ -40,6 +40,9 @@ export interface AgentHealth {
   missed: number;
   cadence: WatchmanTick[];
   last_flags: string | null;
+  // "roster": many scheduled jobs in one entry. Each tick is a job (`at` is its name), and
+  // runs_today of expected_by_now are able to run; `missed` cannot start.
+  kind?: "schedule" | "roster";
 }
 export interface WatchmenStatus {
   as_of: string;
@@ -179,6 +182,20 @@ export interface Widget {
   // y = row start, w/h = spans). Absent = legacy span/rows dense-flow placement. Mirrors the rust
   // Layout struct — a field here MUST exist in dash.rs serde too (the two-parsers contract).
   layout?: WidgetLayout | null;
+  // Parameters the widget's command takes ({name} placeholders in its args). The viewer may change
+  // them; the console door checks each value against this declaration before the verb runs.
+  params?: Record<string, WidgetParam> | null;
+  // A named view of the dashboard this widget belongs to ("Growth", "Defensive"). When a
+  // dashboard's widgets name two or more views, the tab shows a toggle and renders one view's
+  // widgets at a time; a widget with no view shows in every one.
+  view?: string | null;
+}
+
+export interface WidgetParam {
+  type: "ticker" | "number" | "int";
+  default: string | number;
+  min?: number;
+  max?: number;
 }
 
 // The explicit-placement contract (Dashboard Studio). Grid units, not pixels.

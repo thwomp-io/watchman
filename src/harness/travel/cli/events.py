@@ -94,12 +94,13 @@ def events(
     if as_json:
         if flat:
             # one flat array (each event already carries city/venue/url) — the value_path-free table
-            # shape for the dashboard; the TM `url` auto-renders as a "post ↗" purchase link. Sorted
+            # shape for the dashboard; the TM `url` auto-renders as a link named by its site. Sorted
             # soonest-first and capped at --limit (a long window near a big metro returns hundreds —
             # a dashboard wants the next N); --all lifts the cap.
             flat_events = sorted(
                 (
-                    {**e.model_dump(), "tier": svc.event_tier(e)}
+                    # a listing with no segment falls back to its genre, so the column is never blank
+                    {**e.model_dump(), "segment": e.segment or e.genre or "—", "tier": svc.event_tier(e)}
                     for s in scans
                     for e in s.events
                 ),

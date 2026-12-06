@@ -37,6 +37,8 @@ CHAT tab ◀──pocket_state (transcript · live · status)── door ◀─�
   file and a stop/reset flag. The runner has no listener at all.
 - **One writer.** The runner alone writes the transcript, the status and the live (streaming) text.
 - **One conversation**, resumed by session id across turns (`--resume`); a reset archives it.
+  The CLI deletes a session's transcript once it has sat idle past its retention period; a message sent
+  after that archives the old chat too, shows a notice, and is answered in a new session.
 - **Streaming**: the runner rewrites `live.json` on every text delta; the tab polls every 0.8s while a
   reply is in flight, every 4s otherwise, and not at all while the page is hidden.
 - **Status pill** data comes from the CLI's own stream: `system/init` (model, tools, MCP status),

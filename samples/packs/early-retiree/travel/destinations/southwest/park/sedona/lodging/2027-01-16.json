@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-12-03",
+ "location": "Sedona, Arizona",
+ "check_in": "2027-01-16",
+ "check_out": "2027-01-19",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Cypress Suites (sample)",
+   "hotel_class": 4,
+   "rating": 4.4,
+   "reviews": 3632,
+   "price_per_night": 237,
+   "total": 711,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Lantern Resort (sample)",
+   "hotel_class": 4,
+   "rating": 4.4,
+   "reviews": 3773,
+   "price_per_night": 367,
+   "total": 1101,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Alder House (sample)",
+   "hotel_class": 4,
+   "rating": 4.6,
+   "reviews": 2899,
+   "price_per_night": 508,
+   "total": 1524,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Saguaro Resort (sample)",
+   "hotel_class": 5,
+   "rating": 4.3,
+   "reviews": 3054,
+   "price_per_night": 793,
+   "total": 2379,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Tidewater House (sample)",
+   "hotel_class": 5,
+   "rating": 4.4,
+   "reviews": 664,
+   "price_per_night": 1212,
+   "total": 3636,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

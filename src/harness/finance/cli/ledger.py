@@ -612,7 +612,10 @@ def holdings(
         for pos in snap.positions
         if pos.valuation in ("live", "last_known") and pos.shares > 0
     ]
-    contract = build_holdings_contract(params, rows)
+    from harness.finance.bank import BankRanges
+    from harness.finance.projections import resolve_all
+
+    contract = build_holdings_contract(resolve_all(params, BankRanges.load().names), rows)
     if as_json:
         console.print_json(json.dumps(contract))
         return

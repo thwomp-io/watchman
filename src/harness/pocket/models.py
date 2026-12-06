@@ -45,7 +45,7 @@ class PocketStatus(BaseModel):
 class PocketEntry(BaseModel):
     seq: int
     ts: str
-    role: str  # user | assistant | tool | result | denied | error
+    role: str  # user | assistant | tool | result | denied | error | notice
     text: str = ""
     tool: str | None = None
     id: str | None = None

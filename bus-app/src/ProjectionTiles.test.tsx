@@ -281,3 +281,90 @@ describe("ProjectionTiles", () => {
     expect(body!.contains(document.querySelector(".projections-disclaimer")!)).toBe(false);
   });
 });
+
+describe("ProjectionTiles — entries overtaken by a print", () => {
+  const filing = { form: "8-K", filed: "2026-02-03", accession: "0000000000-26-000001", basis: "8-K item 2.02" };
+  const data: ProjectionData = {
+    projections: [
+      proj({ symbol: "OLD", rarity: "legendary", item_level: 40, overtaken: true, overtaken_by: filing }),
+      proj({ symbol: "NEW", rarity: "legendary", item_level: 30, overtaken: false }),
+      proj({ symbol: "UNK", rarity: "rare", overtaken: null, print_check: "unchecked",
+             overtaken_unchecked: "no SEC filer id for this symbol" }),
+      proj({ symbol: "PEND", rarity: "rare", overtaken: null, print_check: "pending",
+             overtaken_unchecked: "not looked up yet" }),
+    ],
+  };
+
+  it("shows pre-print in place of the item level and takes the tile out of its rarity", () => {
+    render(<ProjectionTiles data={data} />);
+    const old = screen.getByRole("button", { name: /OLD — pre-print, the company reported 2026-02-03/ });
+    expect(old).toHaveClass("rarity-preprint", "overtaken");
+    expect(old).not.toHaveClass("rarity-legendary");
+    expect(old).toHaveTextContent("pre-print");
+    expect(old).not.toHaveTextContent("ilvl 40");
+  });
+
+  it("counts an overtaken tile under pre-print, not under its rarity", () => {
+    render(<ProjectionTiles data={data} />);
+    expect(screen.getByRole("button", { name: "legendary 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "pre-print 1" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "legendary 1" }));
+    expect(screen.queryByRole("button", { name: /^OLD/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^NEW/ })).toBeInTheDocument();
+  });
+
+  it("orders fresh tiles before overtaken ones in a pane", () => {
+    render(<ProjectionTiles data={data} />);
+    const names = screen.getAllByRole("button", { name: /click to open/ }).map((b) => b.textContent ?? "");
+    expect(names.findIndex((n) => n.startsWith("NEW"))).toBeLessThan(names.findIndex((n) => n.startsWith("OLD")));
+  });
+
+  it("labels an entry that could not be checked, with the reason", () => {
+    render(<ProjectionTiles data={data} />);
+    const chip = screen.getByText("unchecked");
+    expect(chip).toHaveAttribute("title", "no SEC filer id for this symbol");
+  });
+
+  it("keeps the chip off an entry that has only not been looked up yet; its item card says so", () => {
+    render(<ProjectionTiles data={data} />);
+    expect(screen.getAllByText("unchecked")).toHaveLength(1);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /^PEND/ }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Print check: not looked up yet");
+  });
+
+  it("names the filing in the item card", () => {
+    render(<ProjectionTiles data={data} />);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /^OLD/ }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Pre-print — 8-K filed 2026-02-03");
+    expect(screen.getByRole("tooltip")).not.toHaveTextContent("Item Level");
+  });
+});
+
+describe("ProjectionTiles — computed range and splits", () => {
+  it("shows the 52-week closes and where the band came from in the item card", () => {
+    const data: ProjectionData = {
+      projections: [proj({
+        symbol: "RNG", band_source: "bars",
+        range_52w: { low: 80, low_date: "2026-01-20", high: 130.5, high_date: "2026-01-16" },
+      })],
+    };
+    render(<ProjectionTiles data={data} />);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /^RNG/ }));
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("52-week closes $80 (2026-01-20) to $130.5 (2026-01-16)");
+    expect(tip).toHaveTextContent("(from its 52-week closes)");
+  });
+
+  it("marks an entry written before a split", () => {
+    const data: ProjectionData = {
+      projections: [
+        proj({ symbol: "SPL", split_since: [{ ex_date: "2026-09-03", ratio: 2 }] }),
+        proj({ symbol: "FINE", split_since: [] }),
+      ],
+    };
+    render(<ProjectionTiles data={data} />);
+    expect(screen.getAllByText("split")).toHaveLength(1);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /^SPL/ }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Split 2-for-1 on 2026-09-03");
+  });
+});

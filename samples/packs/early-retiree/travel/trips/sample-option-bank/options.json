@@ -1,0 +1,293 @@
+{
+  "format": 1,
+  "researched": "2026-12-03",
+  "lanes": [
+    {
+      "id": "near",
+      "label": "Short nonstop"
+    },
+    {
+      "id": "far",
+      "label": "Farther afield"
+    },
+    {
+      "id": "drive",
+      "label": "Drive"
+    }
+  ],
+  "options": [
+    {
+      "id": "sedona",
+      "name": "Sedona",
+      "lane": "drive",
+      "destination": "sedona",
+      "why": "The easy one: short flight, walkable, and nothing you have to plan.",
+      "tags": [
+        "warm",
+        "new"
+      ],
+      "star": true,
+      "shortlist": true,
+      "stays": [
+        {
+          "name": "Marigold Suites (sample)",
+          "nightly": 276,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.4,
+          "reviews": 2938,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Cypress Lodge (sample)",
+          "nightly": 384,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.8,
+          "reviews": 2404,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Lantern Suites (sample)",
+          "nightly": 728,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.6,
+          "reviews": 2572,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "drive": true,
+      "note": "a 2.0-hour drive"
+    },
+    {
+      "id": "san-diego",
+      "name": "San Diego",
+      "lane": "near",
+      "destination": "san-diego",
+      "why": "Big scenery for a long weekend; go for the views and the quiet.",
+      "tags": [
+        "outdoors"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Lantern Suites (sample)",
+          "nightly": 253,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.7,
+          "reviews": 2282,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Marigold Hotel (sample)",
+          "nightly": 369,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.9,
+          "reviews": 206,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Meridian Lodge (sample)",
+          "nightly": 669,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.8,
+          "reviews": 2871,
+          "link": "https://example.invalid/stay"
+        }
+      ]
+    },
+    {
+      "id": "santa-barbara",
+      "name": "Santa Barbara",
+      "lane": "near",
+      "destination": "santa-barbara",
+      "why": "A food city with enough on to fill three days without a car.",
+      "tags": [
+        "food",
+        "city"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Juniper Resort (sample)",
+          "nightly": 262,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.3,
+          "reviews": 1395,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Marigold Suites (sample)",
+          "nightly": 315,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.6,
+          "reviews": 2589,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Cypress Suites (sample)",
+          "nightly": 707,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.9,
+          "reviews": 980,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "PHX",
+        "price": 321,
+        "nonstop": true
+      }
+    },
+    {
+      "id": "kauai",
+      "name": "Kauai",
+      "lane": "far",
+      "destination": "kauai",
+      "why": "Mild in the season, with a spa and a pool to do nothing beside.",
+      "tags": [
+        "warm",
+        "spa"
+      ],
+      "star": true,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Alder Suites (sample)",
+          "nightly": 286,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.7,
+          "reviews": 2616,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Saguaro Resort (sample)",
+          "nightly": 363,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.3,
+          "reviews": 1255,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Juniper Lodge (sample)",
+          "nightly": 733,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.9,
+          "reviews": 752,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "PHX",
+        "price": 273,
+        "nonstop": false
+      }
+    },
+    {
+      "id": "charleston",
+      "name": "Charleston",
+      "lane": "near",
+      "destination": "charleston",
+      "why": "The splurge pick: a resort weekend that feels like a week.",
+      "tags": [
+        "warm",
+        "resort"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Marigold Inn (sample)",
+          "nightly": 295,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.4,
+          "reviews": 1523,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Alder House (sample)",
+          "nightly": 358,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.5,
+          "reviews": 761,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Meridian Hotel (sample)",
+          "nightly": 721,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.4,
+          "reviews": 771,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "PHX",
+        "price": 316,
+        "nonstop": true
+      }
+    },
+    {
+      "id": "lisbon",
+      "name": "Lisbon",
+      "lane": "far",
+      "destination": "lisbon",
+      "why": "The wildcard: farther, and new to both of you.",
+      "tags": [
+        "new",
+        "city"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Juniper Hotel (sample)",
+          "nightly": 286,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.7,
+          "reviews": 1192,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Cypress Hotel (sample)",
+          "nightly": 357,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.9,
+          "reviews": 188,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Saguaro Hotel (sample)",
+          "nightly": 674,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.8,
+          "reviews": 2962,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "PHX",
+        "price": 217,
+        "nonstop": false
+      }
+    }
+  ]
+}

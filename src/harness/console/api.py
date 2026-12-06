@@ -459,6 +459,70 @@ def _h_list_portfolio_symbols(_: dict[str, Any]) -> list[str]:
     return sorted(basis, key=lambda s: -basis[s])
 
 
+_PARAM_TICKER = re.compile(r"[A-Z][A-Z0-9.\-]{0,9}")
+_PARAM_NUMBER = re.compile(r"-?\d{1,4}(\.\d{1,2})?")
+_PARAM_INT = re.compile(r"\d{1,4}")
+
+
+def _param_value(name: str, spec: dict[str, Any], given: object) -> str:
+    """One widget parameter as the text to substitute: the client's value if it gave one, else the
+    config's default, checked against the declared type. Each type is a closed grammar with no
+    space, quote, slash or leading dash-letter in it, so a value cannot become a flag or a path."""
+    raw = spec.get("default") if given is None else given
+    if isinstance(raw, bool) or not isinstance(raw, (str, int, float)):
+        raise CommandError(f"parameter {name}: not a plain value")
+    text = str(raw)
+    kind = spec.get("type")
+    if kind == "ticker":
+        if not _PARAM_TICKER.fullmatch(text):
+            raise CommandError(f"parameter {name}: {text[:20]!r} fails the ticker grammar")
+        return text
+    if kind in ("number", "int"):
+        if not (_PARAM_INT if kind == "int" else _PARAM_NUMBER).fullmatch(text):
+            raise CommandError(f"parameter {name}: {text[:20]!r} is not a plain {kind}")
+        lo, hi = spec.get("min"), spec.get("max")
+        if not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)):
+            raise CommandError(f"parameter {name}: the widget config must declare min and max")
+        if not lo <= float(text) <= hi:
+            raise CommandError(f"parameter {name}: {text} is outside {lo:g} to {hi:g}")
+        return text
+    raise CommandError(f"parameter {name}: unknown type {kind!r} in the widget config")
+
+
+def _substitute_params(raw_args: list[str], declared: object, given: object) -> list[str]:
+    """Fill `{name}` placeholders in a widget's command from its declared `params`.
+
+    The widget CONFIG declares each parameter (`type`: ticker | number | int, a `default`, and for
+    the numeric types `min` and `max`); the client may supply values only for declared names, and
+    every value is checked against its declaration before it is placed. A placeholder is only
+    filled inside an argument that begins with `--` (as in `--rule=ai={ai_symbol}:{ai_pct}`), so a
+    negative number never stands alone where a flag could."""
+    if given is not None and not isinstance(given, dict):
+        raise CommandError("params must be an object")
+    given = given or {}
+    if not isinstance(declared, dict) or not declared:
+        if given:
+            raise CommandError("this widget takes no parameters")
+        return raw_args
+    unknown = sorted(set(given) - set(declared))
+    if unknown:
+        raise CommandError(f"parameter not declared by the widget: {', '.join(str(u)[:20] for u in unknown)}")
+    values = {}
+    for name, spec in declared.items():
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,23}", str(name)) or not isinstance(spec, dict):
+            raise CommandError(f"parameter {str(name)[:20]!r}: bad declaration in the widget config")
+        values[name] = _param_value(name, spec, given.get(name))
+    out = []
+    for arg in raw_args:
+        used = [n for n in values if "{" + n + "}" in arg]
+        if used and not arg.startswith("--"):
+            raise CommandError(f"parameter {used[0]}: its placeholder must sit inside a --flag=… argument")
+        for n in used:
+            arg = arg.replace("{" + n + "}", values[n])
+        out.append(arg)
+    return out
+
+
 def _h_run_widget(args: dict[str, Any]) -> str:
     lane, wid = str(args.get("lane") or ""), str(args.get("id") or "")
     symbol = args.get("symbol")
@@ -483,7 +547,7 @@ def _h_run_widget(args: dict[str, Any]) -> str:
     sym: str | None = None
     if symbol is not None:
         symbol = str(symbol)
-        if widget.get("symbols_from") in ("visit", "trip", "company"):
+        if widget.get("symbols_from") in ("visit", "trip", "company", "destination"):
             # a trip/visit picker or a company pick: a slug, lowercase words and dashes — injection-safe for
             # the {symbol} substitution (no flags, spaces or paths); the verb rejects unknown ones
             if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}", symbol):
@@ -500,6 +564,7 @@ def _h_run_widget(args: dict[str, Any]) -> str:
         raw_args = [str(a) for a in source.get("args", [])]
         if sym is not None:
             raw_args = [a.replace("{symbol}", sym) for a in raw_args]
+        raw_args = _substitute_params(raw_args, widget.get("params"), args.get("params"))
         return _run_json_command(
             str(source.get("cmd", "")), raw_args, str(source.get("cwd", "")),
             str(widget.get("title", wid)),
@@ -929,6 +994,31 @@ WRITE_GATED = {"set_active_pack", "run_producer", "save_dashboard", "reset_dashb
 NOT_YET: set[str] = set()  # empty today; kept for the next unmirrored command
 
 
+IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+def _console_files(directory: Path) -> Any:
+    """A static mount for a built console, with a cache policy per file.
+
+    A file under `assets/` is named by a hash of its content (the bundler's convention), so it can be
+    kept for a year and never asked about again. Everything else (the page, the service worker, the
+    manifest, the icons) keeps its name across builds, so the browser must ask each time; the answer
+    is a 304 when nothing changed, and a new deploy is picked up on the next load."""
+    from starlette.staticfiles import StaticFiles
+
+    root = directory.resolve()
+
+    class ConsoleFiles(StaticFiles):
+        def file_response(self, full_path: Any, *args: Any, **kwargs: Any) -> Any:
+            response = super().file_response(full_path, *args, **kwargs)
+            resolved = Path(full_path).resolve()
+            hashed = resolved.is_relative_to(root) and "assets" in resolved.relative_to(root).parts[:-1]
+            response.headers["Cache-Control"] = IMMUTABLE if hashed else "no-cache"
+            return response
+
+    return ConsoleFiles(directory=directory, html=True)
+
+
 def ui_mounts(specs: list[str]) -> list[Any]:
     """Static UI mount table — the multi-console affordance (one server should
     serve many consoles). Each spec is either a bare DIR (mounted at `/` — the default console) or
@@ -942,7 +1032,6 @@ def ui_mounts(specs: list[str]) -> list[Any]:
     two consoles while serving one.
     """
     from starlette.routing import Mount
-    from starlette.staticfiles import StaticFiles
 
     named: list[Any] = []
     root: list[Any] = []
@@ -950,10 +1039,10 @@ def ui_mounts(specs: list[str]) -> list[Any]:
         name, _, raw = spec.partition("=")
         if raw:  # name=DIR → a named variant
             directory = Path(raw).expanduser()
-            named.append(Mount(f"/ui/{name}", app=StaticFiles(directory=directory, html=True)))
+            named.append(Mount(f"/ui/{name}", app=_console_files(directory)))
         else:  # bare DIR → the default console at /
             directory = Path(name).expanduser()
-            root.append(Mount("/", app=StaticFiles(directory=directory, html=True)))
+            root.append(Mount("/", app=_console_files(directory)))
     if len(root) > 1:
         raise ValueError("only one bare DIR --ui spec may mount the root console")
     return named + root  # root last — it swallows everything after the API routes

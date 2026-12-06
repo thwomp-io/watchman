@@ -355,6 +355,51 @@ class WeatherForecast(BaseModel):
     wind_unit: str = "mph"  # gusts unit (mph with imperial, km/h with metric)
     days: list[DailyWeather] = Field(default_factory=list)
 
+    def rows(self) -> list[dict[str, str]]:
+        """The days as a person reads them: whole degrees, the rain chance and amount, gusts with their
+        unit, sunrise to sunset. What a dashboard table shows; `days` keeps the raw numbers."""
+        def deg(v: float | None) -> str:
+            return "—" if v is None else f"{round(v)}°"
+
+        def clock(iso: str) -> str:
+            hhmm = iso[11:16]
+            if not hhmm:
+                return ""
+            h, m = int(hhmm[:2]), hhmm[3:]
+            return f"{(h - 1) % 12 + 1}:{m}{'a' if h < 12 else 'p'}"
+
+        unit = "in" if self.precipitation_unit.startswith("inch") else "mm"
+        out = []
+        for d in self.days:
+            rain = "—" if d.precip_prob is None else f"{d.precip_prob}%"
+            if d.precip_sum:
+                rain += f" · {d.precip_sum:.2f} {unit}"
+            if d.snowfall_sum:
+                rain += f" · snow {d.snowfall_sum:.1f} {unit}"
+            out.append({
+                "date": d.date,
+                "day": _weekday(d.date),
+                "sky": d.condition,
+                "high": deg(d.temp_max),
+                "low": deg(d.temp_min),
+                "feels": "—" if d.feels_min is None and d.feels_max is None
+                else f"{deg(d.feels_min)}–{deg(d.feels_max)}",
+                "rain": rain,
+                "gusts": "—" if d.wind_gusts_max is None else f"{round(d.wind_gusts_max)} {self.wind_unit}",
+                "uv": "—" if d.uv_index_max is None else str(round(d.uv_index_max)),
+                "daylight": f"{clock(d.sunrise)}–{clock(d.sunset)}" if d.sunrise and d.sunset else "",
+            })
+        return out
+
+
+def _weekday(iso: str) -> str:
+    from datetime import date as _date
+
+    try:
+        return _date.fromisoformat(iso).strftime("%a")
+    except ValueError:
+        return ""
+
 
 class HourlyWeather(BaseModel):
     """One forecast hour — the outdoor-windows solver's substrate.

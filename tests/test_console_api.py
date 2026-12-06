@@ -458,6 +458,68 @@ def test_ui_mounts_serve_default_and_named_variants(vault: Path, tmp_path: Path)
     assert c.get("/health").status_code == 200
 
 
+def _built_console(tmp_path: Path) -> TestClient:
+    from harness.console.api import console_routes, ui_mounts
+
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>" + "console " * 400 + "</html>")
+    (dist / "sw.js").write_text("// worker")
+    (dist / "assets" / "index-AbC123.js").write_text("export const x = 1;\n" * 400)
+    (dist / "assets" / "logo-AbC123.png").write_bytes(b"\x89PNG" + bytes(4000))
+    app = create_app(token=TOKEN, extra_routes=[*console_routes(TOKEN), *ui_mounts([str(dist)])])
+    return TestClient(app)
+
+
+def test_a_hashed_asset_is_kept_for_a_year_and_the_page_is_always_asked_about(tmp_path: Path) -> None:
+    c = _built_console(tmp_path)
+    script = c.get("/assets/index-AbC123.js")
+    assert script.headers["cache-control"] == "public, max-age=31536000, immutable"
+    for path in ("/", "/index.html", "/sw.js"):
+        assert c.get(path).headers["cache-control"] == "no-cache"
+    # asked about with the validator it was given, the unchanged page costs no body
+    etag = c.get("/").headers["etag"]
+    again = c.get("/", headers={"If-None-Match": etag})
+    assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
+
+
+def test_text_is_compressed_for_a_client_that_accepts_it_and_only_then(tmp_path: Path) -> None:
+    c = _built_console(tmp_path)
+    script = c.get("/assets/index-AbC123.js", headers={"Accept-Encoding": "gzip"})
+    assert script.headers["content-encoding"] == "gzip"
+    assert int(script.headers["content-length"]) < 8000 / 10 and script.text.startswith("export const x")
+    assert "accept-encoding" in script.headers["vary"].lower()
+    assert c.get("/", headers={"Accept-Encoding": "gzip"}).headers["content-encoding"] == "gzip"
+    # a client that does not ask, already-compressed media, and a response too small to gain
+    for path, accepts in (("/assets/index-AbC123.js", "identity"), ("/assets/logo-AbC123.png", "gzip"),
+                          ("/health", "gzip")):
+        assert "content-encoding" not in c.get(path, headers={"Accept-Encoding": accepts}).headers
+
+
+def test_an_event_stream_is_never_compressed() -> None:
+    from starlette.responses import StreamingResponse
+    from starlette.routing import Route
+
+    async def ticks(_: object) -> StreamingResponse:
+        async def body():  # type: ignore[no-untyped-def]
+            for n in range(200):
+                yield f"data: tick {n} of a long enough stream to pass the size floor\n\n"
+
+        return StreamingResponse(body(), media_type="text/event-stream")
+
+    c = TestClient(create_app(token=TOKEN, extra_routes=[Route("/stream", ticks)]))
+    res = c.get("/stream", headers={"Accept-Encoding": "gzip"})
+    assert "content-encoding" not in res.headers and "tick 199" in res.text
+
+
+def test_hsts_is_sent_only_by_a_server_that_terminates_tls() -> None:
+    plain = TestClient(create_app(token=TOKEN)).get("/health")
+    assert "strict-transport-security" not in plain.headers
+    secure = TestClient(create_app(token=TOKEN, hsts=True)).get("/health")
+    # this host only: no includeSubDomains
+    assert secure.headers["strict-transport-security"] == "max-age=2592000"
+
+
 def test_ui_mounts_reject_two_root_consoles(tmp_path: Path) -> None:
     from harness.console.api import ui_mounts
 
@@ -703,3 +765,91 @@ def test_visit_schedules_are_discovered_live_entries_newest_first(
                        "2030-09-01-sample", "--json"]
     for bad in ("live:schedule/visit/--help", "live:schedule/house/x", "live:schedule/visit/a b"):
         assert invoke(client, "read_viz", {"path": bad}, headers=AUTH).status_code == 400, bad
+
+
+# ————— widget parameters: declared in config, checked at the door —————
+
+_TUNED = {
+    "lane": "tuned", "title": "Tuned", "widgets": [{
+        "id": "board", "title": "Board", "kind": "defensive", "symbols": [],
+        "source": {"type": "command", "cmd": "uv", "cwd": "", "args": [
+            "run", "hn", "finance", "defensive", "--json", "--rule=ai={sym}:{pct}", "--sessions={n}"]},
+        "params": {
+            "sym": {"type": "ticker", "default": "AAA"},
+            "pct": {"type": "number", "default": -4, "min": -30, "max": 0},
+            "n": {"type": "int", "default": 251, "min": 20, "max": 1260},
+        },
+    }],
+}
+
+
+def _subst(given: object, declared: object = None, args: list[str] | None = None) -> list[str]:
+    from harness.console import api
+
+    widget = _TUNED["widgets"][0]  # type: ignore[index]
+    return api._substitute_params(
+        list(args if args is not None else widget["source"]["args"]),  # type: ignore[index,call-overload]
+        widget["params"] if declared is None else declared, given)  # type: ignore[index,call-overload]
+
+
+def test_widget_params_fill_from_defaults_and_from_checked_values() -> None:
+    assert _subst(None)[-2:] == ["--rule=ai=AAA:-4", "--sessions=251"]
+    assert _subst({"sym": "BBB", "pct": -2.5})[-2:] == ["--rule=ai=BBB:-2.5", "--sessions=251"]
+    assert _subst({"n": 120})[-1] == "--sessions=120"
+    assert _subst({"pct": "-6"})[-2] == "--rule=ai=AAA:-6"
+
+
+@pytest.mark.parametrize("given, why", [
+    ({"sym": "aaa"}, "ticker grammar"),
+    ({"sym": "--help"}, "ticker grammar"),
+    ({"sym": "A B"}, "ticker grammar"),
+    ({"sym": "../../x"}, "ticker grammar"),
+    ({"sym": "AAA;rm"}, "ticker grammar"),
+    ({"pct": "-4 --feed=x"}, "not a plain number"),
+    ({"pct": "1e9"}, "not a plain number"),
+    ({"pct": "-4.123"}, "not a plain number"),
+    ({"pct": -31}, "outside -30 to 0"),
+    ({"pct": 1}, "outside -30 to 0"),
+    ({"n": 2.5}, "not a plain int"),
+    ({"n": -5}, "not a plain int"),
+    ({"n": 5000}, "outside 20 to 1260"),
+    ({"pct": True}, "not a plain value"),
+    ({"pct": ["-4"]}, "not a plain value"),
+    ({"pct": {"x": 1}}, "not a plain value"),
+    ({"other": 1}, "not declared"),
+    ("--help", "must be an object"),
+])
+def test_widget_params_refuse_anything_outside_the_declaration(given: object, why: str) -> None:
+    from harness.console.api import CommandError
+
+    with pytest.raises(CommandError, match=why):
+        _subst(given)
+
+
+def test_widget_params_need_a_declaration_with_bounds_and_a_flag_shaped_slot() -> None:
+    from harness.console.api import CommandError
+
+    assert _subst(None, declared={}, args=["run", "hn"]) == ["run", "hn"]
+    with pytest.raises(CommandError, match="takes no parameters"):
+        _subst({"pct": -4}, declared={}, args=["run", "hn"])
+    with pytest.raises(CommandError, match="declare min and max"):
+        _subst(None, declared={"pct": {"type": "number", "default": -4}}, args=["--x={pct}"])
+    with pytest.raises(CommandError, match="unknown type"):
+        _subst(None, declared={"pct": {"type": "text", "default": "x"}}, args=["--x={pct}"])
+    with pytest.raises(CommandError, match="bad declaration"):
+        _subst(None, declared={"Bad Name": {"type": "int", "default": 1, "min": 0, "max": 2}}, args=[])
+    # a bare placeholder could put a negative number where a flag is read
+    with pytest.raises(CommandError, match="inside a --flag"):
+        _subst(None, args=["run", "hn", "finance", "defensive", "{pct}"])
+
+
+def test_run_widget_checks_params_before_anything_is_spawned(client: TestClient, tmp_path: Path) -> None:
+    _write_dashboard(tmp_path / "config")
+    (tmp_path / "config" / "dashboards" / "tuned.json").write_text(json.dumps(_TUNED))
+    for params, why in (({"sym": "--help"}, "ticker grammar"), ({"pct": -99}, "outside"),
+                        ({"nope": 1}, "not declared")):
+        r = invoke(client, "run_widget", {"lane": "tuned", "id": "board", "params": params}, headers=AUTH)
+        assert r.status_code == 400 and why in r.json()["error"], params
+    r = invoke(client, "run_widget", {"lane": "finance", "id": "chart", "symbol": "AAA", "params": {"x": 1}},
+               headers=AUTH)
+    assert r.status_code == 400 and "takes no parameters" in r.json()["error"]

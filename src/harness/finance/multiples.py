@@ -468,7 +468,12 @@ _DEBT_INSTRUMENTS = ("DebtInstrumentCarryingAmount",)
 _LT_INCL_CURRENT = ("LongTermDebt",)  # long-term debt INCLUDING current maturities
 _CAPITAL_LEASE_NONCURRENT = ("LongTermDebtAndCapitalLeaseObligations",)
 _CAPITAL_LEASE_CURRENT = ("LongTermDebtAndCapitalLeaseObligationsCurrent",)
-_SHORT_TERM_ONLY = ("ShortTermBorrowings", "CommercialPaper", "OtherShortTermBorrowings")
+_SHORT_TERM_TOTAL = "ShortTermBorrowings"
+# The pieces `ShortTermBorrowings` is the total of. A filer that tags the total AND a piece at the
+# same date is reporting one liability twice (commercial paper at face beside short-term debt net
+# of its discount), so the pieces are summed only when the total is absent.
+_SHORT_TERM_PIECES = ("CommercialPaper", "OtherShortTermBorrowings")
+_SHORT_TERM_ONLY = (_SHORT_TERM_TOTAL, *_SHORT_TERM_PIECES)
 _CONVERTIBLE_TOTAL = (
     "ConvertibleLongTermNotesPayable", "ConvertibleDebt", "ConvertibleNotesPayable", "NotesPayable",
 )
@@ -508,8 +513,12 @@ def _total_debt(provider: EdgarProvider, cik: str) -> MultiplesComponent:
                 return t, inst[t][d]
         return None
 
+    def pieces(d: str) -> list[tuple[str, float]]:
+        return [(t, inst[t][d]) for t in _SHORT_TERM_PIECES if d in inst.get(t, {})]
+
     def short_term(d: str) -> list[tuple[str, float]]:
-        return [(t, inst[t][d]) for t in _SHORT_TERM_ONLY if d in inst.get(t, {})]
+        total = first((_SHORT_TERM_TOTAL,), d)
+        return [total] if total else pieces(d)
 
     def current(d: str, lt_current: tuple[str, ...]) -> list[tuple[str, float]]:
         dc = first(("DebtCurrent",), d)
@@ -524,7 +533,7 @@ def _total_debt(provider: EdgarProvider, cik: str) -> MultiplesComponent:
     newest = dates[0] if dates else ""
     stale: MultiplesComponent | None = None
     for last_resort in (False, True):
-        found = _debt_pass(dates, first, short_term, current, last_resort)
+        found = _debt_pass(dates, first, short_term, current, pieces, last_resort)
         if found is None:
             continue
         built = found.period_date or ""
@@ -554,6 +563,7 @@ def _debt_pass(
     first: _Pick,
     short_term: Callable[[str], list[tuple[str, float]]],
     current: Callable[[str, tuple[str, ...]], list[tuple[str, float]]],
+    pieces: Callable[[str], list[tuple[str, float]]],
     last_resort: bool,
 ) -> MultiplesComponent | None:
     for d in dates:
@@ -564,7 +574,7 @@ def _debt_pass(
                                 [x, *current(d, _LT_DEBT_CURRENT_TAGS)]))
             if options:
                 how, parts = options[0]
-                return _debt_component(d, how, parts)
+                return _debt_component(d, how, parts, pieces(d))
             continue
         if (x := first(_DEBT_COMBINED_TOTAL, d)):
             options.append(("the combined total tag", [x]))
@@ -582,12 +592,17 @@ def _debt_pass(
         if not options:
             continue  # a date with only short-term or lease pieces is not a total
         how, parts = max(options, key=lambda o: sum(v for _, v in o[1]))
-        return _debt_component(d, how, parts)
+        return _debt_component(d, how, parts, pieces(d))
     return None
 
 
-def _debt_component(d: str, how: str, parts: list[tuple[str, float]]) -> MultiplesComponent:
+def _debt_component(
+    d: str, how: str, parts: list[tuple[str, float]], pieces: list[tuple[str, float]],
+) -> MultiplesComponent:
     note = f"{how} at {d}: " + " + ".join(f"{t} {_b(v)}" for t, v in parts)
+    if pieces and any(t == _SHORT_TERM_TOTAL for t, _ in parts):
+        note += ("; not added, already inside ShortTermBorrowings: "
+                 + ", ".join(f"{t} {_b(v)}" for t, v in pieces))
     return MultiplesComponent(
         label="Total debt", value=sum(v for _, v in parts), tag=" + ".join(t for t, _ in parts),
         period="instant", note=note, period_date=d,

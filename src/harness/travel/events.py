@@ -56,29 +56,107 @@ def dedupe_events(events: list[EventResult]) -> list[EventResult]:
     return out
 
 
+LAYERS: list[tuple[str, str, bool]] = [
+    # key, label, shown by default
+    ("plans", "trips + visits", True),
+    ("personal", "personal dates", True),
+    ("teams", "followed teams", True),
+    ("holidays", "holidays", True),
+    ("events", "events near home", True),
+    ("seasonal", "seasonal + free", True),
+    ("games", "league slate", False),  # every cached game in the followed markets: hundreds
+]
+PLAN_STATUSES_HIDDEN = frozenset({"cancelled"})
+
+
+def _plans(svc: TravelService, start: date, end: date) -> list[dict[str, object]]:
+    """Every trip and visit with dates that overlap [start, end] (a cancelled one is left out)."""
+    out: list[dict[str, object]] = []
+    for t in svc.reader.scan_trips():
+        if t.start is None or t.status in PLAN_STATUSES_HIDDEN:
+            continue
+        last = t.end or t.start
+        if last < start or t.start > end:
+            continue
+        out.append({
+            "slug": t.slug, "kind": t.kind, "title": t.anchor or t.title or t.slug, "status": t.status,
+            "start": t.start.isoformat(), "end": last.isoformat(), "doc": t.doc,
+        })
+    return sorted(out, key=lambda p: (str(p["start"]), str(p["slug"])))
+
+
+def _cached_games(svc: TravelService, start: date, end: date) -> tuple[list[EventResult], str]:
+    """The followed markets' games from the game-weekends pass's schedule cache, read without fetching
+    (that pass refreshes it once a day). Returns the games in [start, end] and the cache's date."""
+    import json
+
+    from harness.paths import harness_cache_dir
+    from harness.travel.games import _cache_name, is_game
+
+    folder = harness_cache_dir() / "games"
+    found: list[EventResult] = []
+    days: list[str] = []
+    for market in svc.weights.events.centerpiece_markets:
+        path = folder / _cache_name(market)
+        try:
+            blob = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        days.append(str(blob.get("day") or ""))
+        for raw in blob.get("events") or []:
+            try:
+                e = EventResult.model_validate(raw)
+                d = date.fromisoformat(e.local_date)
+            except ValueError:
+                continue
+            if start <= d <= end and is_game(e, market):
+                found.append(e)
+    return found, min((d for d in days if d), default="")
+
+
 def calendar_data(
     svc: TravelService, start: date, end: date, *, city: str | None = None, variant: str = "grid"
 ) -> dict[str, object]:
-    """The interactive-calendar viz contract: the reference almanac + live
-    ticketed events near home, merged into PER-DAY buckets over [start, end].
+    """The interactive-calendar viz contract: the reference almanac (holidays, followed teams' games,
+    recurring personal dates, mega-events), live ticketed events near home, the followed markets'
+    cached game slate, and the trips and visits on file, over [start, end].
 
-    Shape: {title, subtitle, from, to, days:[{date, items:[{label, kind, segment, tier,
-    venue, time, url, source}]}], months:[...]} — `days`+`from`+`to` is the sniff signature
-    (all three sniffer surfaces); `months` is derived so the SAME JSON also drives the static
-    `calendar` SVG renderer (the two-consumer contract). Live events are best-effort: no
-    Ticketmaster key / a transient outage yields an almanac-only calendar, never an error —
-    the almanac is corpus-resident and always renders."""
-    pairs: list[tuple[EventResult, str]] = [
-        (e, svc.event_tier(e)) for e in svc.scan_reference(start, end)
-    ]
+    Shape: {title, subtitle, from, to, days:[{date, items:[{label, kind, layer, segment, tier, venue,
+    time, url, source}]}], plans:[{slug, kind, title, status, start, end, doc}], layers:[{key, label,
+    count, on}], months:[...]} — `days`+`from`+`to` is the sniff signature (all three sniffer
+    surfaces); `months` is derived so the SAME JSON also drives the static `calendar` SVG renderer
+    (the two-consumer contract). Each item's `layer` is what the console's layer chips toggle. Live
+    events are best-effort: no Ticketmaster key / a transient outage yields an almanac-only calendar,
+    never an error. The game slate is read from cache, never fetched here."""
+    followed = [t.name.lower() for t in svc.weights.events.followed_teams]
+    pairs: list[tuple[EventResult, str, str]] = []
+    for e in svc.scan_reference(start, end):
+        seg = (e.segment or "").lower()
+        layer = (
+            "personal" if seg == "personal" else "holidays" if seg == "holiday"
+            else "teams" if seg == "sports" or ("mega" in seg and any(t in e.name.lower() for t in followed))
+            else "events"
+        )
+        # a followed team's game is centerpiece however the almanac filed it (a mega-event row has no league)
+        tier = "centerpiece" if layer == "teams" else svc.event_tier(e)
+        pairs.append((e, tier, layer))
     live_note = ""
-    home = city or svc.weights.conditions.home
+    home = city or svc.weights.events.home_city or svc.weights.conditions.home
     try:
         if home:
             for ce in svc.scan_events([home], start, end):
-                pairs += [(ev, svc.event_tier(ev)) for ev in ce.events]
+                pairs += [(ev, svc.event_tier(ev), "events") for ev in ce.events]
     except ProviderError as live_err:
         live_note = f"live events unavailable ({live_err}) — almanac only"
+    from harness.travel.seasonal import for_window, read_seasonal
+
+    seasonal, _ = read_seasonal(svc.reader._root)
+    seasonal_days = for_window(seasonal, start, end, home=True)
+    games, games_day = _cached_games(svc, start, end)
+    for g in games:
+        name = g.name.lower()
+        layer = "teams" if any(t in name for t in followed) else "games"
+        pairs.append((g.model_copy(update={"source": "schedule-cache"}), svc.event_tier(g), layer))
 
     def kind_of(e: EventResult, tier: str) -> str:
         seg = (e.segment or "").lower()
@@ -90,21 +168,36 @@ def calendar_data(
             return seg
         return "misc"
 
-    # Calendar-local dedupe: (base-name, date) for EVERYTHING — a calendar is a per-day
-    # surface, so a residency keeps each night (unlike dedupe_events' tour-folding), and an
-    # almanac entry that also appears as an identically-named live listing folds once.
+    # Calendar-local dedupe: (base-name, date) for EVERYTHING — a calendar is a per-day surface, so a
+    # residency keeps each night (unlike dedupe_events' tour-folding), and an almanac entry that also
+    # appears as an identically-named live listing folds once. A followed team's game is also folded
+    # by (team, date): its almanac row, the other team's row, a mega-event and the cached listing all
+    # name one game. Almanac entries come first, so the hand-written one is the one kept.
+    order = {"Mega-event": 0}
+    pairs.sort(key=lambda x: (x[0].source != "reference", order.get(x[0].segment or "", 1)))
     seen: set[tuple[str, str]] = set()
     by_day: dict[str, list[dict[str, object]]] = {}
-    for e, tier in pairs:
+    for e, tier, layer in pairs:
         base = e.name.split(" - ")[0].strip().lower()
-        key = (base, e.local_date)
-        if base and key in seen:
+        keys = [(base, e.local_date)] if base else []
+        if layer == "teams":
+            keys += [(f"team:{t}", e.local_date) for t in followed if t in base]
+        if any(k in seen for k in keys):
             continue
-        seen.add(key)
+        seen.update(keys)
         by_day.setdefault(e.local_date, []).append({
-            "label": e.name, "kind": kind_of(e, tier), "segment": e.segment, "tier": tier,
+            "label": e.name, "kind": kind_of(e, tier), "layer": layer, "segment": e.segment, "tier": tier,
             "venue": e.venue, "time": e.local_time, "url": e.url, "source": e.source,
         })
+
+    for sd in seasonal_days:  # never deduped against listings: a free event is its own entry
+        ev = sd.event
+        by_day.setdefault(sd.date, []).append({
+            "label": sd.label, "kind": "seasonal", "layer": "seasonal", "segment": "Seasonal",
+            "tier": "perk", "venue": ev.place, "time": ev.times or None, "url": ev.url, "source": "seasonal",
+            "cost": ev.cost, "verify": sd.verify,
+        })
+
     def _time_key(i: dict[str, object]) -> str:
         return str(i.get("time") or "")
 
@@ -113,11 +206,13 @@ def calendar_data(
         for day, items in sorted(by_day.items())
     ]
 
-    # months[] for the static renderer (name + {label, kind} + score = item count)
+    # months[] for the static renderer (name + {label, kind} + score = item count); the static view has
+    # no layer chips, so it carries what the console shows by default
+    shown = {k for k, _, on in LAYERS if on}
     month_items: dict[str, list[dict[str, object]]] = {}
     for day, items in sorted(by_day.items()):
         month_items.setdefault(day[:7], []).extend(
-            {"label": i["label"], "kind": i["kind"]} for i in items
+            {"label": i["label"], "kind": i["kind"]} for i in items if i["layer"] in shown
         )
     months = [
         {
@@ -127,16 +222,28 @@ def calendar_data(
         }
         for mkey, mitems in sorted(month_items.items())
     ]
+    plans = _plans(svc, start, end)
+    counts: dict[str, int] = {}
+    for items in by_day.values():
+        for i in items:
+            counts[str(i["layer"])] = counts.get(str(i["layer"]), 0) + 1
+    counts["plans"] = len(plans)
 
     subtitle = f"{home or 'almanac'} · {start.isoformat()} → {end.isoformat()}"
     if live_note:
         subtitle += f" · {live_note}"
+    if games_day:
+        subtitle += f" · league slate as of {games_day}"
     out: dict[str, object] = {
-        "title": "Calendar — almanac + ticketed events",
+        "title": "Calendar — plans, almanac + ticketed events",
         "subtitle": subtitle,
         "from": start.isoformat(),
         "to": end.isoformat(),
         "days": days,
+        "plans": plans,
+        "layers": [
+            {"key": k, "label": label, "count": counts.get(k, 0), "on": on} for k, label, on in LAYERS
+        ],
         "months": months,
     }
     if variant == "big":
@@ -210,7 +317,8 @@ def scan_reference(svc: TravelService, start: date, end: date, *, city: str | No
     plus all location-agnostic ones (holidays/personal dates); None returns everything in-window.
     Sorted by date. Tier with `event_tier()` like any EventResult (NFL games → centerpiece)."""
     out: list[EventResult] = []
-    for e in read_reference(svc.reader._root, svc.weights.events.followed_teams):
+    years = range(start.year, end.year + 1)
+    for e in read_reference(svc.reader._root, svc.weights.events.followed_teams, years):
         try:
             d = date.fromisoformat(e.local_date)
         except ValueError:

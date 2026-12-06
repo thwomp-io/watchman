@@ -16,7 +16,7 @@
         {"tool": "mcp__harness__finance_market", "input": {},
          "result": "{\"indices\": {\"SPY\": 0.48, \"QQQ\": 0.72, \"IWM\": 0.15}, \"rsp_minus_spy\": -0.21, \"vix\": 15.8}"},
         {"tool": "Bash", "input": {"command": "bd list --status open --label you"},
-         "result": "○ demo-12 ● P2 Review the Barcelona lodging shortlist\n○ demo-15 ● P3 International sleeve drifted below its band"}
+         "result": "○ demo-12 ● P2 Review the Barcelona lodging shortlist (2027-04)\n○ demo-15 ● P3 International sleeve drifted below its band"}
       ],
       "reply": "**Up $6,410 today (+0.61%)**, a bit ahead of SPY's +0.48%. Large-cap tech led (QQQ +0.72%) and breadth was soft (RSP lagged SPY by 0.2 pts), so the gain sits mostly in **MSFT** and **AAPL**. VTI and BND did the rest.\n\n**Waiting on you:**\n- **Barcelona lodging shortlist** for April (`demo-12`)\n- **International sleeve** is below its band (`demo-15`). It's a review, not a trade.\n\nWant the Barcelona shortlist summarized?"
     },

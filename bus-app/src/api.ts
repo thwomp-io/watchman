@@ -80,8 +80,11 @@ export const saveDashboard = (dashboard: Dashboard): Promise<void> =>
 // Snap a lane back to its compiled built-in (banks the replaced state to .backups/ first).
 export const resetDashboard = (lane: string): Promise<Dashboard> =>
   invoke("reset_dashboard", { lane });
-export const runWidget = (lane: string, id: string, symbol?: string | null): Promise<string> =>
-  invoke("run_widget", { lane, id, symbol: symbol ?? null });
+export const runWidget = (
+  lane: string, id: string, symbol?: string | null,
+  params?: Record<string, string | number> | null,
+): Promise<string> =>
+  invoke("run_widget", { lane, id, symbol: symbol ?? null, params: params ?? null });
 
 // Weight-pack scenario-switcher: list the bundled sample packs, read/set the active one (a write the
 // serve must enable). The webview re-renders the data zones so panels pick up the swap.

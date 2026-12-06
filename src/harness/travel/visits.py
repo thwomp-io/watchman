@@ -11,10 +11,12 @@ import httpx
 from harness.travel import bank as _bank
 from harness.travel import bank_enrich as _be
 from harness.travel import bank_photos as _bp
+from harness.travel import options as _opts
 from harness.travel import schedule as _sched
 from harness.travel.bank import VisitBank
 from harness.travel.config.settings import get_settings
 from harness.travel.media import _download_bytes
+from harness.travel.options import OptionBank
 from harness.travel.providers.base import ProviderError
 from harness.travel.providers.food_provider import SerpApiLocalFoodProvider
 from harness.travel.schedule import VisitSchedule
@@ -42,6 +44,23 @@ def visit_bank(svc: TravelService, slug: str | None = None, kind: str | None = N
             raise ValueError(f"no trip or visit named {slug!r}")
         return _bank.empty_bank()
     return _bank.build_bank(trip, vault_root, _bank.bank_kind(kind))
+
+
+def option_bank(svc: TravelService, slug: str | None = None, *, scope: str = "trip") -> OptionBank:
+    """A trip's option bank as tiles (`travel.options`): the trip named by `slug`, else the tab's
+    shared default (`bank.resolve_visit`). Prices come from the file, else the destination's reports
+    for the trip's window. An honest empty shape when the trip has no `options.json`."""
+    from harness.travel.destinations import Pricer
+
+    slug = _auto(slug)
+    vault_root = svc.reader._root.parent
+    trip = _bank.resolve_visit(svc.reader.scan_trips(), vault_root, slug, scope)
+    if trip is None:
+        if slug:
+            raise ValueError(f"no trip or visit named {slug!r}")
+        return _opts.empty_option_bank()
+    pricer = Pricer(svc.reader._root, vault_root, svc.weights)
+    return _opts.build_option_bank(trip, vault_root, pricer, svc.weights)
 
 
 def visit_bank_enrich(

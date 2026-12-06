@@ -17,7 +17,17 @@ export type TripPickerData = TripBanks;
 
 const cache = new Map<string, string>();
 
-export function Cover({ path }: { path: string | null }) {
+// "Jan 16" from an ISO date, for a plate; "" when there is none.
+export function datePlate(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  if (!m) return "";
+  const month = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][Number(m[2]) - 1];
+  return month ? `${month} ${Number(m[3])}` : "";
+}
+
+// `plate` is what a cover with no image shows in its place (a date, a code): a tile says something
+// before it has a photo, and an empty "no photo" box is the last resort.
+export function Cover({ path, plate }: { path: string | null; plate?: string }) {
   const [src, setSrc] = useState<string | null>(() => (path ? cache.get(path) ?? null : null));
   useEffect(() => {
     if (!path || cache.has(path)) return;
@@ -25,7 +35,10 @@ export function Cover({ path }: { path: string | null }) {
     readImage(path).then((d) => { cache.set(path, d); if (live) setSrc(d); }).catch(() => {});
     return () => { live = false; };
   }, [path]);
-  return <div className="picker-cover">{src ? <img src={src} alt="" /> : <span>no photo</span>}</div>;
+  if (src) return <div className="picker-cover"><img src={src} alt="" /></div>;
+  return plate
+    ? <div className="picker-cover dest-plate" aria-hidden="true">{plate}</div>
+    : <div className="picker-cover"><span>no photo</span></div>;
 }
 
 export function summary(e: TripEntry): string {
@@ -33,6 +46,7 @@ export function summary(e: TripEntry): string {
     e.outings ? `${e.outings} ideas` : "",
     e.restaurants ? `${e.restaurants} restaurants` : "",
     e.scheduled ? `${e.scheduled} planned` : "",
+    e.options ? `${e.options} options` : "",
   ].filter(Boolean);
   return bits.length ? bits.join(" · ") : "nothing planned yet";
 }
@@ -68,13 +82,13 @@ export default function TripPicker({ lane, data }: { lane: string; data: TripPic
   const someday = entries.filter((e) => phase(e) === "someday");
   const past = entries.filter((e) => phase(e) === "past");
   const tile = (e: TripEntry) => {
-    const empty = !(e.outings || e.restaurants || e.scheduled);
+    const empty = !(e.outings || e.restaurants || e.scheduled || e.options);
     return (
       <button key={e.slug} type="button" aria-pressed={e.slug === active}
               className={`picker-tile${e.slug === active ? " active" : ""}${empty ? " empty" : ""}${e.live ? "" : " past"}`}
               onClick={() => setSelection(lane, scope, e.slug)}
               title={e.title}>
-        <Cover path={e.cover} />
+        <Cover path={e.cover} plate={datePlate(e.start)} />
         <span className="picker-body">
           <strong>{e.title}</strong>
           <span className="picker-when">{e.when} · {dates(e)}</span>

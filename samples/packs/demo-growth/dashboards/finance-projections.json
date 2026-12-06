@@ -6,7 +6,7 @@
   "widgets": [
     {
       "id": "projection-tiles",
-      "title": "Scenario projections — risk/reward per horizon",
+      "title": "Scenario projections \u2014 risk/reward per horizon",
       "kind": "projections",
       "source": {
         "type": "command",
@@ -31,7 +31,88 @@
       "symbols_from": null,
       "columns": [],
       "rows": 1,
-      "layout": null
+      "layout": null,
+      "view": "Growth"
+    },
+    {
+      "id": "defensive-board",
+      "title": "Defensive names \u2014 how each held up on the book's bad days",
+      "kind": "defensive",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "cwd": ".",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "defensive",
+          "--json",
+          "--rule=ai={ai_symbol}:{ai_pct}",
+          "--rule=rates={rates_symbol}:{rates_pct}",
+          "--rule=software={software_symbol}:{software_pct}",
+          "--sessions={sessions}",
+          "--pass-line={pass_line}"
+        ]
+      },
+      "refresh": "local30m",
+      "span": 4,
+      "value_path": null,
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [],
+      "tickers": [],
+      "rows": 1,
+      "layout": null,
+      "params": {
+        "ai_symbol": {
+          "type": "ticker",
+          "default": "SOXX"
+        },
+        "ai_pct": {
+          "type": "number",
+          "default": -4,
+          "min": -30,
+          "max": 0
+        },
+        "rates_symbol": {
+          "type": "ticker",
+          "default": "TLT"
+        },
+        "rates_pct": {
+          "type": "number",
+          "default": -1,
+          "min": -30,
+          "max": 0
+        },
+        "software_symbol": {
+          "type": "ticker",
+          "default": "IGV"
+        },
+        "software_pct": {
+          "type": "number",
+          "default": -3,
+          "min": -30,
+          "max": 0
+        },
+        "sessions": {
+          "type": "int",
+          "default": 251,
+          "min": 20,
+          "max": 1260
+        },
+        "pass_line": {
+          "type": "number",
+          "default": 0,
+          "min": -10,
+          "max": 10
+        }
+      },
+      "view": "Defensive"
     }
   ]
 }

@@ -16,6 +16,8 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { FilterChips } from "./FilterChips";
+import { useTipCard, type TipPos } from "./tips";
 import DocPopup from "./DocPopup";
 import { useNav } from "./nav";
 
@@ -96,24 +98,6 @@ const usd = (v: number) => `$${v.toLocaleString(undefined, { maximumFractionDigi
 const lvl = (v: number) => `${v >= 0 ? "+" : ""}${v}`;
 const levelsUrl = (slug: string) => `https://www.levels.fyi/companies/${slug}/salaries/software-engineer`;
 
-interface TipPos {
-  left: number;
-  top: number;
-}
-
-function tipPosition(rect: DOMRect): TipPos {
-  const TIP_W = 340;
-  const pad = 10;
-  let left = rect.right + pad;
-  if (left + TIP_W > window.innerWidth - pad) left = Math.max(pad, rect.left - TIP_W - pad);
-  const top = Math.min(rect.top, Math.max(pad, window.innerHeight - 440));
-  return { left, top };
-}
-
-function coarsePointer(): boolean {
-  return typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)")?.matches === true;
-}
-
 export function ItemCard({ r, anchor, constitution, pos }: { r: PoolRow; anchor: number; constitution: string; pos: TipPos }) {
   const basePct = r.base_ilvl;
   return createPortal(
@@ -174,8 +158,8 @@ export function ItemCard({ r, anchor, constitution, pos }: { r: PoolRow; anchor:
 export default function PoolTiles({ data }: { data: PoolData }) {
   const nav = useNav();
   const [openDoc, setOpenDoc] = useState<string | null>(null);
-  const [hover, setHover] = useState<{ slug: string; pos: TipPos } | null>(null);
-  const [armed, setArmed] = useState<string | null>(null);
+  const tip = useTipCard(340, 440);
+  const hover = tip.hover;
   const [rarityFilter, setRarityFilter] = useState<string | null>(null);
   // the merged pool's filters: source · cut · level — each over the row's
   // APPEARANCES so a company seen on two cuts stays visible under either filter
@@ -206,11 +190,6 @@ export default function PoolTiles({ data }: { data: PoolData }) {
   const merged = data.merged === true;
   const cuts = Array.from(new Set(rows.flatMap((r) => apps(r).map((a) => a.cut)))).filter(Boolean);
   const levels = Array.from(new Set(rows.flatMap((r) => apps(r).map((a) => a.level)))).filter(Boolean);
-  const chip = (label: string, active: boolean, onClick: () => void, cls = "") => (
-    <button type="button" key={label} className={`projection-chip pool-filter ${cls}${active ? " active" : ""}`} onClick={onClick} aria-pressed={active}>
-      {label}
-    </button>
-  );
   const all = [...rows, ...gated];
   const openFor = (r: PoolRow) => {
     // the vault's research entry when the ENGINE found one (`doc` is an existence check server-side),
@@ -220,24 +199,12 @@ export default function PoolTiles({ data }: { data: PoolData }) {
   };
 
   const tile = (r: PoolRow) => {
-    const show = (el: HTMLElement) => setHover({ slug: r.slug, pos: tipPosition(el.getBoundingClientRect()) });
     const rar = r.screened_out ? "gated" : (r.rarity ?? "common");
     return (
       <button
         key={r.slug}
         className={`projection-tile pool-tile rarity-${rar}${r.screened_out ? " gated" : ""}`}
-        onClick={(e) => {
-          if (coarsePointer() && armed !== r.slug) {
-            setArmed(r.slug);
-            show(e.currentTarget);
-            return;
-          }
-          openFor(r);
-        }}
-        onMouseEnter={(e) => show(e.currentTarget)}
-        onMouseLeave={() => setHover(null)}
-        onFocus={(e) => show(e.currentTarget)}
-        onBlur={() => { setHover(null); setArmed(null); }}
+        {...tip.bind(r.slug, () => openFor(r))}
         aria-label={
           r.screened_out
             ? `${r.company} — screen-gated (${r.screen_flag}), median ${usd(r.median_tc)}`
@@ -306,37 +273,22 @@ export default function PoolTiles({ data }: { data: PoolData }) {
       </div>
       {merged && (
         <div className="projections-chips pool-filters" aria-label="Filter by source, cut, level">
-          {chip("every source", sourceFilter === null, () => setSourceFilter(null))}
-          {chip("leaderboard", sourceFilter === "leaderboard", () => setSourceFilter(sourceFilter === "leaderboard" ? null : "leaderboard"))}
-          {chip("ladder", sourceFilter === "ladder", () => setSourceFilter(sourceFilter === "ladder" ? null : "ladder"))}
+          <FilterChips chipClass="pool-filter" all={{ label: "every source" }} value={sourceFilter}
+                       onChange={setSourceFilter} options={[{ key: "leaderboard" }, { key: "ladder" }]} />
           <span className="pool-filter-sep" />
-          {chip("any cut", cutFilter === null, () => setCutFilter(null))}
-          {cuts.map((cu) => chip(cu, cutFilter === cu, () => setCutFilter(cutFilter === cu ? null : cu)))}
+          <FilterChips chipClass="pool-filter" all={{ label: "any cut" }} value={cutFilter}
+                       onChange={setCutFilter} options={cuts.map((key) => ({ key }))} />
           <span className="pool-filter-sep" />
-          {chip("any level", levelFilter === null, () => setLevelFilter(null))}
-          {levels.map((lv) => chip(lv, levelFilter === lv, () => setLevelFilter(levelFilter === lv ? null : lv)))}
+          <FilterChips chipClass="pool-filter" all={{ label: "any level" }} value={levelFilter}
+                       onChange={setLevelFilter} options={levels.map((key) => ({ key }))} />
         </div>
       )}
       <div className="projections-chips" role="tablist" aria-label="Filter by rarity">
-        <button
-          type="button"
-          className={`projection-chip rarity-all${rarityFilter === null ? " active" : ""}`}
-          onClick={() => setRarityFilter(null)}
-          aria-pressed={rarityFilter === null}
-        >
-          all <b>{rows.length}</b>
-        </button>
-        {RARITY_ORDER.filter((r) => counts[r]).map((r) => (
-          <button
-            type="button"
-            key={r}
-            className={`projection-chip rarity-${r}${rarityFilter === r ? " active" : ""}`}
-            onClick={() => setRarityFilter(rarityFilter === r ? null : r)}
-            aria-pressed={rarityFilter === r}
-          >
-            {r} <b>{counts[r]}</b>
-          </button>
-        ))}
+        <FilterChips
+          all={{ label: "all", count: rows.length, className: "rarity-all" }}
+          value={rarityFilter} onChange={setRarityFilter}
+          options={RARITY_ORDER.filter((r) => counts[r]).map((r) => ({ key: r, count: counts[r], className: `rarity-${r}` }))}
+        />
       </div>
       <div className="projections-body">
         {[
@@ -359,7 +311,7 @@ export default function PoolTiles({ data }: { data: PoolData }) {
         </p>
       )}
       {hover && (() => {
-        const r = all.find((x) => x.slug === hover.slug);
+        const r = all.find((x) => x.slug === hover.key);
         return r ? <ItemCard r={r} anchor={data.anchor} constitution={data.constitution} pos={hover.pos} /> : null;
       })()}
       <p className="projections-disclaimer">

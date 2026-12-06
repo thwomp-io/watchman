@@ -334,3 +334,18 @@ describe("Dashboard Studio — return to default (two-click confirm)", () => {
     expect(screen.queryByRole("button", { name: /DEFAULT/ })).toBeNull();
   });
 });
+
+describe("emptyForPick", () => {
+  it("drops a trip widget with nothing for the picked entry, and nothing else", async () => {
+    const { emptyForPick } = await import("./Dash");
+    expect(emptyForPick("schedule", { kind: "trip", days: [{ items: [], markers: [] }, { items: [] }] })).toBe(true);
+    expect(emptyForPick("schedule", { kind: "trip", days: [{ items: [], markers: [{ label: "x" }] }] })).toBe(false);
+    // a visit's empty days stay: open days are what a host plans around
+    expect(emptyForPick("schedule", { kind: "visit", days: [{ items: [], markers: [] }] })).toBe(false);
+    expect(emptyForPick("bank", { items: [] })).toBe(true);
+    expect(emptyForPick("options", { options: [] })).toBe(true);
+    expect(emptyForPick("options", { options: [{ id: "a" }] })).toBe(false);
+    expect(emptyForPick("table", { rows: [] })).toBe(false);
+    expect(emptyForPick("bank", null)).toBe(false);
+  });
+});

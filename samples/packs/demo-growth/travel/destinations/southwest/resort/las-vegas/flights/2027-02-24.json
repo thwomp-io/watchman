@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-12-03",
+ "origins": [
+  "DEN"
+ ],
+ "dest_iata": "LAS",
+ "depart": "2027-02-24",
+ "return": "2027-02-27",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "DEN",
+ "fares": [
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 239,
+   "stops": 1,
+   "duration_min": 288,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2027-02-24 08:15",
+   "arrive_time": "2027-02-24 12:48"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 271,
+   "stops": 0,
+   "duration_min": 106,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2027-02-24 09:15",
+   "arrive_time": "2027-02-24 10:46"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "first",
+   "price": 729,
+   "stops": 0,
+   "duration_min": 130,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2027-02-24 09:30",
+   "arrive_time": "2027-02-24 11:10"
+  }
+ ]
+}

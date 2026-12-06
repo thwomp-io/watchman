@@ -143,8 +143,11 @@ def consume(ev: dict[str, Any], st: StreamState) -> list[Effect]:
                 out.append(Effect("denied", {"tool": short_tool(name),
                                              "text": tool_label(name, d.get("tool_input"))}))
         if ev.get("is_error"):
-            out.append(Effect("entry", {"role": "error",
-                                        "text": str(ev.get("result") or ev.get("subtype") or "error")}))
+            # A turn that never started (a session that cannot be resumed) carries its reason in
+            # `errors`, with no `result` text and only a generic subtype.
+            reasons = "; ".join(str(e) for e in ev.get("errors") or [] if e)
+            text = str(ev.get("result") or reasons or ev.get("subtype") or "error")
+            out.append(Effect("entry", {"role": "error", "text": text}))
         if ev.get("session_id"):
             out.append(Effect("session", {"id": ev["session_id"]}))
         out.append(Effect("done", {"ok": not ev.get("is_error")}))

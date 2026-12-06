@@ -34,6 +34,31 @@
       "rows": 1
     },
     {
+      "id": "options",
+      "title": "Options — the bank for a trip still being decided",
+      "kind": "options",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "travel",
+          "options",
+          "--scope",
+          "trip",
+          "--trip",
+          "{symbol}",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local60s",
+      "span": 4,
+      "rows": 6,
+      "symbols_from": "trip"
+    },
+    {
       "id": "schedule",
       "title": "Trip schedule — day by day",
       "kind": "schedule",

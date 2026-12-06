@@ -53,4 +53,4 @@ export function resetSelections(): void {
 
 /** The picker scopes a widget can follow (`symbols_from`): a trip/visit picker's pick, or a company
  * (Career ▸ Openings follows `company`; the Pool's openings chip sets it). */
-export const PICKER_SCOPES = new Set(["visit", "trip", "company"]);
+export const PICKER_SCOPES = new Set(["visit", "trip", "company", "destination"]);

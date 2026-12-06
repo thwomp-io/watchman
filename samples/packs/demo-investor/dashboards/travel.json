@@ -45,8 +45,28 @@
       "rows": 1
     },
     {
+      "id": "fares",
+      "title": "Fares — routes by upcoming window",
+      "kind": "fares",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "travel",
+          "fares",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local60s",
+      "span": 4,
+      "rows": 2
+    },
+    {
       "id": "nudges",
-      "title": "Trip nudges \u2014 weekends \u00b7 games \u00b7 long-lead \u00b7 horizon \u00b7 family",
+      "title": "Trip nudges — weekends · games · long-lead · horizon · family",
       "kind": "nudges",
       "source": {
         "type": "command",

@@ -55,6 +55,7 @@ from harness.travel.models import (
     TrafficReport,
     WeatherForecast,
 )
+from harness.travel.options import OptionBank
 from harness.travel.providers import (
     get_flight_provider,
     get_hotel_provider,
@@ -66,6 +67,7 @@ from harness.travel.providers.geocoding import geocode
 from harness.travel.ranking.ranker import rank_candidates
 from harness.travel.ranking.weights import WeightConfig, load_weights
 from harness.travel.schedule import VisitSchedule
+from harness.travel.trip_conditions import TripConditionsReport
 
 
 class TravelService:
@@ -386,6 +388,10 @@ class TravelService:
         """See `harness.travel.visits.visit_schedule`."""
         return visits.visit_schedule(self, slug, weather=weather, today=today, scope=scope)
 
+    def option_bank(self, slug: str | None = None, *, scope: str = "trip") -> OptionBank:
+        """See `harness.travel.visits.option_bank`."""
+        return visits.option_bank(self, slug, scope=scope)
+
     def trip_banks(self, scope: str = "visit", today: date | None = None) -> _bank.TripBanks:
         """See `harness.travel.planning.trip_banks`."""
         return planning.trip_banks(self, scope, today)
@@ -456,6 +462,12 @@ class TravelService:
     ) -> AirQualityReport:
         """See `harness.travel.senses.get_air_quality`."""
         return senses.get_air_quality(self, city, start_date, end_date, provider_name=provider_name)
+
+    def trip_conditions(self, today: date | None = None) -> TripConditionsReport:
+        """See `harness.travel.trip_conditions.trip_conditions`."""
+        from harness.travel.trip_conditions import trip_conditions
+
+        return trip_conditions(self, today)
 
     def conditions_pulse(self, *, today: date | None = None) -> ConditionsReport:
         """See `harness.travel.conditions.conditions_pulse`."""

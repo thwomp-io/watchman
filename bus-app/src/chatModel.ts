@@ -10,7 +10,8 @@ export type ChatItem =
   | { kind: "user"; seq: number; ts: string; text: string }
   | { kind: "assistant"; seq: number; ts: string; text: string }
   | { kind: "steps"; seq: number; steps: Step[] }
-  | { kind: "error"; seq: number; ts: string; text: string };
+  | { kind: "error"; seq: number; ts: string; text: string }
+  | { kind: "notice"; seq: number; ts: string; text: string };
 
 /** Tool calls, their results and any refusals between two messages collapse into ONE "working…
     (N steps)" row — the phone never shows a terminal dump. A result pairs with its call by id. A
@@ -51,7 +52,7 @@ export function groupEntries(entries: PocketEntry[]): ChatItem[] {
     }
     flush();
     if (e.role === "user") turnSteps = [];
-    if (e.role === "user" || e.role === "assistant" || e.role === "error") {
+    if (e.role === "user" || e.role === "assistant" || e.role === "error" || e.role === "notice") {
       out.push({ kind: e.role, seq: e.seq, ts: e.ts, text: e.text });
     }
   }

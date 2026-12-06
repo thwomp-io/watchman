@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 const run = JSON.parse(readFileSync(new URL("./.run.json", import.meta.url), "utf8")) as { token: string };
 
-interface Dash { lane: string; title: string; group?: string; widgets: { id: string; kind: string }[] }
+interface Dash { lane: string; title: string; group?: string; widgets: { id: string; kind: string; view?: string }[] }
 
 async function dashboards(baseURL: string): Promise<Dash[]> {
   const r = await fetch(`${baseURL}api/invoke/list_dashboards`, {
@@ -31,8 +31,10 @@ const lanes: Dash[] = await dashboards(`http://127.0.0.1:${process.env.E2E_PORT 
 for (const d of lanes) {
   test(`${d.group ?? d.title} ▸ ${d.title} renders`, async ({ page }) => {
     await open(page, d.group ?? d.title, d.title);
-    // the lane really switched: its widget count is on screen
-    await expect(page.locator(".dash-grid > .widget, .studio-grid .widget")).toHaveCount(d.widgets.length);
+    // the lane really switched: its widget count is on screen (a lane with views shows its first)
+    const views = [...new Set(d.widgets.map((w) => w.view).filter(Boolean))];
+    const first = views.length >= 2 ? d.widgets.filter((w) => !w.view || w.view === views[0]) : d.widgets;
+    await expect(page.locator(".dash-grid > .widget, .studio-grid .widget")).toHaveCount(first.length);
     // every widget reaches a terminal state (AS OF … or FAILED), not just "not acquiring yet"
     const pending = page.locator(".widget .surface-when").filter({ hasNotText: /AS OF|FAILED|\d+ \/ \d+|NO TAKES YET/ });
     await expect(pending).toHaveCount(0, { timeout: 90_000 });
@@ -96,4 +98,90 @@ test("Travel ▸ Visits picker switches the bank to another visit", async ({ pag
 test("Travel ▸ Trips tab renders the picker", async ({ page }) => {
   await open(page, "Travel", "Trips");
   await expect(page.locator(".widget.kind-picker")).toBeVisible({ timeout: 60_000 });
+});
+
+// The demo's option-bank trip is the picker's default: every candidate is a tile, the drive filter narrows
+// them, and a tile's star adds it to the shortlist without opening the tile.
+test("Travel ▸ Trips opens on the option bank and builds a shortlist", async ({ page }) => {
+  await open(page, "Travel", "Trips");
+  const tiles = page.locator(".widget.kind-options .option-tile");
+  await expect(tiles).toHaveCount(6, { timeout: 60_000 });
+  await expect(tiles.first().locator(".option-allin b")).toHaveText(/^\$[\d,]+$/);
+  await page.locator(".widget.kind-options .projection-chip", { hasText: "Drive" }).click();
+  await expect(tiles).toHaveCount(1);
+  await tiles.first().getByRole("button", { name: "Add to the shortlist" }).click();
+  await expect(page.locator(".doc-popup")).toHaveCount(0);
+  await expect(page.locator(".widget.kind-options .projection-chip", { hasText: "shortlist" })).toContainText("2");
+});
+
+// The calendars carry the plans and the default layers; the league slate starts off and turns on from its chip.
+test("Travel ▸ Calendar shows the trips, personal dates and followed team, with layer chips", async ({ page }) => {
+  await open(page, "Travel", "Calendar");
+  const chips = page.locator(".cal-layers .cal-layer");
+  await expect(chips.first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".cal-layers")).toContainText("trips + visits");
+  await expect(page.locator(".cal-plans i").first()).toBeVisible();
+  await expect(page.locator(".cal-layer", { hasText: "league slate" })).toHaveAttribute("aria-pressed", "false");
+  await open(page, "Travel", "Big Calendar");
+  await expect(page.locator(".calbig-grid")).toBeVisible({ timeout: 60_000 });
+});
+
+// The Defensive view runs a year of daily closes through the scoreboard. The demo has no market-data
+// key, so every number here comes from the pack's fixture bars: the view must work fully offline.
+test("Finance ▸ Projections toggles to the Defensive view and grades the roster", async ({ page }) => {
+  await open(page, "Finance", "Projections");
+  await expect(page.locator(".viewstrip button")).toHaveText(["Growth", "Defensive"]);
+  await expect(page.locator(".projection-tile").first()).toBeVisible();
+  await page.locator(".viewstrip button", { hasText: "Defensive" }).click();
+  await expect(page.locator(".projection-tile")).toHaveCount(0);
+  const rows = page.locator(".defensive-table tbody tr[class*='grade-']");
+  await expect(rows.first()).toBeVisible({ timeout: 90_000 });
+  for (const g of ["strong", "mixed", "weak"]) {
+    expect(await page.locator(`.defensive-table tr.grade-${g}`).count(), `${g} rows`).toBeGreaterThan(0);
+  }
+  await expect(page.locator(".defensive-rules")).toContainText(/AI days SOXX -4% or worse · \d+ days/);
+  await expect(page.locator(".defensive-sleeve")).toContainText(/Defensive sleeve [\d.]+% held against a target of \d+%/);
+  await expect(page.locator(".defensive-table tr.screened")).toHaveCount(1);
+  // the name card: the pack's roster entry says what the company is, and a bare symbol still has a name
+  await page.locator(".defensive-table tbody th", { hasText: /^KO/ }).hover();
+  const card = page.locator(".defensive-tip");
+  await expect(card).toContainText("Coca Cola Co");
+  await expect(card.locator(".defensive-tip-tags span")).toHaveText(["Consumer staples", "Beverages"]);
+  await expect(card.locator(".defensive-tip-about")).toContainText("beverage concentrate");
+  await page.locator(".defensive-table tbody th", { hasText: /^GIS/ }).hover();
+  await expect(card).toContainText("General Mills Inc");
+  await expect(card.locator(".defensive-tip-about")).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  // a rule change goes through the door and comes back with a different day count
+  const before = await page.locator(".defensive-rules").textContent();
+  await page.getByLabel("AI days threshold %").fill("-6");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator(".defensive-rules")).toContainText("SOXX -6% or worse", { timeout: 90_000 });
+  expect(await page.locator(".defensive-rules").textContent()).not.toEqual(before);
+  await page.locator(".viewstrip button", { hasText: "Growth" }).click();
+  await expect(page.locator(".projection-tile").first()).toBeVisible();
+});
+
+// The Destinations tab reads a pack's destination folders: pages, fare and lodging sidecars, food
+// banks. Picking a tile drives the dossier through the door's slug grammar.
+test("Travel ▸ Destinations lists the corpus and opens a dossier with dated prices", async ({ page }) => {
+  await open(page, "Travel", "Destinations");
+  const tiles = page.locator(".dest-tile");
+  await expect(tiles).toHaveCount(6, { timeout: 60_000 });
+  await expect(page.locator(".dest-tile.bare")).toHaveCount(1); // one page with nothing researched
+  await expect(tiles.first().locator(".dest-fare")).toContainText(/from \$[\d,]+ [A-Z]{3}/);
+  const dossier = page.locator(".dossier");
+  await expect(dossier.locator("h3")).toBeVisible({ timeout: 60_000 });
+  await expect(dossier.locator(".dest-table").first()).toContainText(/\$[\d,]+/);
+  await expect(dossier.locator(".dest-chip.band-in-band").first()).toBeVisible();
+  await expect(dossier.locator(".dest-chip.label-institution")).toBeVisible();
+  await expect(dossier.locator(".dest-stamp").first()).toContainText(/day|today/);
+  // a pick changes the dossier; the unresearched page says so
+  const bare = page.locator(".dest-tile.bare");
+  const name = (await bare.locator("strong").textContent()) ?? "";
+  await bare.click();
+  await expect(dossier.locator("h3")).toHaveText(name, { timeout: 60_000 });
+  await expect(dossier).toContainText("Nothing researched for");
+  await page.getByLabel("researched").check();
+  await expect(tiles).toHaveCount(5);
 });

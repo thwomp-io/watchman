@@ -13,6 +13,7 @@ from rich.table import Table
 
 from harness.autocommit import commit_path
 from harness.errors import UsageError
+from harness.jobs import Job, log_line, publish_note, unattended
 from harness.travel.cli.common import console
 from harness.travel.conditions import ConditionsReport
 from harness.travel.config.settings import get_settings
@@ -41,7 +42,7 @@ def weather(
     )
 
     if as_json:
-        console.print_json(json.dumps(fc.model_dump()))
+        console.print_json(json.dumps(fc.model_dump() | {"rows": fc.rows()}))
         return
 
     console.print(f"\n[bold]{fc.location}[/bold]  [dim]({frm} → {to}, {fc.timezone})[/dim]")
@@ -114,53 +115,45 @@ def air(
     console.print(table)
 
 
+CONDITIONS_JOB = Job(
+    id="travel.conditions", lane="travel", label="Conditions report", log="travel-pulse.log"
+)
+
+
 def _publish_conditions_to_bus(rep: ConditionsReport) -> str:
-    """Publish conditions flags to the harness bus (the durable human-event layer the tray app
-    delivers from). Returns an 'N published, M dup' note for the run-log. Never kills the standing
-    run — a bus failure degrades to an ERROR note (graceful-degradation rule)."""
+    """Publish conditions flags to the bus; the note for the run log. Quiet publishes nothing."""
     if rep.quiet:
         return ""
-    try:
-        from harness.bus.service import BusService
-        from harness.travel.conditions import events_from_conditions
+    from harness.travel.conditions import events_from_conditions
 
-        results = BusService().publish_many(events_from_conditions(rep))
-        published = sum(1 for r in results if r.status == "published")
-        return f"bus: {published} published, {len(results) - published} dup"
-    except Exception as e:  # noqa: BLE001 — standing loop must survive any bus failure
+    try:
+        drafts = events_from_conditions(rep)
+    except Exception as e:  # noqa: BLE001 — a standing run must survive a failure to build events
         return f"bus ERROR: {e}"
+    return publish_note(drafts)
 
 
 def _publish_morning_to_bus(rep: ConditionsReport, report_rel: str) -> str:
     """Publish the ONE escalating 6am morning-report event (the daily ritual, louder on a flag —
-    not separate pings). `report_rel` deep-links the bus Inbox to today's report doc. Graceful."""
-    try:
-        from harness.bus.service import BusService
-        from harness.travel.conditions import morning_event
+    not separate pings). `report_rel` deep-links the bus Inbox to today's report doc."""
+    from harness.travel.conditions import morning_event
 
-        results = BusService().publish_many([morning_event(rep, report_rel)])
-        published = sum(1 for r in results if r.status == "published")
-        return f"bus: {published} published, {len(results) - published} dup"
-    except Exception as e:  # noqa: BLE001 — standing loop must survive any bus failure
+    try:
+        drafts = [morning_event(rep, report_rel)]
+    except Exception as e:  # noqa: BLE001 — a standing run must survive a failure to build events
         return f"bus ERROR: {e}"
+    return publish_note(drafts)
 
 
 def _conditions_log(rep: ConditionsReport, bus_note: str = "") -> None:
-    """Append one line to ~/.local/state/harness/travel-pulse.log (the did-it-run audit) — always,
-    quiet or not. Mirrors the finance pulse-log; the bus is the human transport (no osascript)."""
-    from harness.bus.store import harness_state_dir
-
-    state_dir = harness_state_dir()  # HARNESS_STATE_DIR-sealed, like the finance pulse log
-    state_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+    """One line in the run log (the did-it-run audit) — always, quiet or not."""
     if rep.quiet:
-        line = f"{stamp} quiet (0 flags) [{rep.home}]"
+        line = f"quiet (0 flags) [{rep.home}]"
     else:
         kinds = ", ".join(f"{f.kind}:{f.date}" for f in rep.flags)
         suffix = f" [{bus_note}]" if bus_note else ""
-        line = f"{stamp} {len(rep.flags)} flag(s): {kinds}{suffix}"
-    with (state_dir / "travel-pulse.log").open("a") as fh:
-        fh.write(line + "\n")
+        line = f"{len(rep.flags)} flag(s): {kinds}{suffix}"
+    log_line(CONDITIONS_JOB, line)
 
 
 def _commit_conditions_reports(root: Path) -> str:
@@ -190,12 +183,29 @@ def pulse(
         help="Per-flag alert mode: publish each crossing as its own deep-linked bus event (for a "
         "future intraday/fast-mover re-check). Distinct from --report's single daily push.",
     ),
+    once: bool = typer.Option(
+        False, "--once",
+        help="With --report: do nothing when today's report is already written. Lets a schedule carry "
+        "later slots that only matter when the first one failed (the machine was asleep or offline).",
+    ),
 ) -> None:
     """Travel Watchman conditions watch: the configured home locale's weather + air vs the
     thresholds in weights.yaml `conditions:` — heat / smoke / wet_day / snow. Quiet days say quiet.
     `--report` is the 6am path (digest doc + one escalating push); `--notify` is per-flag alerts.
     Deterministic; the agent narrates on demand."""
-    rep = TravelService().conditions_pulse()
+    if report and once:
+        today_report = (get_settings().tracker_path / "travel" / "conditions" / "reports"
+                        / f"{date.today().isoformat()}.md")
+        if today_report.exists():
+            if as_json:
+                console.print_json(json.dumps({"skipped": "today's report is already written",
+                                               "report": today_report.name}))
+            else:
+                console.print(f"[dim]today's report is already written ({today_report.name})[/dim]")
+            return
+    # the unattended path: a failure reaches the run log and the bus, then exits non-zero
+    with unattended(CONDITIONS_JOB, report=report, kind="morning_report_failed", subject="conditions"):
+        rep = TravelService().conditions_pulse()
 
     notes: list[str] = []
     if report:
@@ -470,3 +480,38 @@ def _ptime(iso: str | None) -> str:
         return datetime.fromisoformat(iso).astimezone(_FERRY_TZ).strftime("%-I:%M %p")
     except ValueError:
         return "—"
+
+
+def trip_conditions(
+    as_json: bool = typer.Option(False, "--json", help="The TripConditionsReport contract"),
+) -> None:
+    """Conditions at the destination of each trip coming up (the next 60 days): the forecast, air
+    quality and daylight for every place it could be, once it is inside the 16-day forecast; before
+    that, when the forecast opens and whether the month is in season. The places are the trip's
+    destination, else its option bank's candidates (lead picks first). Visits are home: see `pulse`."""
+    from harness.travel.service import TravelService
+
+    rep = TravelService().trip_conditions()
+    if as_json:
+        console.print_json(rep.model_dump_json())
+        return
+    if not rep.trips:
+        console.print("[dim]no trip in the next 60 days[/dim]")
+        return
+    for t in rep.trips:
+        when = f"in {t.starts_in}d" if t.starts_in > 0 else "under way" if t.starts_in < 0 else "today"
+        console.print(f"[bold]{t.title}[/bold]  [dim]{t.start} → {t.end} · {when}[/dim]")
+        if t.note:
+            console.print(f"  [dim]{t.note}[/dim]")
+        for p in t.places:
+            season = "" if p.in_season is None else (
+                " · a listed best month" if p.in_season else " · not a listed best month"
+            )
+            console.print(f"  [bold]{p.name}[/bold][dim]{season}[/dim]")
+            if t.forecast_from:
+                console.print(f"    [dim]forecast opens {t.forecast_from}[/dim]")
+            for r in p.rows:
+                line = f"{r['day']} {r['date'][5:]}  {r['sky']}  {r['high']}/{r['low']}  {r['rain']}"
+                console.print(f"    {line}")
+            if p.note:
+                console.print(f"    [yellow]{p.note}[/yellow]")

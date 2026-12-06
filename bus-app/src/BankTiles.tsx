@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { readImage } from "./api";
 import DocPopup from "./DocPopup";
 import type { BankItem, VisitBank } from "./generated/contracts";
+import { FilterChips } from "./FilterChips";
 import { coarsePointer, tipPosition, type TipPos } from "./tips";
 
 type Kind = BankItem["kind"];
@@ -337,17 +338,10 @@ export default function BankTiles({ data }: { data: VisitBank }) {
         )}
       </div>
       <div className="projections-chips" role="toolbar" aria-label="Filter the bank">
-        <button type="button" className={`projection-chip${group === null ? " active" : ""}`}
-                aria-pressed={group === null} onClick={() => setGroup(null)}>
-          all
-        </button>
-        {groups.map((g) => (
-          <button type="button" key={g.key} aria-pressed={group === g.key}
-                  className={`projection-chip bank-chip${group === g.key ? " active" : ""}`}
-                  onClick={() => setGroup(group === g.key ? null : g.key)}>
-            {g.label} <b>{g.count}</b>
-          </button>
-        ))}
+        <FilterChips
+          all={{ label: "all" }} value={group} onChange={setGroup}
+          options={groups.map((g) => ({ key: g.key, label: g.label, count: g.count, className: "bank-chip" }))}
+        />
         <button type="button" aria-pressed={rainSafe}
                 className={`projection-chip bank-rain${rainSafe ? " active" : ""}`}
                 title="Hide outdoor items (the rain-day view)"

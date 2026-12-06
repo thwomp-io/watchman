@@ -7,6 +7,7 @@ loads its fictional data. A broken sample pack fails here rather than in front o
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from pathlib import Path
 
@@ -121,6 +122,7 @@ CONSOLE_LANES = (
     "travel-calendar",
     "travel-calendar-big",
     "travel-visits",
+    "travel-destinations",
     "market",
     "news",
     "plans",
@@ -258,3 +260,96 @@ def test_a_pack_carries_a_visit_bank() -> None:
         if (p / "schedule.json").is_file() and (p / "restaurants.json").is_file()
     ]
     assert banks, "no sample pack carries travel/visits/<slug>/{schedule,restaurants}.json"
+
+
+# ————— the Defensive view on sample data —————
+
+FINANCE_PACKS = sorted(p.name for p in PACKS.iterdir() if (p / "finance" / "quotes.json").is_file())
+
+
+@pytest.mark.parametrize("name", FINANCE_PACKS)
+def test_the_defensive_view_scores_every_pack_offline_in_all_three_grades(name: str) -> None:
+    """Every finance pack must be able to demo the Projections tab's Defensive view: a roster in its
+    overlay, fixture closes for the roster and the three default factor symbols, and a spread of
+    grades so the view shows what it is for."""
+    from harness.finance import defensive as bl
+    from harness.finance.providers.static_provider import StaticQuoteProvider
+    from harness.finance.service import FinanceService
+
+    pack = PACKS / name
+    overlay = yaml.safe_load((pack / "config" / "harness.yaml").read_text())
+    roster = bl.roster_from_config(overlay["finance"]["global_settings"]["defensive"])
+    assert roster.screened_out and roster.target_pct, f"{name}: needs a screened-out name and a target"
+    provider = StaticQuoteProvider(pack / "finance" / "quotes.json", pack / "finance" / "bars.json")
+    svc = FinanceService.__new__(FinanceService)
+    svc._provider = lambda: provider  # type: ignore[method-assign]
+    end = dt.date(2026, 6, 30)
+    wanted = [*roster.symbols, *(r.symbol for r in bl.DEFAULT_RULES)]
+    table = svc.moves(wanted, end - dt.timedelta(days=392), end)
+    keep = slice(len(table.sessions) - bl.DEFAULT_SESSIONS, None)
+    board = bl.score(table.sessions[keep], {r.symbol: r.moves[keep] for r in table.rows}, roster.symbols,
+                     bl.DEFAULT_RULES)
+    assert board["window"]["sessions"] == bl.DEFAULT_SESSIONS
+    assert all(r["days"] >= 10 for r in board["rules"]), f"{name}: a rule with too few bad days"
+    assert all(r["available"] and not r["data_note"] for r in board["rows"]), f"{name}: a name lacks bars"
+    assert {r["grade"] for r in board["rows"]} == set(bl.GRADES), f"{name}: the view should show every grade"
+
+
+@pytest.mark.parametrize("name", FINANCE_PACKS)
+def test_pack_bars_end_on_the_static_quote_and_its_dashboard_carries_both_views(name: str) -> None:
+    pack = PACKS / name
+    quotes = json.loads((pack / "finance" / "quotes.json").read_text())
+    closes = json.loads((pack / "finance" / "bars.json").read_text())["closes"]
+    for sym, q in quotes.items():
+        q = q if isinstance(q, dict) else {"price": q}
+        assert closes[sym][-1] == pytest.approx(q["price"]), f"{name}: {sym}'s last close is not its quote"
+        if q.get("prev_close"):
+            assert closes[sym][-2] == pytest.approx(q["prev_close"]), f"{name}: {sym}'s day move disagrees"
+    dash = json.loads((pack / "dashboards" / "finance-projections.json").read_text())
+    assert [(w["kind"], w.get("view")) for w in dash["widgets"]] == [("projections", "Growth"),
+                                                                    ("defensive", "Defensive")]
+
+
+def test_the_committed_pack_bars_are_what_the_generator_writes() -> None:
+    import subprocess
+    import sys
+
+    script = PACKS.parent.parent / "scripts" / "gen_sample_bars.py"
+    done = subprocess.run([sys.executable, str(script), "--check"], capture_output=True, text=True,
+                          check=False)
+    assert done.returncode == 0, done.stderr
+
+
+def test_the_committed_pack_destinations_are_what_the_generator_writes() -> None:
+    import subprocess
+    import sys
+
+    script = PACKS.parent.parent / "scripts" / "gen_sample_destinations.py"
+    done = subprocess.run([sys.executable, str(script), "--check"], capture_output=True, text=True,
+                          check=False)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("pack", _all_packs(), ids=lambda p: p.name)
+def test_pack_destinations_fill_the_destinations_tab(pack: Path) -> None:
+    """Every pack shows the Destinations tab with research on it: fares, lodging with band labels, a
+    food bank, and one page with nothing researched (the honest-empty dossier)."""
+    from datetime import date
+
+    from harness.travel import destinations as dest
+    from harness.travel.ranking.weights import load_weights
+
+    weights = load_weights(pack / "travel" / "weights.yaml")
+    stamp = json.loads((pack / "travel" / "destinations" / "_generated.json").read_text())["today"]
+    today = date.fromisoformat(stamp)
+    index = dest.index(pack / "travel", pack, weights, today)
+    assert len(index["entries"]) == len(weights.destination_airports) >= 5
+    researched = [e for e in index["entries"] if e["counts"]["flights"]]
+    assert len(researched) >= 4 and all(e["cheapest"] and e["cheapest"]["age_days"] <= 7 for e in researched)
+    assert any(sum(e["counts"].values()) == 0 for e in index["entries"])
+    full = dest.dossier(index["default"], pack / "travel", pack, weights, today)
+    assert full is not None and full["fares"] and not full["fares"][0]["past"]
+    bands = {p["band"] for stay in full["lodging"] for p in stay["hotels"]}
+    assert {"in-band", "splurge"} <= bands
+    labels = {r["label"] for r in full["food"][0]["rows"]} if full["food"] else set()
+    assert labels >= {"institution", "solid", "verify"}

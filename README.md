@@ -40,16 +40,20 @@ holdings._
 _Career: the campaign in flight, openings ranked by fit with expected comp, the company pool and pay
 ladders._
 
+![The travel console on a sample persona](docs/assets/travel-tour.gif)
+
+_Travel: planning with a fare matrix, a destination's dossier, a trip's option bank and the month board._
+
 More clips, one per lane: **[`docs/EXAMPLES.md`](docs/EXAMPLES.md)**.
 
 ## What's inside
 
 | Part | What it is |
 |---|---|
-| **Console** | Dashboards that refresh themselves. **Finance:** Core, Market, Tickets, News, Compare, Prints, Projections, Holdings, Plans. **Career:** Campaign, Openings, Pool, Ladders. **Travel:** Planning, Trips, Visits, Calendar, Conditions. **Ops:** Backlog. Plus an Inbox, a viz gallery, a document vault, and **CHAT** |
-| **`hn` CLI** | The engine, one lane per domain: `finance` (quotes, net worth, the wire with article and PDF reads, SEC filings, options gauges, scenario bands, event studies, session shapes, a macro calendar whose actuals come from the publishing agencies) · `career` (keyless job-board scans, pay ladders) · `travel` (flights, hotels, events, weather and conditions) · `beads` (a read-only board over a [beads](https://github.com/gastownhall/beads) tracker) · `calibration` (predictions logged with a probability and scored afterwards) · `pocket` (the CHAT runner) |
+| **Console** | Dashboards that refresh themselves. **Finance:** Core, Market, Tickets, News, Compare, Prints, Projections (growth and defensive views), Holdings, Plans. **Career:** Campaign, Openings, Pool, Ladders. **Travel:** Planning, Destinations, Trips, Visits, Calendar, Conditions. **Ops:** Backlog. Plus an Inbox, a viz gallery, a document vault, and **CHAT** |
+| **`hn` CLI** | The engine, one lane per domain: `finance` (quotes, net worth, the wire with article and PDF reads, SEC filings, options gauges, scenario bands, a defensive scoreboard, event studies, session shapes, a macro calendar whose actuals come from the publishing agencies) · `career` (keyless job-board scans, pay ladders) · `travel` (a destination index with the fares and lodging on file, option banks for a trip still being decided, flights, hotels, events, weather and conditions) · `beads` (a read-only board over a [beads](https://github.com/gastownhall/beads) tracker) · `calibration` (predictions logged with a probability and scored afterwards) · `probe` (availability and latency of the services an install runs) · `pocket` (the CHAT runner) |
 | **Bus** | Standing agents publish events; the console shows them, and urgent ones push to your devices |
-| **Packs** | Fictional personas that drive every lane, so a fresh install has something to show |
+| **Packs** | Fictional personas that drive every lane, with sample prices and a year of sample history, so a fresh install shows every feature with no keys |
 
 ## Talk to your agent from your phone
 
@@ -80,11 +84,11 @@ Setup, the runbook and the full threat model: **[`docs/POCKET.md`](docs/POCKET.m
 Watchman is a web console the engine serves. Run it on an always-on machine, and every device you own
 opens the same page: a browser, the phone (installable as an app), or the optional desktop app.
 
-**1. The demo** (fictional personas, sealed):
+**1. The demo** (fictional personas, sealed): the `docker run` line at the top, or from a checkout:
 
 ```bash
-docker run --rm -p 8787:8787 ghcr.io/thwomp-io/watchman console demo --host 0.0.0.0
-uv run hn console demo                       # from a checkout, after `npm run build` in bus-app/
+cd bus-app && npm install && npm run build && cd ..
+uv run hn console demo
 ```
 
 **2. Your own console**, over your own files:
@@ -145,13 +149,16 @@ the whole console.
 ```
 samples/packs/<persona>/
   pack.yaml        name, title, lanes
-  finance/         portfolio.yaml, net-worth history, narrative
+  finance/         portfolio.yaml, net-worth history, plans, sample quotes and daily closes
   career/          watchlist.yml, applications.yaml, company notes
   travel/          weights.yaml, trips/
+  config/          harness.yaml — this persona's settings
   pocket/          replay.json — the scripted CHAT demo
   bus/             inbox.json — the demo's Inbox events
   dashboards/      the console this persona describes (optional)
 ```
+
+What each file is for: [`samples/README.md`](samples/README.md).
 
 The weights are readable config, not a model. From the bundled `demo-investor` persona:
 
@@ -191,6 +198,8 @@ conversation, in your own words.
 | [`docs/BEADS.md`](docs/BEADS.md) | the beads backlog tab and ticket pages |
 | [`docs/BUS.md`](docs/BUS.md) | publishing events from any language |
 | [`docs/DOCKER.md`](docs/DOCKER.md) | the container image |
+| [`docs/UPDATER.md`](docs/UPDATER.md) | how the desktop app updates itself |
+| [`samples/README.md`](samples/README.md) | the sample personas and their data |
 | [`skills/`](skills/) | agent skills: building your corpus, operating the console |
 | [`SECURITY.md`](SECURITY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | |
 

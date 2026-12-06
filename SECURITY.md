@@ -8,7 +8,7 @@ acknowledgement; this is a personal project iterating in public, so please allow
 
 ## Security model — why the attack surface is small by design
 
-Watchman is built to be **read-rich and execute-gated**, which is also its security posture:
+Watchman is **read-only by default**, which is also its security posture:
 
 - **No transactional execution.** The tools observe, research, and recommend. They do **not** trade, move
   money, book travel, or write to any third-party account. Execution is a deliberately separate escalation
@@ -21,7 +21,10 @@ Watchman is built to be **read-rich and execute-gated**, which is also its secur
 - **The served surfaces are opt-in, token-gated, and read-only.** Nothing listens unless you run
   `hn bus serve`; it binds localhost unless you deliberately bind wider. Every `/api` route requires a
   bearer token (constant-time compare; auto-generated to a `0600` file), and the web console's RPC door
-  mirrors only *read* commands — its sole write is marking notifications read. The token is
+  mirrors only *read* commands — its sole write is marking notifications read, and any other write is
+  off unless the serve names it (`--writes`). The door runs only the engine's own commands. A value a
+  viewer types into a dashboard control reaches a command only if the dashboard's config declares that
+  parameter, and only after a check against its declared type and bounds. The token is
   defense-in-depth, not the perimeter: keep the transport private (mesh ACLs / VPN / TLS in front).
 - **Non-PII outbound identity.** Every external HTTP call carries a tool-only `User-Agent` (no name, no
   email). The harness does not phone home.
@@ -50,9 +53,12 @@ in the container image** (which is Python-only — the desktop GUI ships as nati
   `unic-*` / `proc-macro-error` transitive crates) carry RustSec *unmaintained* advisories. They are
   pulled in by the desktop shell's GUI toolkit (Tauri's Linux backend) and have no fixed release; they
   are not part of the headless engine or its container image.
-- `esbuild` (dev-only, a transitive build dependency of the test runner) — a low-severity advisory with
-  no exploit path in a local dev/test context.
-- **esbuild 0.27.x** (npm, dev-only): a low-severity Windows dev-server file-read advisory whose fix (0.28.1) sits outside vite 7's `^0.27` pin. Not a production dependency and the dev server is never exposed; re-evaluated at the vite 8 bump.
+- **`zbus_names` / `zvariant` / `zvariant_derive`** (Rust): the D-Bus stack under the notification and
+  single-instance plugins, with no fixed release. Linux desktop builds only; it talks to the user's own
+  session bus.
+- **`chrono`** (Rust) carries a RustSec *unmaintained* advisory with no fixed version. It appears in the
+  desktop shell's lockfile only as an optional dependency of `serde_with` that no feature enables, and is
+  not compiled into any build.
 
 These are below the release gate (which fails only on *fixable* HIGH/CRITICAL) and are revisited as
 upstream fixes land.

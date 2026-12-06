@@ -1,8 +1,7 @@
-# The engine CLI — lanes, packs, and keys from the shell
+# The engine CLI — lanes, packs and keys from the shell
 
-**This is the advanced/contributor path.** The console installers are the first-class way to use
-Watchman (README → Run it + **⚙ Settings**); this page is for running the engine directly —
-development, scripting, headless boxes, or building the console from source.
+The served web console is the first-class way to use Watchman (README → *Run it*). This page is for
+running the engine directly: development, scripting, a headless box, or building the console from source.
 
 ## Run any lane against a bundled sample persona
 
@@ -66,6 +65,7 @@ hint: Usually temporary. Try again in a minute.
 | Exit | Meaning |
 |---|---|
 | 1 | A failure the command understood: a source that didn't answer, a missing key, bad input |
+| 2 | The command was called wrong: an unknown flag or a malformed argument |
 | 70 | A bug. One line names the exception; `HARNESS_DEBUG=1` shows the traceback |
 
 A program driving the CLI can set `HARNESS_ERROR_FORMAT=json` to get the same report as one JSON line:
@@ -73,86 +73,58 @@ A program driving the CLI can set `HARNESS_ERROR_FORMAT=json` to get the same re
 answer), `internal` (a bug) or `error`. The web console does this for every widget, which is where its error
 state's sentence, hint and Details come from.
 
-## Notable verbs
+## The verbs worth knowing
 
-Run `hn --help` for the full lane/verb surface; these are the flag shapes worth
-knowing from the shell:
+`hn --help` lists the lanes and `hn <lane> --help` every verb. Almost all of them take `--json`, which is
+the contract the console's widgets read, and `--pack <dir>` to run against a sample persona.
 
-- **`hn finance filing SYM [--list] [--form 8-K] [--accession N] [--doc FILE] [--json]`** — read a
-  filing's content from SEC EDGAR. Default: the newest 8-K's press-release exhibit, resolved via
-  the filing's document table (filename backstop when untyped). `--list` shows the filing's
-  document inventory with types; `--accession` re-aims at an older filing; `--doc` reads a
-  specific document from it. Requires `HARNESS_SEC_CONTACT` (above).
-- **`hn finance gauges SYM [--json]`** — options-positioning gauges from the Alpaca Options API
-  (free indicative feed): put/call ratio (session volume + open interest), IV30 (median implied
-  vol, 20-45d out, near-the-money), HV30 (trailing realized vol, broker-card convention), and the
-  IV−HV spread with a braced/neutral/complacent read. Sentiment thermometers, not signals — the
-  output names its own boundaries (IV coverage, OI lag, and that short interest isn't available
-  from this provider). Requires Alpaca keys.
-- **`hn finance scorecards [--json]`** — the graded earnings-print registry
-  (`finance/reference/print-scorecards.yaml` in your corpus): every print you've graded as a
-  grade-bannered, newest-first list; the data behind the console's Finance ▸ Prints tab. The
-  registry is appended by your operating loop at grade time — the verb (and the tab) only read it.
-- **`hn finance projections [--json]`** — scenario-grid risk/reward bands per name per horizon
-  (6/12/24/36 months) from the params registry you author (`finance/reference/projection-params.yaml`:
-  forward EPS + a growth band + a multiple band + provenance per name) against the live quote. Horizons
-  past a year are marked `sketch`; params older than ~a quarter flag `stale`. The data behind the
-  console's Finance ▸ Projections tab — and a lens, never a forecast (the disclaimer ships in the JSON).
-- **`hn finance holdings [--json]`** — the held book appraised through the same params: for every
-  held name with an entry, the modeled 12-month return at the live price AND at your average cost
-  ("how good was the entry?"). Names without an entry render with the reason named, never dropped.
-  The data behind the Finance ▸ Holdings tab.
-- **`hn finance gates [--horizon N] [--json]`** — upcoming held-name earnings prints (confirmed dates
-  where the analyst calendar has them, filing-cadence estimates labeled `est` otherwise) plus your
-  `macro_events` inside the horizon, imminent-first. No quotes, no wire — the fast calendar read
-  behind the Finance ▸ Plans tab's gates board.
-- **Event studies** (Alpaca keys): **`hn finance moves SYM… --from YYYY-MM-DD [--groups
-  'name=A,B;…']`** is the table after a shock (each name's move per session plus the cumulative and
-  group means), and **`hn finance crashdays SYM [--threshold -7] [--cluster-days 5]`** is the base
-  rate (every day at or below the threshold and the forward returns that followed). Both read
-  split-adjusted SIP daily bars; an OTC name falls back to Yahoo daily bars.
-- **`hn finance session SYM… [--date D] [--window 15:00-16:00]`**: one session's intraday shape:
-  the high and low with their ET times, the close against them, the last 15/30 minutes, volume into
-  the close, and the closing auction print.
-- **After the bell**: `positions`, `networth` and `daygl` value quoted holdings at the official
-  close, never an after-hours print. `hn finance daygl --after-hours` is the separate read of those
-  prints against the close.
-- **`hn finance log-fill SYM --qty N --price P --screen ID [--pending] [--dry-run]`**: one broker
-  fill applied to your corpus `portfolio.yaml` as a line edit that keeps your comments, cross-checked
-  against the broker's average and basis when you pass them, parsed after writing and restored on
-  failure. Sample packs are refused.
-- **`hn finance wire read URL|--match TEXT [--grep TEXT]`**: the body behind a wire headline. A PDF
-  comes back page-numbered (needs poppler), and `--grep` cites matches by page. On a Reuters/AP bot
-  wall, `--match` reads the licensed syndicated copy with the same headline.
-- **`hn travel calendar --from YYYY-MM-DD --to YYYY-MM-DD [--city C] [--variant grid|big]
-  [--json]`** — the reference almanac + live ticketed events merged into per-day buckets; the data
-  behind the console's Calendar tab and the static `calendar` SVG. Live events use
-  `TICKETMASTER_KEY`; without it the calendar renders almanac-only and the subtitle says so.
-  `--variant big` is the one-month wall-board layout.
-- **`hn travel nudge [--weeks N] [--top N] [--no-live] [--include-taken] [--json]`** — proactive
-  trip nudges: scores upcoming weekends × your destinations against the corpus nudge registry
-  (`travel/weights.yaml destination_nudge:`) and surfaces the top pairs with the reason assembled
-  from the scored components. Scoring is corpus + almanac and keyless; `--live` (on by default) adds
-  free-tier Ticketmaster events and the keyless Open-Meteo forecast for in-horizon windows —
-  `--no-live` skips it. The data behind the Planning tab's nudge cards. Lanes: weekends, **game
-  weekends** (the followed NBA/NFL teams in `events.centerpiece_markets`, one search per team per
-  day — each card leads with the matchup and tip-off), long-lead blocks, horizon cards and family
-  windows; `--lane` picks any subset.
-- **`hn travel upcoming [--json]`** — what's on the calendar: one card per live trip and visit,
-  soonest first, with window, countdown, who and whether an open decision hangs on it; undated items
-  and parked ideas (status `idea`) are listed apart as "someday". The Planning tab's top band, above
-  the open decision (`hn travel decision`) and the nudges.
-- **Conditions** (`hn travel weather` / `hn travel pulse`) — the forecast carries feels-like, UV,
-  gust, and sunrise/sunset fields; pulse heat alerts are feels-like-aware, with `uv` and `wind`
-  flag kinds (thresholds `conditions.thresholds.uv` / `.gusts_mph` in `travel/weights.yaml`). The
-  hourly **outdoor-windows** solver prints a plan line ("best outdoor window 07:00–12:00 · avoid
-  12:00–19:00") using comfort bounds from the user overlay — `travel.global_settings.outdoor`:
-  `feels_min_f` / `feels_max_f` / `precip_prob_max` / `gusts_max_mph` / `day_start_hour` /
-  `day_end_hour`.
-- **`hn travel food --near PLACE --yelp [--yelp-query LENS]`** — the optional reviews tier: merges Yelp review
-  snippets, neighborhoods, and Yelp's own rating (kept separate from Google's — divergence is
-  signal) onto the eatery list. Needs `SERPAPI_KEY` and spends one search per run (day-cached);
-  the keyless OSM tier works without it.
+### Finance
+
+| Verb | What it gives you | Needs |
+|---|---|---|
+| `networth` · `positions` · `daygl` | The book across accounts. After the bell, quoted holdings are valued at the official close; `daygl --after-hours` is the separate read of later prints | — |
+| `projections` | Scenario bands per name for 6, 12, 24 and 36 months, from the registry you author (`finance/reference/projection-params.yaml`: forward EPS, a growth band, a multiple band, provenance). Horizons past a year are marked `sketch`. An entry whose company has reported since it was written is marked overtaken. A lens, never a forecast | — |
+| `holdings` | The held book through the same registry: the modeled 12-month return at the live price and at your average cost | — |
+| `defensive` | A defensive roster scored on bad days: each name's average move on the sessions a chip index, long bonds or a software index fell past a threshold, pass or fail per test, and a strong / mixed / weak grade. `--rule key=SYM:PCT`, `--sessions` and `--pass-line` change the tests. A roster entry can be `{symbol, about, tags}` to describe the company. The Projections tab's Defensive view | market data, or a sample pack |
+| `bank check` · `bank queue` | Which registry entries a company's own results have overtaken (an 8-K with item 2.02; a foreign filer's quarterly 6-K), oldest filing first | — |
+| `bank propose` · `bank apply` | Checks a proposed registry entry from a research file, shows the field diff, and writes it: comments kept, the file re-read, restored on any failure | — |
+| `scorecards` | The earnings reports you have graded, newest first (`finance/reference/print-scorecards.yaml`). The verb only reads | — |
+| `gates` | Upcoming earnings dates for held names (confirmed where the calendar has them, estimates labeled `est`) and your macro events inside a horizon | — |
+| `filing SYM` | A filing's content from SEC EDGAR. Default: the newest 8-K's press-release exhibit. `--list` shows the document inventory, `--accession` picks an older filing, `--doc` one document | `HARNESS_SEC_CONTACT` |
+| `gauges SYM` | Options positioning: put/call ratios, 30-day implied and realized volatility and their spread. Thermometers, not signals; the output names its own limits | Alpaca keys |
+| `moves SYM… --from DATE` · `crashdays SYM` | Event studies: each name's move per session after a shock, with cumulative and group means; and every day at or below a threshold with the returns that followed | Alpaca keys |
+| `session SYM…` | One session's intraday shape: high and low with their times, the last 15 and 30 minutes, volume into the close, the closing auction | Alpaca keys |
+| `bars SYM` | Daily bars and support levels. `--days` counts calendar days; `--sessions` counts trading days | Alpaca keys, or a sample pack |
+| `wire read URL` · `--match TEXT` | The body behind a wire headline. A PDF comes back page-numbered (needs poppler), and `--grep` cites matches by page | — |
+| `log-fill SYM --qty N --price P` | One broker fill applied to your `portfolio.yaml` as a line edit that keeps your comments, parsed after writing and restored on failure. Sample packs are refused | — |
+
+### Travel
+
+| Verb | What it gives you | Needs |
+|---|---|---|
+| `upcoming` | One card per live trip and visit, soonest first; undated ideas are listed apart | — |
+| `nudge` | Upcoming weekends scored against your destinations, with the reason assembled from the scored parts. `--lane` picks weekends, game weekends, long-lead blocks, horizon cards or family windows | keyless; `TICKETMASTER_KEY` adds live events |
+| `calendar --from D --to D` | The reference almanac merged with live ticketed events, per day. `--variant big` is the one-month wall board | keyless; `TICKETMASTER_KEY` adds live events |
+| `weather` · `pulse` | The forecast with feels-like, UV, gusts and daylight, alerts against your thresholds (`travel/weights.yaml`), and the best outdoor window of the day from your comfort bounds | — |
+| `destinations` · `destination [SLUG]` | Every destination in your corpus with what is on file, and one destination's dossier: fares by travel window, lodging by window, food banks, each price with its age | — |
+| `fares` | Every researched route against every upcoming travel window, from the reports on file | — |
+| `options [--trip SLUG]` | A trip's option bank (`options.json`): each candidate with its fare, stays and an all-in cost. `--check` lists the file's problems | — |
+| `trip-conditions` | Forecast, air quality and daylight at each place an upcoming trip could be | — |
+| `landscape` | The characteristics matrix with a row for every destination page | — |
+| `seasonal` | Seasonal and free events from `reference/seasonal.json`; `--check` lists the file's problems | — |
+| `food --near PLACE` | Places to eat from OpenStreetMap. `--yelp` adds review snippets and Yelp's own rating, kept apart from Google's | keyless; `SERPAPI_KEY` for `--yelp` |
+
+### Career and the rest
+
+| Verb | What it gives you |
+|---|---|
+| `hn career openings` · `shortlist` | Keyless job-board scans of your watchlist, ranked by fit with the likely level and expected pay |
+| `hn beads board` | A read-only board over a [beads](https://github.com/gastownhall/beads) tracker ([`BEADS.md`](BEADS.md)) |
+| `hn calibration add` · `due` · `resolve` · `score` | Predictions logged with a probability and a test before the outcome is known, then scored |
+| `hn probe run` · `report` | Availability and latency of the HTTP services your install runs |
+| `hn bus …` | The event bus: publish, list, acknowledge, serve; `watchmen` reports scheduled-job health ([`BUS.md`](BUS.md)) |
+| `hn pocket …` | The CHAT runner ([`POCKET.md`](POCKET.md)) |
+| `hn console demo` | The whole console on the sample personas, sealed |
 
 ## Your own corpus + the user overlay
 

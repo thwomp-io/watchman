@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-11-30",
+ "location": "Kauai, Hawaii",
+ "check_in": "2027-01-19",
+ "check_out": "2027-01-22",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Meridian Inn (sample)",
+   "hotel_class": 4,
+   "rating": 4.9,
+   "reviews": 654,
+   "price_per_night": 194,
+   "total": 582,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Granite Hotel (sample)",
+   "hotel_class": 4,
+   "rating": 4.9,
+   "reviews": 3706,
+   "price_per_night": 303,
+   "total": 909,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Juniper House (sample)",
+   "hotel_class": 4,
+   "rating": 4.3,
+   "reviews": 1745,
+   "price_per_night": 480,
+   "total": 1440,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Marigold House (sample)",
+   "hotel_class": 5,
+   "rating": 4.9,
+   "reviews": 3000,
+   "price_per_night": 783,
+   "total": 2349,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Lantern Lodge (sample)",
+   "hotel_class": 5,
+   "rating": 4.6,
+   "reviews": 3774,
+   "price_per_night": 1148,
+   "total": 3444,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

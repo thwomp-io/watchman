@@ -34,7 +34,7 @@ def get_market_data_provider(
         if not settings.has_alpaca_keys and (quotes := settings.quotes_path) is not None:
             from harness.finance.providers.static_provider import build_static_provider
 
-            return build_static_provider(quotes)
+            return build_static_provider(quotes, settings.bars_path)
         return build_alpaca_provider(
             settings.alpaca_api_key_id, settings.alpaca_api_secret_key, feed=feed
         )
@@ -43,7 +43,7 @@ def get_market_data_provider(
 
         if (quotes := settings.quotes_path) is None:
             raise ProviderError("static provider requested but no finance/quotes.json fixture found")
-        return build_static_provider(quotes)
+        return build_static_provider(quotes, settings.bars_path)
     raise ProviderError(f"unknown market-data provider: {name!r}")
 
 

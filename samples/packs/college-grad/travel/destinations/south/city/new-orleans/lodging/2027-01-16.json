@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-12-03",
+ "location": "New Orleans, Louisiana",
+ "check_in": "2027-01-16",
+ "check_out": "2027-01-19",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Granite Inn (sample)",
+   "hotel_class": 4,
+   "rating": 4.6,
+   "reviews": 1042,
+   "price_per_night": 246,
+   "total": 738,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Harbor House (sample)",
+   "hotel_class": 4,
+   "rating": 4.8,
+   "reviews": 3783,
+   "price_per_night": 398,
+   "total": 1194,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Cypress Hotel (sample)",
+   "hotel_class": 4,
+   "rating": 4.3,
+   "reviews": 1395,
+   "price_per_night": 562,
+   "total": 1686,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Juniper House (sample)",
+   "hotel_class": 5,
+   "rating": 4.5,
+   "reviews": 864,
+   "price_per_night": 749,
+   "total": 2247,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Tidewater Inn (sample)",
+   "hotel_class": 5,
+   "rating": 4.6,
+   "reviews": 1513,
+   "price_per_night": 1211,
+   "total": 3633,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

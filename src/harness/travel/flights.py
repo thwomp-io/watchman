@@ -110,8 +110,9 @@ def _stops_cell(it: FlightItinerary) -> str:
     if len(it.layovers) == 1:
         lay = it.layovers[0]
         return f"1 stop · {lay.airport or lay.name} {fmt_dur(lay.duration_minutes)}"
+    count = f"{it.stops} stop" if it.stops == 1 else f"{it.stops} stops"
     pts = ", ".join(lay.airport or lay.name for lay in it.layovers)
-    return f"{it.stops} stops · {pts}"
+    return f"{count} · {pts}" if pts else count  # a connection the source gave no layover detail for
 
 
 def _aircraft_cell(it: FlightItinerary) -> str:
@@ -364,6 +365,9 @@ def write_flights_report(
         ]
 
     report.write_text("\n".join(lines))
+    from harness.travel.reports import flights_sidecar, write_sidecar
+
+    write_sidecar(report, flights_sidecar(search, stamped))  # the page's numbers, for the surfaces
     return report
 
 

@@ -11,37 +11,15 @@ headline or a refetch, never a failed run.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from datetime import date
-from pathlib import Path
-from typing import ClassVar, Self
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from harness.cache import StateFile
 from harness.finance.models import ConsensusPT, EarningsDate, NewsItem
-from harness.paths import cache_file
 
 _SEEN_LIMIT = 2000
-
-
-class _StateFile(BaseModel):
-    """A model persisted as one JSON file under the cache directory."""
-
-    filename: ClassVar[str]
-
-    @classmethod
-    def load(cls, path: Path | None = None) -> Self:
-        path = path or cache_file(cls.filename)
-        try:
-            return cls.model_validate(json.loads(path.read_text()))
-        except (OSError, ValueError):  # missing, unreadable, not JSON, or not this shape
-            return cls()
-
-    def save(self, path: Path | None = None) -> None:
-        path = path or cache_file(self.filename)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(self.model_dump_json())
 
 
 def _fetched_within(entry: Mapping[str, object], today: date, ttl_days: int) -> bool:
@@ -51,7 +29,7 @@ def _fetched_within(entry: Mapping[str, object], today: date, ttl_days: int) -> 
         return False
 
 
-class SeenCache(_StateFile):
+class SeenCache(StateFile):
     """The URLs of headlines already reported. Bounded: the oldest age out."""
 
     filename = "news-seen.json"
@@ -68,7 +46,7 @@ class SeenCache(_StateFile):
         self.seen = sorted(seen)[-_SEEN_LIMIT:]
 
 
-class EarningsDateCache(_StateFile):
+class EarningsDateCache(StateFile):
     """Each symbol's confirmed earnings date, looked up at most once per `ttl_days`.
 
     The pulse runs many times a market day against an unofficial API; without this every run would
@@ -113,7 +91,7 @@ class EarningsDateCache(_StateFile):
         self.entries[symbol.upper()] = {"miss": True, "fetched": today.isoformat()}
 
 
-class ConsensusState(_StateFile):
+class ConsensusState(StateFile):
     """Each symbol's last-seen consensus price target and rating mix.
 
     `diff` compares a fresh snapshot with the stored one and describes a material change. The first

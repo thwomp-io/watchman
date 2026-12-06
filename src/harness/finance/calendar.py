@@ -20,7 +20,6 @@ future days every 12 hours; the Fed page and the holiday schedules weekly; aucti
 
 from __future__ import annotations
 
-import json
 import re
 import time
 from dataclasses import asdict, dataclass, field
@@ -30,6 +29,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from harness.cache import read_json, write_json
 from harness.errors import ProviderError
 from harness.paths import cache_file
 
@@ -125,19 +125,11 @@ def classify(name: str) -> tuple[str, str | None]:
 
 
 def _load() -> dict[str, Any]:
-    try:
-        data = json.loads(cache_file(CACHE).read_text())
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return read_json(cache_file(CACHE), {})
 
 
 def _save(data: dict[str, Any]) -> None:
-    p = cache_file(CACHE)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data))
-    tmp.replace(p)
+    write_json(cache_file(CACHE), data)
 
 
 def _fresh(entry: dict[str, Any] | None, ttl: float, now: float) -> bool:

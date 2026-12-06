@@ -19,7 +19,7 @@ import httpx
 from harness._http import describe_http_error, get_with_retry
 from harness.finance.models import AuctionPrint, Bar, ExtendedTrade, Quote, SessionClose
 from harness.finance.providers.base import ProviderError
-from harness.finance.sessions import CLOSE, ET
+from harness.finance.sessions import ET, session_close
 
 _DATA_BASE = "https://data.alpaca.markets"
 _TRADING_BASE = "https://paper-api.alpaca.markets"  # contracts roster (read-only metadata; no orders)
@@ -157,6 +157,33 @@ class AlpacaProvider:
                     continue
         return sorted(out)
 
+    def get_splits_many(self, symbols: list[str], since: str) -> dict[str, list[tuple[str, float]]]:
+        """Splits with an ex-date on or after `since` for many symbols → symbol: [(ex_date, new/old)].
+        One corporate-actions request per 100 symbols (plus one per further page)."""
+        out: dict[str, list[tuple[str, float]]] = {}
+        wanted = [s.upper() for s in symbols]
+        for i in range(0, len(wanted), 100):
+            params: dict[str, str | int] = {
+                "symbols": ",".join(wanted[i:i + 100]), "types": "forward_split,reverse_split",
+                "start": since, "limit": 1000,
+            }
+            for _ in range(20):  # pages; a bound, not an expectation
+                raw = self._raw_get("/v1/corporate-actions", params)
+                ca = raw.get("corporate_actions") or {}
+                for kind in ("forward_splits", "reverse_splits"):
+                    for row in ca.get(kind) or []:
+                        try:
+                            ratio = float(row["new_rate"]) / float(row["old_rate"])
+                            sym = str(row["symbol"]).upper()
+                            out.setdefault(sym, []).append((str(row["ex_date"]), ratio))
+                        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                            continue
+                token = raw.get("next_page_token")
+                if not token:
+                    break
+                params = {**params, "page_token": str(token)}
+        return {sym: sorted(rows) for sym, rows in out.items()}
+
     def _ex_date_splits(self, suspects: dict[str, date]) -> dict[str, float]:
         """symbol -> new/old for a split whose ex-date is that symbol's given session: the one day a
         snapshot's prior close is still the pre-split price. One corporate-actions call for every suspect;
@@ -242,9 +269,9 @@ class AlpacaProvider:
         return out
 
     def get_extended_trades(self, symbols: list[str], session: date) -> dict[str, ExtendedTrade]:
-        """The latest `delayed_sip` trade per symbol when it printed after the session's 16:00 ET close
-        (the consolidated tape: IEX alone sees a sliver of extended-hours volume)."""
-        cutoff = datetime.combine(session, CLOSE, tzinfo=ET)
+        """The latest `delayed_sip` trade per symbol when it printed after the session's close (16:00 ET,
+        13:00 on an early-close day; the consolidated tape: IEX alone sees a sliver of extended hours)."""
+        cutoff = datetime.combine(session, session_close(session), tzinfo=ET)
         snaps = self._raw_get(
             "/v2/stocks/snapshots", {"symbols": ",".join(s.upper() for s in symbols), "feed": "delayed_sip"}
         )
@@ -260,12 +287,12 @@ class AlpacaProvider:
         return out
 
     def get_closing_auction(self, symbol: str, session: date) -> AuctionPrint | None:
-        """The closing cross from the SIP trade tape: the LARGEST trade carrying condition "6" (Closing
-        Print) in the first minute after 16:00 ET. Other venues tag small prints "6" too (QQQ 10/30: Arca
-        139 @ 690.59 beside Nasdaq's 1,377,942 @ 690.49), NYSE prints its cross "6" without "X", and the
-        official-close re-report ("M") isn't counted (verified 2026-10-30 on Nasdaq- and NYSE-listed
-        names). The free plan serves SIP trades from 15 minutes back."""
-        start = datetime.combine(session, CLOSE, tzinfo=ET).astimezone(UTC)
+        """The closing cross from the SIP trade tape: the LARGEST trade carrying condition "6" (Closing Print)
+        in the first minute after the close (16:00 ET; 13:00 on an early-close day). Other venues tag small
+        prints "6" too (QQQ 10/30: Arca 139 @ 690.59 beside Nasdaq's 1,377,942 @ 690.49), NYSE prints its
+        cross "6" without "X", and the official-close re-report ("M") isn't counted (verified 2026-10-30 on
+        Nasdaq- and NYSE-listed names). The free plan serves SIP trades from 15 minutes back."""
+        start = datetime.combine(session, session_close(session), tzinfo=ET).astimezone(UTC)
         params: dict[str, str | int] = {
             "start": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "end": (start + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),

@@ -1,7 +1,9 @@
 // Interactive matrix — the `matrix` type ({title, subtitle, max, axes[],
 // rows:[{label, group?, values[], reach?, detail?{}}], detailCols?, reachLabel?}). Heatmap
 // cells amber-scaled to value/max, hover → cell tooltip, click a row → its detail record
-// (the vault data already carries `detail` — the layer renders for free here).
+// (the vault data already carries `detail` — the layer renders for free here). A row with no scores
+// (`values: null`, `unscored`) is listed dimmed, never dropped; `direct` and `fare` add the home-airport
+// nonstop flag and the cheapest fare on file to the reach column.
 
 import { useState } from "react";
 import JsonView from "../JsonView";
@@ -9,8 +11,9 @@ import { useNav, type Ref } from "../nav";
 import { type Tip } from "./common";
 
 interface MatrixRow {
-  label: string; group?: string; values: number[]; reach?: string;
-  detail?: Record<string, unknown>; ref?: Ref;
+  label: string; group?: string; values: number[] | null; reach?: string;
+  detail?: Record<string, unknown>; ref?: Ref | null;
+  unscored?: boolean; direct?: boolean; fare?: string | null;
 }
 interface MatrixData {
   title?: string; subtitle?: string; max?: number; axes: string[];
@@ -21,7 +24,7 @@ export default function Matrix({ data }: { data: MatrixData }) {
   const nav = useNav();
   const [tip, setTip] = useState<Tip | null>(null);
   const [sel, setSel] = useState<MatrixRow | null>(null);
-  const max = data.max ?? Math.max(...data.rows.flatMap((r) => r.values), 1);
+  const max = data.max ?? Math.max(...data.rows.flatMap((r) => r.values ?? []), 1);
 
   return (
     <div className="viz-canvas">
@@ -36,7 +39,7 @@ export default function Matrix({ data }: { data: MatrixData }) {
           </thead>
           <tbody>
             {data.rows.map((r) => (
-              <tr key={r.label} className={sel?.label === r.label ? "selected" : ""}
+              <tr key={r.label} className={[sel?.label === r.label ? "selected" : "", r.values ? "" : "unscored"].join(" ")}
                   onClick={() => setSel(sel?.label === r.label ? null : r)}>
                 <th>
                   {r.group && <span className="lane-tag">{r.group}</span>}
@@ -57,7 +60,10 @@ export default function Matrix({ data }: { data: MatrixData }) {
                     r.label
                   )}
                 </th>
-                {r.values.map((v, i) => (
+                {!r.values && (
+                  <td colSpan={data.axes.length} className="matrix-unscored">unscored</td>
+                )}
+                {(r.values ?? []).map((v, i) => (
                   <td key={i}
                       style={{ background: `rgba(var(--amber-rgb), ${(v / max) * 0.55})` }}
                       onMouseMove={(e) => {
@@ -71,7 +77,13 @@ export default function Matrix({ data }: { data: MatrixData }) {
                     {v}
                   </td>
                 ))}
-                {data.reachLabel && <td className="reach">{r.reach ?? ""}</td>}
+                {data.reachLabel && (
+                  <td className="reach">
+                    {r.direct && <em className="matrix-direct" title="the home airport flies there nonstop">nonstop</em>}
+                    {r.reach ?? ""}
+                    {r.fare && <span className="matrix-fare">{r.fare}</span>}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

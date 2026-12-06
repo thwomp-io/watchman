@@ -601,6 +601,56 @@
       "title": "CampaignReport",
       "type": "object"
     },
+    "CheapestFare": {
+      "properties": {
+        "age_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depart": {
+          "type": "string"
+        },
+        "home": {
+          "type": "boolean"
+        },
+        "nonstop": {
+          "type": "boolean"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "price": {
+          "type": "integer"
+        },
+        "researched": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "age_days",
+        "depart",
+        "home",
+        "nonstop",
+        "origin",
+        "price",
+        "researched"
+      ],
+      "title": "CheapestFare",
+      "type": "object"
+    },
     "CompEstimate": {
       "description": "The role's likely level on its company's levels.fyi ladder and that rung's median TC, with the\nneighboring rungs' medians as the low/high edges (levels.fyi publishes medians per level, not\npercentiles). `basis` says how the rung was chosen; `note` names any fallback.",
       "properties": {
@@ -892,6 +942,318 @@
       "title": "DayWeather",
       "type": "object"
     },
+    "DestinationCounts": {
+      "properties": {
+        "flights": {
+          "type": "integer"
+        },
+        "food": {
+          "type": "integer"
+        },
+        "lodging": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "flights",
+        "food",
+        "lodging"
+      ],
+      "title": "DestinationCounts",
+      "type": "object"
+    },
+    "DestinationDossier": {
+      "description": "`hn travel destination SLUG --json`.",
+      "properties": {
+        "access": {
+          "type": "string"
+        },
+        "airport": {
+          "type": "string"
+        },
+        "archetype": {
+          "type": "string"
+        },
+        "best_months": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "blurb": {
+          "type": "string"
+        },
+        "cheapest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheapestFare"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/DestinationCounts"
+        },
+        "doc": {
+          "type": "string"
+        },
+        "fares": {
+          "items": {
+            "$ref": "#/$defs/FareWindow"
+          },
+          "type": "array"
+        },
+        "food": {
+          "items": {
+            "$ref": "#/$defs/FoodBank"
+          },
+          "type": "array"
+        },
+        "hero": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hero_caption": {
+          "type": "string"
+        },
+        "home_airport": {
+          "type": "string"
+        },
+        "home_direct": {
+          "type": "boolean"
+        },
+        "in_season": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lodging": {
+          "items": {
+            "$ref": "#/$defs/LodgingWindow"
+          },
+          "type": "array"
+        },
+        "lodging_anchors": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "screens": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "season_note": {
+          "type": "string"
+        },
+        "seasonal": {
+          "items": {
+            "$ref": "#/$defs/SeasonalRow"
+          },
+          "type": "array"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "trip_shape": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "access",
+        "airport",
+        "archetype",
+        "best_months",
+        "blurb",
+        "cheapest",
+        "counts",
+        "doc",
+        "fares",
+        "food",
+        "hero",
+        "hero_caption",
+        "home_airport",
+        "home_direct",
+        "in_season",
+        "lodging",
+        "lodging_anchors",
+        "name",
+        "region",
+        "screens",
+        "season_note",
+        "seasonal",
+        "slug",
+        "tags",
+        "trip_shape"
+      ],
+      "title": "DestinationDossier",
+      "type": "object"
+    },
+    "DestinationEntry": {
+      "description": "One destination in the picker.",
+      "properties": {
+        "airport": {
+          "type": "string"
+        },
+        "archetype": {
+          "type": "string"
+        },
+        "best_months": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "blurb": {
+          "type": "string"
+        },
+        "cheapest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheapestFare"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/DestinationCounts"
+        },
+        "doc": {
+          "type": "string"
+        },
+        "hero": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "home_airport": {
+          "type": "string"
+        },
+        "home_direct": {
+          "type": "boolean"
+        },
+        "in_season": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "airport",
+        "archetype",
+        "best_months",
+        "blurb",
+        "cheapest",
+        "counts",
+        "doc",
+        "hero",
+        "home_airport",
+        "home_direct",
+        "in_season",
+        "name",
+        "region",
+        "slug"
+      ],
+      "title": "DestinationEntry",
+      "type": "object"
+    },
+    "DestinationIndex": {
+      "description": "`hn travel destinations --json`.",
+      "properties": {
+        "archetypes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/DestinationEntry"
+          },
+          "type": "array"
+        },
+        "home_airport": {
+          "type": "string"
+        },
+        "regions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "archetypes",
+        "default",
+        "entries",
+        "home_airport",
+        "regions",
+        "scope"
+      ],
+      "title": "DestinationIndex",
+      "type": "object"
+    },
     "DivergenceDay": {
       "description": "A day the focal name's return diverged most from the factor basket \u2014 the 'what moved on its\nown' evidence. Sign-coded gap (focal \u2212 factor): positive = focal up while the factor lagged.",
       "properties": {
@@ -926,6 +1288,320 @@
         "members"
       ],
       "title": "DivergenceDay",
+      "type": "object"
+    },
+    "FareCell": {
+      "properties": {
+        "age_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nonstop": {
+          "type": "boolean"
+        },
+        "price": {
+          "type": "integer"
+        },
+        "report": {
+          "type": "string"
+        },
+        "researched": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "with_stops": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "age_days",
+        "first",
+        "nonstop",
+        "price",
+        "report",
+        "researched",
+        "with_stops"
+      ],
+      "title": "FareCell",
+      "type": "object"
+    },
+    "FareMatrix": {
+      "description": "`hn travel fares --json`.",
+      "properties": {
+        "home_airport": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/FareRoute"
+          },
+          "type": "array"
+        },
+        "today": {
+          "type": "string"
+        },
+        "windows": {
+          "items": {
+            "$ref": "#/$defs/FareWindowHead"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "home_airport",
+        "rows",
+        "today",
+        "windows"
+      ],
+      "title": "FareMatrix",
+      "type": "object"
+    },
+    "FareRoute": {
+      "properties": {
+        "cells": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FareCell"
+          },
+          "type": "object"
+        },
+        "dest_iata": {
+          "type": "string"
+        },
+        "home": {
+          "type": "boolean"
+        },
+        "low": {
+          "type": "integer"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "slugs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cells",
+        "dest_iata",
+        "home",
+        "low",
+        "names",
+        "origin",
+        "slugs"
+      ],
+      "title": "FareRoute",
+      "type": "object"
+    },
+    "FareWindow": {
+      "properties": {
+        "age_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depart": {
+          "type": "string"
+        },
+        "dest_iata": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origins": {
+          "items": {
+            "$ref": "#/$defs/OriginFares"
+          },
+          "type": "array"
+        },
+        "past": {
+          "type": "boolean"
+        },
+        "report": {
+          "type": "string"
+        },
+        "researched": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "return": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "age_days",
+        "depart",
+        "dest_iata",
+        "origins",
+        "past",
+        "report",
+        "researched",
+        "return"
+      ],
+      "title": "FareWindow",
+      "type": "object"
+    },
+    "FareWindowHead": {
+      "properties": {
+        "depart": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "return": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "depart",
+        "key",
+        "label",
+        "return"
+      ],
+      "title": "FareWindowHead",
+      "type": "object"
+    },
+    "FoodBank": {
+      "properties": {
+        "report": {
+          "type": "string"
+        },
+        "researched": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/FoodRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "report",
+        "researched",
+        "rows"
+      ],
+      "title": "FoodBank",
+      "type": "object"
+    },
+    "FoodRow": {
+      "properties": {
+        "area": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "area",
+        "label",
+        "note",
+        "place",
+        "rating"
+      ],
+      "title": "FoodRow",
       "type": "object"
     },
     "GateItem": {
@@ -1251,6 +1927,174 @@
       "title": "InFlight",
       "type": "object"
     },
+    "LodgingProperty": {
+      "properties": {
+        "band": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deal": {
+          "type": "string"
+        },
+        "hotel_class": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "link": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "photo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "price_per_night": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reviews": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "band",
+        "deal",
+        "hotel_class",
+        "link",
+        "name",
+        "photo",
+        "price_per_night",
+        "rating",
+        "reviews",
+        "total"
+      ],
+      "title": "LodgingProperty",
+      "type": "object"
+    },
+    "LodgingWindow": {
+      "properties": {
+        "age_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "check_in": {
+          "type": "string"
+        },
+        "check_out": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hotels": {
+          "items": {
+            "$ref": "#/$defs/LodgingProperty"
+          },
+          "type": "array"
+        },
+        "nights": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "past": {
+          "type": "boolean"
+        },
+        "report": {
+          "type": "string"
+        },
+        "researched": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "age_days",
+        "check_in",
+        "check_out",
+        "hotels",
+        "nights",
+        "past",
+        "report",
+        "researched"
+      ],
+      "title": "LodgingWindow",
+      "type": "object"
+    },
     "Marker": {
       "properties": {
         "cat": {
@@ -1388,6 +2232,706 @@
         "value"
       ],
       "title": "Modifier",
+      "type": "object"
+    },
+    "OptionBank": {
+      "properties": {
+        "doc": {
+          "default": "",
+          "type": "string"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lanes": {
+          "items": {
+            "$ref": "#/$defs/OptionLane"
+          },
+          "type": "array"
+        },
+        "nights": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "note": {
+          "default": "",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/OptionCard"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "researched": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tags": {
+          "items": {
+            "$ref": "#/$defs/OptionTag"
+          },
+          "type": "array"
+        },
+        "travelers": {
+          "default": 1,
+          "type": "integer"
+        },
+        "trip": {
+          "type": "string"
+        },
+        "trip_name": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc",
+        "end",
+        "lanes",
+        "nights",
+        "note",
+        "options",
+        "problems",
+        "researched",
+        "start",
+        "tags",
+        "travelers",
+        "trip",
+        "trip_name"
+      ],
+      "title": "OptionBank",
+      "type": "object"
+    },
+    "OptionCard": {
+      "properties": {
+        "all_in": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "all_in_basis": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "destination": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "destination_doc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "drive": {
+          "default": false,
+          "type": "boolean"
+        },
+        "fare": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OptionFare"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "food": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hero": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "in_band": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OptionStay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lane": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lane_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lodging": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OptionLodging"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "type": "string"
+        },
+        "rank": {
+          "type": "integer"
+        },
+        "shortlist": {
+          "default": false,
+          "type": "boolean"
+        },
+        "splurge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OptionStay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "star": {
+          "default": false,
+          "type": "boolean"
+        },
+        "stays": {
+          "items": {
+            "$ref": "#/$defs/OptionStay"
+          },
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "why": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "all_in",
+        "all_in_basis",
+        "destination",
+        "destination_doc",
+        "drive",
+        "fare",
+        "food",
+        "hero",
+        "id",
+        "in_band",
+        "lane",
+        "lane_label",
+        "lodging",
+        "name",
+        "note",
+        "rank",
+        "shortlist",
+        "splurge",
+        "star",
+        "stays",
+        "tags",
+        "why"
+      ],
+      "title": "OptionCard",
+      "type": "object"
+    },
+    "OptionFare": {
+      "properties": {
+        "age_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "nonstop": {
+          "type": "boolean"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "price": {
+          "type": "integer"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "researched": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "age_days",
+        "nonstop",
+        "origin",
+        "price",
+        "report",
+        "researched",
+        "source"
+      ],
+      "title": "OptionFare",
+      "type": "object"
+    },
+    "OptionLane": {
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "count",
+        "id",
+        "label"
+      ],
+      "title": "OptionLane",
+      "type": "object"
+    },
+    "OptionLodging": {
+      "description": "The nightly range a lodging report gives when the file lists no stays for the option.",
+      "properties": {
+        "age_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "basis": {
+          "type": "integer"
+        },
+        "basis_name": {
+          "type": "string"
+        },
+        "high": {
+          "type": "integer"
+        },
+        "low": {
+          "type": "integer"
+        },
+        "report": {
+          "type": "string"
+        },
+        "researched": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "age_days",
+        "basis",
+        "basis_name",
+        "high",
+        "low",
+        "report",
+        "researched"
+      ],
+      "title": "OptionLodging",
+      "type": "object"
+    },
+    "OptionStay": {
+      "properties": {
+        "age_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "link": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "type": "string"
+        },
+        "nightly": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "researched": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reviews": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stars": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "age_days",
+        "image",
+        "link",
+        "name",
+        "nightly",
+        "rating",
+        "researched",
+        "reviews",
+        "stars",
+        "tier"
+      ],
+      "title": "OptionStay",
+      "type": "object"
+    },
+    "OptionTag": {
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "count",
+        "tag"
+      ],
+      "title": "OptionTag",
+      "type": "object"
+    },
+    "OriginFares": {
+      "properties": {
+        "aircraft": {
+          "type": "string"
+        },
+        "airline": {
+          "type": "string"
+        },
+        "duration_min": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "economy": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "economy_nonstop": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "home": {
+          "type": "boolean"
+        },
+        "origin": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "aircraft",
+        "airline",
+        "duration_min",
+        "economy",
+        "economy_nonstop",
+        "first",
+        "home",
+        "origin"
+      ],
+      "title": "OriginFares",
+      "type": "object"
+    },
+    "PlaceConditions": {
+      "properties": {
+        "air": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "in_season": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "location": {
+          "default": "",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "air",
+        "in_season",
+        "location",
+        "name",
+        "note",
+        "rows"
+      ],
+      "title": "PlaceConditions",
       "type": "object"
     },
     "PlanningCalendar": {
@@ -2372,6 +3916,61 @@
       "title": "ScheduleItem",
       "type": "object"
     },
+    "SeasonalRow": {
+      "properties": {
+        "cost": {
+          "default": "",
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "type": "string"
+        },
+        "place": {
+          "default": "",
+          "type": "string"
+        },
+        "start": {
+          "type": "string"
+        },
+        "times": {
+          "default": "",
+          "type": "string"
+        },
+        "url": {
+          "default": "",
+          "type": "string"
+        },
+        "verified": {
+          "default": "",
+          "type": "string"
+        },
+        "verify": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cost",
+        "end",
+        "name",
+        "note",
+        "place",
+        "start",
+        "times",
+        "url",
+        "verified",
+        "verify"
+      ],
+      "title": "SeasonalRow",
+      "type": "object"
+    },
     "SupportLevel": {
       "description": "A clustered swing-low level (see `harness.finance.levels`) \u2014 an observation of past\nprice behavior, never a prediction.",
       "properties": {
@@ -2433,6 +4032,86 @@
       "title": "TripBanks",
       "type": "object"
     },
+    "TripConditions": {
+      "properties": {
+        "doc": {
+          "default": "",
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        },
+        "forecast_from": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "type": "string"
+        },
+        "places": {
+          "items": {
+            "$ref": "#/$defs/PlaceConditions"
+          },
+          "type": "array"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string"
+        },
+        "starts_in": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc",
+        "end",
+        "forecast_from",
+        "kind",
+        "note",
+        "places",
+        "slug",
+        "start",
+        "starts_in",
+        "status",
+        "title"
+      ],
+      "title": "TripConditions",
+      "type": "object"
+    },
+    "TripConditionsReport": {
+      "properties": {
+        "horizon_days": {
+          "type": "integer"
+        },
+        "today": {
+          "type": "string"
+        },
+        "trips": {
+          "items": {
+            "$ref": "#/$defs/TripConditions"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "horizon_days",
+        "today",
+        "trips"
+      ],
+      "title": "TripConditionsReport",
+      "type": "object"
+    },
     "TripEntry": {
       "description": "One picker tile: a visit or trip folder and what it carries.",
       "properties": {
@@ -2470,6 +4149,10 @@
         },
         "live": {
           "type": "boolean"
+        },
+        "options": {
+          "default": 0,
+          "type": "integer"
         },
         "outings": {
           "type": "integer"
@@ -2523,6 +4206,7 @@
         "end",
         "kind",
         "live",
+        "options",
         "outings",
         "phase",
         "photos",
@@ -2659,6 +4343,10 @@
             }
           ]
         },
+        "kind": {
+          "default": "",
+          "type": "string"
+        },
         "marker_cats": {
           "items": {
             "$ref": "#/$defs/MarkerCat"
@@ -2710,6 +4398,7 @@
         "doc",
         "end",
         "evening_start",
+        "kind",
         "marker_cats",
         "marker_label",
         "precip_unit",
@@ -2735,6 +4424,15 @@
     "CorrelationReport": {
       "$ref": "#/$defs/CorrelationReport"
     },
+    "DestinationDossier": {
+      "$ref": "#/$defs/DestinationDossier"
+    },
+    "DestinationIndex": {
+      "$ref": "#/$defs/DestinationIndex"
+    },
+    "FareMatrix": {
+      "$ref": "#/$defs/FareMatrix"
+    },
     "GateItem": {
       "$ref": "#/$defs/GateItem"
     },
@@ -2743,6 +4441,9 @@
     },
     "GlobalQuote": {
       "$ref": "#/$defs/GlobalQuote"
+    },
+    "OptionBank": {
+      "$ref": "#/$defs/OptionBank"
     },
     "PlanningCalendar": {
       "$ref": "#/$defs/PlanningCalendar"
@@ -2755,6 +4456,9 @@
     },
     "TripBanks": {
       "$ref": "#/$defs/TripBanks"
+    },
+    "TripConditionsReport": {
+      "$ref": "#/$defs/TripConditionsReport"
     },
     "VisitBank": {
       "$ref": "#/$defs/VisitBank"

@@ -1,63 +1,74 @@
-# Sample weight packs
+# Sample packs
 
-A **weight pack** is a portable, self-contained bundle of the *weights* (scoring rules, preferences,
-thresholds) and *data/state* (holdings, trips, watchlists) that the harness loads to drive a scenario.
-You maintain your own packs for the topics you care about; the apps — including the Watchman console —
-are *consumers* of whatever pack is loaded. **Swap the loaded pack to re-render the console against a
-different scenario.**
+A **pack** is one persona as plain files: holdings, a job search, trips, preferences and thresholds.
+The engine and the console read whichever pack is loaded, so swapping packs re-renders everything.
 
-These bundled samples are **fully fictional** and exist so a fresh clone runs **out-of-the-box** with no
-configuration, and so you can see the load/unload-a-scenario flow before building your own.
+The four here are **fiction**. They exist so a fresh clone runs with no setup and no keys, and so every
+feature has something to show. Your own data lives outside this repository.
 
-## Layout
+## The personas
 
-```
-samples/packs/
-  <pack-name>/
-    pack.yaml          # manifest: name, title, description, lanes, default
-    finance/           # per-lane data; present only for the lanes this pack provides
-      portfolio.yaml
-    travel/            # (e.g.) weights.yaml, preferences.md, destinations/…
-    career/            # (e.g.) watchlist.yml, comp/ (ladders), pool/ (surveys), reference/ (catalogue)
-    config/harness.yaml  # the persona's overlay (display names, home city, the comp anchor)
-    dashboards/        # the persona's whole console (one JSON per tab; regenerated from the compiled defaults)
-```
+Each one covers every lane, so loading it swaps the whole console.
 
-- **`pack.yaml`** declares the pack's identity, the `lanes` it provides, and whether it's the `default`.
-- **Per-lane subdirs** hold that lane's weights + data, mirroring the structure each lane reads. A pack
-  only needs subdirs for the lanes it covers.
-
-## Bundled samples
-
-Each bundled pack is a **complete persona** — it ships data for *every* lane (finance + career + travel),
-so loading one swaps the **whole console**. (A pack that omitted a lane would let that lane's dashboards
-fall back to your real corpus — so personas are always complete.)
-
-| Persona | What it is (across all three lanes) |
-|---|---|
-| `demo-investor` *(default)* | An established ~$1M household — a diversified index-anchored portfolio + a few single-stock convictions (finance) · a light/passive senior-role watch (career) · a premium trip pipeline from a Minneapolis home base (travel). |
-| `demo-growth` | An early-career infrastructure engineer — an aggressive ~$250k growth-tilted book (finance) · an active platform/SRE job search across public infra companies (career) · a budget trip pipeline from a Denver home base (travel). |
-| `college-grad` | A new graduate just starting out — a small first-brokerage book (finance) · an entry-level new-grad search (career) · a couch-surfing budget trip pipeline from an Austin home base (travel). |
-| `early-retiree` | A conservative FIRE household — a large dividend/index-tilted book drawing down (finance) · a passive/optional watch (career) · a leisurely trip pipeline from a Scottsdale home base (travel). |
-
-Load one, then swap to the other, to watch the whole console re-render (the `--pack` flag sits at the
-natural end of any lane command):
+| Persona | Finance | Career | Travel |
+|---|---|---|---|
+| `demo-investor` *(default)* | An established household of about $1M: index funds and a few single-stock convictions | A passive watch on senior roles | A premium trip pipeline from Minneapolis |
+| `demo-growth` | An early-career engineer's growth-tilted book of about $250k | An active platform and SRE search | A budget pipeline from Denver |
+| `college-grad` | A first brokerage account | An entry-level search | Couch-surfing trips from Austin |
+| `early-retiree` | A large dividend and index book in drawdown | An optional watch | A leisurely pipeline from Scottsdale |
 
 ```sh
-hn finance networth   --pack samples/packs/demo-investor   # the ~$1M household
-hn finance networth   --pack samples/packs/demo-growth     # the aggressive early-career book (the swap)
-hn career  shortlist  --pack samples/packs/demo-growth     # the active role search (offline)
-hn travel  trips      --pack samples/packs/demo-investor   # the premium trip horizon (keyless)
+hn console demo                                            # the whole console; switch personas in the header
+hn finance networth   --pack samples/packs/demo-investor
+hn finance defensive    --pack samples/packs/early-retiree   # the defensive view, scored on sample closes
+hn career  shortlist  --pack samples/packs/demo-growth
+hn travel  trips      --pack samples/packs/demo-investor
 ```
 
-> Each lane ships sample data; any private lane data is never published. Build your own persona to
-> replace these — that's the real point (see the [`corpus-operator` skill](../skills/corpus-operator/SKILL.md)).
+## What a pack holds
 
-## Using a pack
+```
+samples/packs/<persona>/
+  pack.yaml             name, title, the lanes it provides, whether it is the default
+  config/harness.yaml   the persona's settings: display names, home city, a comp anchor, a defensive roster
+  finance/              portfolio.yaml, projection-params.yaml, plans, market takes
+    quotes.json         last prices, so quotes and net worth work with no market-data key
+    bars.json           about a year of daily closes per symbol, for charts and anything scored on history
+  career/               watchlist.yml, applications, company notes, pay ladders
+  travel/               weights.yaml, trips, visits, an almanac
+  ops/                  a backlog for the beads board
+  bus/inbox.json        the events its Inbox opens with
+  pocket/replay.json    the scripted conversation its CHAT tab plays
+  dashboards/           its console, one JSON file per tab
+```
 
-A pack is loaded by pointing the harness at it (the loader wires the pack root in front of the existing
-per-lane data paths). Your own real data lives **outside** the public repo — in your private corpus,
-config-pointed — so nothing personal is ever committed here.
+A pack needs a directory only for the lanes it covers. The bundled ones cover all of them, because a
+lane a pack omits would fall back to a real corpus on the machine, and the demo must never do that.
 
-> Building your own pack from scratch is the real point of the project: the harness ships an agent skill
-> that interviews you and maintains your pack over time. The samples are the warm start.
+## The sample market data
+
+- Both files are generated: `scripts/gen_demo_quotes.py` writes the quotes, and
+  `python3 scripts/gen_sample_bars.py` rebuilds the closes deterministically (`--check` verifies the
+  committed files, and a test runs it).
+- The closes carry no dates. With no market-data key, the engine lays them on the weekdays ending today,
+  so the history always ends now and its last close is the pack's quote.
+- The year contains three kinds of bad day (a chip index, long bonds and a software index each falling
+  hard), which is what the Projections tab's Defensive view scores a roster against.
+
+## The sample destinations
+
+- `travel/destinations/` in each pack is generated: `python3 scripts/gen_sample_destinations.py --today
+  YYYY-MM-DD` writes a page, fare and lodging reports with their JSON sidecars, and a food bank for the
+  destinations the pack's travel weights name (`--check` verifies the committed files, and a test runs it).
+- The places are real. Every fare, hotel, restaurant and rating is made up, and hotels say `(sample)`.
+- Report dates are relative to `--today`, which the run records in `destinations/_generated.json`.
+  Re-run it before a release, so the demo's travel windows are upcoming and its snapshots read as recent.
+- One destination per pack is left as a page with no research, which is what an unresearched place
+  looks like on the Destinations tab.
+
+## Your own pack
+
+Point the engine at a directory of the same shape with `--pack`, `WEIGHTS_PACK`, or the console's
+**⚙ Settings → Weight packs**. `hn init <dir>` scaffolds one, and the
+[`corpus-operator` skill](../skills/corpus-operator/SKILL.md) teaches an agent to build and maintain it
+with you from conversation.

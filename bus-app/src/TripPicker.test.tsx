@@ -18,7 +18,7 @@ function entry(over: Partial<TripEntry>): TripEntry {
   return {
     slug: "x", kind: "visit", title: "X", status: "planning", when: "in 7d", date: "2030-10-10",
     start: "2030-10-10", end: "2030-10-17", destination: "Home (hosting)", doc: "travel/visits/x/x.md",
-    cover: null, outings: 0, restaurants: 0, photos: 0, scheduled: 0, live: true, phase: "live", ...over,
+    cover: null, outings: 0, restaurants: 0, photos: 0, scheduled: 0, options: 0, live: true, phase: "live", ...over,
   };
 }
 

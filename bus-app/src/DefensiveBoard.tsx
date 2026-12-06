@@ -1,0 +1,484 @@
+// DefensiveBoard — the defensive view: a defensive roster scored by how it behaved on bad days.
+//
+// The projections tiles rank by modeled upside; this table answers the other question, what held up
+// when the rest of the book fell and what that costs. Every number is the engine's
+// (`hn finance defensive --json`): the day-sets, the averages, pass or fail, the sleeve line. The UI
+// only orders rows and sends the rule controls back as widget parameters, which the console door
+// checks against the widget's declared types and bounds before the verb runs again.
+//
+// Hover or focus a name → a card beside it: who the company is (the roster entry's own description
+// and tags, or the registry's industry label), the tests in words, the path numbers and the bank's
+// reading. Click the name → the research note the bank entry cites. On touch the first tap shows
+// the card and the second opens the note.
+
+import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import DocPopup from "./DocPopup";
+import { useTipCard, type TipPos } from "./tips";
+import type { WidgetParam } from "./types";
+
+export interface DefensiveRule {
+  key: string;
+  label: string;
+  symbol: string;
+  pct: number;
+  rule: string;
+  test: boolean;
+  days: number;
+}
+
+export interface DefensiveRow {
+  symbol: string;
+  available: boolean;
+  data_note: string;
+  screened_out: boolean;
+  passes: boolean | null;
+  // how many tests it passed, and the engine's grade for that count: strong = every test,
+  // mixed = failed exactly one, weak = failed two or more. The row's color; never re-derived here.
+  tests_passed?: number | null;
+  tests_total?: number | null;
+  grade?: "strong" | "mixed" | "weak" | null;
+  tests: Record<string, { avg_pct: number | null; days: number; pass: boolean | null }>;
+  corr?: number | null;
+  vol_pct?: number | null;
+  from_high_pct?: number | null;
+  held_weight_pct: number | null;
+  // who the company is: `about` and `tags` are the roster entry's own words; `name` falls back to
+  // the registry's title, and `industry` is the registry's label, present only without tags
+  profile?: { name: string; about: string; tags: string[]; industry: string } | null;
+  bank: {
+    low_12mo_pct: number | null;
+    mid_12mo_pct: number | null;
+    fwd_multiple: number | null;
+    as_of?: string | null;
+    overtaken: boolean;
+    screen_note: string | null;
+    // the research note the bank entry cites, a path in the corpus
+    provenance?: string | null;
+  } | null;
+}
+
+export interface DefensiveData {
+  available?: boolean;
+  reason?: string;
+  hint?: string;
+  window?: { sessions: number; start: string | null; end: string | null };
+  rules?: DefensiveRule[];
+  pass_line?: number;
+  corr_to?: string | null;
+  rows?: DefensiveRow[];
+  sleeve?: {
+    held_weight_pct: number;
+    passing_weight_pct: number;
+    weight_by_grade?: { strong: number; mixed: number; weak: number };
+    target_pct: number | null;
+    passing: string[];
+  };
+  notes?: string[];
+  warnings?: string[];
+}
+
+export type ParamValues = Record<string, string | number>;
+
+interface Column {
+  key: string;
+  label: string;
+  title?: string;
+  value: (r: DefensiveRow) => number | null | undefined;
+  // which end is "best first": true = highest first
+  highFirst: boolean;
+}
+
+// One class per engine grade (harness.finance.defensive.GRADES); a test pins the pairing.
+export const GRADE_TEXT: Record<string, string> = {
+  strong: "Passed every test",
+  mixed: "Failed one test",
+  weak: "Failed two or more tests",
+};
+
+const signed = (v: number, digits = 2) => `${v >= 0 ? "+" : ""}${v.toFixed(digits)}`;
+const tone = (v: number | null | undefined) => (v == null ? "" : v >= 0 ? "pos" : "neg");
+
+const TIP_WIDTH = 340;
+
+function NameCard({
+  r, rules, corrTo, pos,
+}: {
+  r: DefensiveRow;
+  rules: DefensiveRule[];
+  corrTo: string | null | undefined;
+  pos: TipPos;
+}) {
+  const who = r.profile;
+  const path = [
+    r.corr != null && `Correlation to ${corrTo ?? "the first rule"} ${signed(r.corr)}`,
+    r.vol_pct != null && `volatility ${r.vol_pct.toFixed(0)}%`,
+    r.from_high_pct != null && (r.from_high_pct >= 0 ? "at the window's high" : `${Math.abs(r.from_high_pct).toFixed(1)}% off the high`),
+  ].filter(Boolean);
+  return createPortal(
+    <div
+      className={`item-tip defensive-tip${r.grade ? ` grade-${r.grade}` : ""}`}
+      style={{ left: pos.left, top: pos.top }}
+      role="tooltip"
+    >
+      <div className="item-tip-name">{r.symbol}</div>
+      {who?.name && <div className="defensive-tip-company">{who.name}</div>}
+      {(who?.tags?.length ?? 0) > 0 ? (
+        <div className="defensive-tip-tags">
+          {who!.tags.map((t) => <span key={t}>{t}</span>)}
+        </div>
+      ) : who?.industry ? (
+        <div className="defensive-tip-industry">{who.industry}</div>
+      ) : null}
+      {who?.about && <div className="defensive-tip-about">{who.about}</div>}
+      {r.screened_out && (
+        <div className="item-tip-screen">⊘ {r.bank?.screen_note ?? "Screened out: shown for the record"}</div>
+      )}
+      <div className="item-tip-bind">
+        <span>{r.grade ? `${GRADE_TEXT[r.grade]} (${r.tests_passed}/${r.tests_total})` : "Not graded"}</span>
+        <span className="item-tip-slot">
+          {r.held_weight_pct != null ? `Held · ${r.held_weight_pct.toFixed(1)}%` : "Not held"}
+        </span>
+      </div>
+      {r.available ? (
+        <table className="item-tip-grid">
+          <thead>
+            <tr><th>Bad days</th><th>Days</th><th>Avg move</th><th></th></tr>
+          </thead>
+          <tbody>
+            {rules.map((rule) => {
+              const t = r.tests[rule.key];
+              return (
+                <tr key={rule.key}>
+                  <td>{rule.label}</td>
+                  <td>{t?.days ?? "—"}</td>
+                  <td className={tone(t?.avg_pct)}>{t?.avg_pct == null ? "—" : `${signed(t.avg_pct)}%`}</td>
+                  <td className={t?.pass == null ? "" : t.pass ? "pos" : "neg"}>
+                    {t?.pass == null ? "" : t.pass ? "pass" : "fail"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <div className="item-tip-warn">{r.data_note}</div>
+      )}
+      {path.length > 0 && <div className="item-tip-stat">{path.join(" · ")}</div>}
+      {r.bank && (r.bank.low_12mo_pct != null || r.bank.fwd_multiple != null) && (
+        <div className="item-tip-stat">
+          {r.bank.low_12mo_pct != null && (
+            <>12-month model: low <span className={tone(r.bank.low_12mo_pct)}>{signed(r.bank.low_12mo_pct, 1)}%</span></>
+          )}
+          {r.bank.mid_12mo_pct != null && (
+            <> · mid <span className={tone(r.bank.mid_12mo_pct)}>{signed(r.bank.mid_12mo_pct, 1)}%</span></>
+          )}
+          {r.bank.fwd_multiple != null && <> · {r.bank.fwd_multiple}x forward</>}
+        </div>
+      )}
+      {r.bank?.overtaken && (
+        <div className="item-tip-warn">The bank entry predates the company's latest report</div>
+      )}
+      {r.available && r.data_note && <div className="item-tip-warn">{r.data_note}</div>}
+      {r.bank?.provenance ? (
+        <div className="item-tip-source">
+          {r.bank.provenance.split("/").pop()}{r.bank.as_of && ` · as of ${r.bank.as_of}`}
+        </div>
+      ) : (
+        <div className="item-tip-source">No bank entry: scored from prices only</div>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+const ALL_COLUMN: Column = {
+  key: "tests", label: "Tests", title: "How many of the tests it passed",
+  value: (r) => r.tests_passed, highFirst: true,
+};
+
+function Controls({
+  rules, declared, values, onApply,
+}: {
+  rules: DefensiveRule[];
+  declared: Record<string, WidgetParam>;
+  values: ParamValues;
+  onApply: (next: ParamValues | null) => void;
+}) {
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const current = (name: string): string =>
+    draft[name] ?? String(values[name] ?? declared[name]?.default ?? "");
+  const field = (name: string, label: string) => {
+    const spec = declared[name];
+    if (!spec) return null;
+    const numeric = spec.type !== "ticker";
+    return (
+      <label className="defensive-field" key={name}>
+        <span>{label}</span>
+        <input
+          aria-label={label}
+          className={numeric ? "num" : "sym"}
+          inputMode={numeric ? "decimal" : "text"}
+          value={current(name)}
+          onChange={(e) =>
+            setDraft({ ...draft, [name]: numeric ? e.target.value : e.target.value.toUpperCase() })}
+        />
+      </label>
+    );
+  };
+  const dirty = Object.keys(draft).length > 0;
+  const changed = Object.keys(values).length > 0;
+  return (
+    <form
+      className="defensive-controls"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const next: ParamValues = { ...values };
+        for (const [name, text] of Object.entries(draft)) {
+          const spec = declared[name];
+          if (!spec || text.trim() === "") continue;
+          next[name] = spec.type === "ticker" ? text.trim() : Number(text);
+        }
+        setDraft({});
+        onApply(next);
+      }}
+    >
+      {rules.map((r) => (
+        <fieldset key={r.key} className="defensive-rule">
+          <legend>{r.label}</legend>
+          {field(`${r.key}_symbol`, `${r.label} symbol`)}
+          {field(`${r.key}_pct`, `${r.label} threshold %`)}
+        </fieldset>
+      ))}
+      <fieldset className="defensive-rule">
+        <legend>Window and pass line</legend>
+        {field("sessions", "Sessions")}
+        {field("pass_line", "Pass at ≥ %")}
+      </fieldset>
+      <div className="defensive-actions">
+        <button type="submit" disabled={!dirty}>Apply</button>
+        <button
+          type="button"
+          disabled={!changed && !dirty}
+          onClick={() => { setDraft({}); onApply(null); }}
+        >
+          Defaults
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default function DefensiveBoard({
+  data, params, values, onParams,
+}: {
+  data: DefensiveData;
+  // the widget's declared parameters (types, defaults, bounds); absent = no controls
+  params?: Record<string, WidgetParam> | null;
+  // the values this run was made with (empty = the widget's defaults)
+  values?: ParamValues;
+  onParams?: (next: ParamValues | null) => void;
+}) {
+  const rules = data?.rules ?? [];
+  const rows = data?.rows ?? [];
+  const columns: Column[] = useMemo(() => [
+    ...rules.map((r): Column => ({
+      key: r.key, label: r.label, title: `${r.rule} · ${r.days} days`,
+      value: (row) => row.tests?.[r.key]?.avg_pct, highFirst: true,
+    })),
+    { key: "corr", label: `Corr → ${data?.corr_to ?? ""}`, title: "Correlation of daily moves",
+      value: (r) => r.corr, highFirst: false },
+    { key: "vol", label: "Vol", title: "Annualized volatility", value: (r) => r.vol_pct, highFirst: false },
+    { key: "high", label: "Off high", title: "Distance from the window's highest close",
+      value: (r) => r.from_high_pct, highFirst: true },
+    { key: "low", label: "12mo low", title: "The projections bank's 12-month low corner",
+      value: (r) => r.bank?.low_12mo_pct, highFirst: true },
+    { key: "fwd", label: "Fwd ×", title: "Price over the bank's forward EPS",
+      value: (r) => r.bank?.fwd_multiple, highFirst: false },
+    { key: "weight", label: "Held", title: "Share of the account that holds it",
+      value: (r) => r.held_weight_pct, highFirst: true },
+  ], [rules, data?.corr_to]);
+  // null = the engine's order (the 12-month low corner, best first)
+  const [sort, setSort] = useState<{ key: string; flip: boolean } | null>(null);
+  const tip = useTipCard(TIP_WIDTH);
+  const hover = tip.hover;
+  // touch: the name the last tap landed on, whose card is up; a second tap opens its note
+  const [openDoc, setOpenDoc] = useState<string | null>(null);
+
+  if (data?.available === false) {
+    return (
+      <p className="defensive-empty">
+        {data.reason ?? "The defensive view is unavailable."}
+        {data.hint && <span className="defensive-hint"> {data.hint}</span>}
+      </p>
+    );
+  }
+
+  const ordered = (group: DefensiveRow[]) => {
+    if (!sort) return group;
+    const col = [ALL_COLUMN, ...columns].find((c) => c.key === sort.key);
+    if (!col) return group;
+    const dir = (col.highFirst ? -1 : 1) * (sort.flip ? -1 : 1);
+    return [...group].sort((a, b) => {
+      const x = col.value(a), y = col.value(b);
+      if (x == null && y == null) return a.symbol.localeCompare(b.symbol);
+      if (x == null) return 1; // blanks last, whichever way the column runs
+      if (y == null) return -1;
+      return (x - y) * dir || a.symbol.localeCompare(b.symbol);
+    });
+  };
+  const clear = ordered(rows.filter((r) => !r.screened_out));
+  const gated = ordered(rows.filter((r) => r.screened_out));
+  const sleeve = data.sleeve;
+  const w = data.window;
+
+  const show = tip.show;
+  const body = (group: DefensiveRow[]) => group.map((r) => (
+    <tr key={r.symbol} className={[r.grade ? `grade-${r.grade}` : "", r.screened_out ? "screened" : ""].join(" ").trim()}>
+      <th
+        scope="row"
+        onMouseEnter={(e) => show(r.symbol, e.currentTarget)}
+        onMouseLeave={tip.hide}
+      >
+        <button
+          type="button"
+          className="defensive-name"
+          aria-label={[r.symbol, r.profile?.name, r.bank?.provenance && "open the research note"].filter(Boolean).join(", ")}
+          onClick={(e) => {
+            const th = e.currentTarget.closest("th") as HTMLElement;
+            if (tip.armOnTouch(r.symbol, th)) return;
+            tip.reset();
+            if (r.bank?.provenance) setOpenDoc(r.bank.provenance);
+          }}
+          onFocus={(e) => show(r.symbol, e.currentTarget.closest("th") as HTMLElement)}
+          onBlur={tip.reset}
+        >
+          {r.symbol}
+        </button>
+        {r.screened_out && <span className="defensive-mark">⊘</span>}
+        {r.held_weight_pct != null && <span className="defensive-held">HELD</span>}
+      </th>
+      {!r.available ? (
+        <td colSpan={columns.length + 1} className="defensive-nodata">{r.data_note}</td>
+      ) : (
+        <>
+          {rules.map((rule) => {
+            const t = r.tests[rule.key];
+            return (
+              <td key={rule.key} className={tone(t?.avg_pct)}>
+                {t?.avg_pct == null ? "—" : signed(t.avg_pct)}
+                {t?.pass != null && <span className={`defensive-verdict ${t.pass ? "ok" : "no"}`}>{t.pass ? "✓" : "✗"}</span>}
+              </td>
+            );
+          })}
+          <td className="defensive-all">
+            {r.tests_passed == null
+              ? "—"
+              : <span className="defensive-score" title={GRADE_TEXT[r.grade ?? "weak"]}>{r.tests_passed}/{r.tests_total}</span>}
+          </td>
+          <td>{r.corr == null ? "—" : signed(r.corr)}</td>
+          <td>{r.vol_pct == null ? "—" : `${r.vol_pct.toFixed(0)}%`}</td>
+          <td className={tone(r.from_high_pct)}>{r.from_high_pct == null ? "—" : `${signed(r.from_high_pct, 1)}%`}</td>
+          <td className={tone(r.bank?.low_12mo_pct)}>
+            {r.bank?.low_12mo_pct == null ? "—" : `${signed(r.bank.low_12mo_pct, 1)}%`}
+            {r.bank?.overtaken && <em className="stale-chip" title="The bank entry predates the company's latest report">pre-print</em>}
+          </td>
+          <td>{r.bank?.fwd_multiple == null ? "—" : r.bank.fwd_multiple}</td>
+          <td>{r.held_weight_pct == null ? "—" : `${r.held_weight_pct.toFixed(1)}%`}</td>
+        </>
+      )}
+    </tr>
+  ));
+
+  return (
+    <div className="defensive">
+      <p className="defensive-rules">
+        {w && <span>{w.sessions} sessions · {w.start} → {w.end}</span>}
+        {rules.map((r) => (
+          <span key={r.key}><b>{r.label}</b> {r.rule} · {r.days} days</span>
+        ))}
+        <span>pass = average move ≥ {data.pass_line ?? 0}%</span>
+      </p>
+      {sleeve && (
+        <p className="defensive-sleeve">
+          Defensive sleeve <b>{sleeve.held_weight_pct.toFixed(1)}%</b> held
+          {sleeve.target_pct != null && <> against a target of <b>{sleeve.target_pct}%</b></>}
+          {" · "}<span className="grade-strong"><b>{sleeve.passing_weight_pct.toFixed(1)}%</b> passes every test
+          {sleeve.passing.length > 0 && <> ({sleeve.passing.join(", ")})</>}</span>
+          {sleeve.weight_by_grade && (
+            <>
+              {" · "}<span className="grade-mixed"><b>{sleeve.weight_by_grade.mixed.toFixed(1)}%</b> fails one</span>
+              {" · "}<span className="grade-weak"><b>{sleeve.weight_by_grade.weak.toFixed(1)}%</b> fails two or more</span>
+            </>
+          )}
+        </p>
+      )}
+      {params && onParams && (
+        <Controls rules={rules} declared={params} values={values ?? {}} onApply={onParams} />
+      )}
+      <div className="defensive-scroll">
+        <table className="defensive-table">
+          <thead>
+            <tr>
+              <th scope="col">
+                <button type="button" onClick={() => setSort(null)} aria-pressed={sort === null}
+                        title="The engine's order: the 12-month low corner, best first">
+                  Name
+                </button>
+              </th>
+              {columns.slice(0, rules.length).map((c) => (
+                <SortHead key={c.key} col={c} sort={sort} setSort={setSort} />
+              ))}
+              <SortHead col={ALL_COLUMN} sort={sort} setSort={setSort} />
+              {columns.slice(rules.length).map((c) => (
+                <SortHead key={c.key} col={c} sort={sort} setSort={setSort} />
+              ))}
+            </tr>
+          </thead>
+          <tbody>{body(clear)}</tbody>
+          {gated.length > 0 && (
+            <tbody className="defensive-gated">
+              <tr className="defensive-group">
+                <td colSpan={columns.length + 2}>Screened out — shown for the record, not candidates</td>
+              </tr>
+              {body(gated)}
+            </tbody>
+          )}
+        </table>
+      </div>
+      {rows.filter((r) => r.available && r.data_note).map((r) => (
+        <p key={r.symbol} className="defensive-warn">{r.symbol}: {r.data_note}</p>
+      ))}
+      {[...(data.warnings ?? []), ...(data.notes ?? [])].map((n) => (
+        <p key={n} className="defensive-note">{n}</p>
+      ))}
+      {hover && (() => {
+        const r = rows.find((x) => x.symbol === hover.key);
+        return r ? <NameCard r={r} rules={rules} corrTo={data.corr_to} pos={hover.pos} /> : null;
+      })()}
+      {openDoc && <DocPopup doc={openDoc} onClose={() => setOpenDoc(null)} />}
+    </div>
+  );
+}
+
+function SortHead({
+  col, sort, setSort,
+}: {
+  col: Column;
+  sort: { key: string; flip: boolean } | null;
+  setSort: (s: { key: string; flip: boolean } | null) => void;
+}) {
+  const active = sort?.key === col.key;
+  return (
+    <th scope="col" aria-sort={active ? (sort.flip ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        title={col.title}
+        aria-pressed={active}
+        onClick={() => setSort(active ? { key: col.key, flip: !sort.flip } : { key: col.key, flip: false })}
+      >
+        {col.label}{active && <span aria-hidden="true">{sort.flip ? " ▴" : " ▾"}</span>}
+      </button>
+    </th>
+  );
+}

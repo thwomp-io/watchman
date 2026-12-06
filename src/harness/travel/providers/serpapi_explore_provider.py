@@ -12,16 +12,12 @@ carrier's. Mirrors the hotels provider's `_raw_search` seam so tests never spend
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
-import time
-from pathlib import Path
 from typing import Any
 
-from harness.paths import cache_file
 from harness.travel.models import ExploreDestination, ExploreFare, ExploreQuery
 from harness.travel.providers.base import ProviderError
+from harness.travel.providers.serpapi_client import CachedSerpApiSearch
 
 _CACHE_SUBDIR = "explore"
 _CACHE_TTL_S = 24 * 3600
@@ -37,10 +33,6 @@ REGIONS = {
     "central-america": "/m/01tzh", "south-america": "/m/06n3y", "europe": "/m/02j9z",
     "asia": "/m/0j0k", "japan": "/m/03_3d", "canada": "/m/0d060g",
 }
-
-
-def _cache_key(params: dict[str, Any]) -> str:
-    return hashlib.sha1(json.dumps(params, sort_keys=True).encode()).hexdigest()
 
 
 def explore_params(q: ExploreQuery) -> dict[str, Any]:
@@ -87,39 +79,20 @@ def explore_params(q: ExploreQuery) -> dict[str, Any]:
     return params
 
 
-class SerpApiExploreProvider:
+class SerpApiExploreProvider(CachedSerpApiSearch):
     name = "serpapi-explore"
-
-    def __init__(
-        self, api_key: str | None, *, cache_dir: Path | None = None, ttl_s: int = _CACHE_TTL_S
-    ) -> None:
-        self._api_key = api_key
-        self._cache_dir = cache_dir or cache_file(_CACHE_SUBDIR)
-        self._ttl_s = ttl_s
-        self.search_count = 0
-        self.cache_hits = 0
-
-    def _raw_search(self, params: dict[str, Any]) -> dict[str, Any]:
-        if not self._api_key:
-            raise ProviderError("SERPAPI_KEY is not set — cannot run a live Travel Explore search.")
-        import serpapi
-
-        client = serpapi.Client(api_key=self._api_key)
-        self.search_count += 1
-        return dict(client.search(params))
+    what = "Travel Explore"
+    cache_subdir = _CACHE_SUBDIR
+    default_ttl_s = _CACHE_TTL_S
 
     def explore(self, query: ExploreQuery, *, refresh: bool = False) -> list[ExploreDestination]:
-        params = explore_params(query)
-        self._cache_dir.mkdir(parents=True, exist_ok=True)
-        path = self._cache_dir / f"{_cache_key(params)}.json"
-        if not refresh and path.exists() and (time.time() - path.stat().st_mtime) < self._ttl_s:
-            self.cache_hits += 1
-            raw = json.loads(path.read_text())
-        else:
-            raw = self._raw_search(params)
-            if raw.get("error"):
-                raise ProviderError(f"Travel Explore from {query.origin}: {raw['error']}")
-            path.write_text(json.dumps(raw))
+        # an error payload is reported and never stored, so the next call asks again
+        raw, from_cache = self.cache.fetch(
+            explore_params(query), lambda p: self._raw_search(p), refresh=refresh,
+            keep=lambda r: not r.get("error"),
+        )
+        if not from_cache and raw.get("error"):
+            raise ProviderError(f"Travel Explore from {query.origin}: {raw['error']}")
         return parse_destinations(raw, query.origin.upper())
 
 

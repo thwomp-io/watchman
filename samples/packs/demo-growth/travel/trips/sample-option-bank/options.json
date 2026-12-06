@@ -1,0 +1,293 @@
+{
+  "format": 1,
+  "researched": "2026-12-03",
+  "lanes": [
+    {
+      "id": "near",
+      "label": "Short nonstop"
+    },
+    {
+      "id": "far",
+      "label": "Farther afield"
+    },
+    {
+      "id": "drive",
+      "label": "Drive"
+    }
+  ],
+  "options": [
+    {
+      "id": "portland",
+      "name": "Portland",
+      "lane": "near",
+      "destination": "portland",
+      "why": "The easy one: short flight, walkable, and nothing you have to plan.",
+      "tags": [
+        "warm",
+        "new"
+      ],
+      "star": true,
+      "shortlist": true,
+      "stays": [
+        {
+          "name": "Lantern Suites (sample)",
+          "nightly": 292,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.8,
+          "reviews": 2137,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Juniper Inn (sample)",
+          "nightly": 383,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.6,
+          "reviews": 1752,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Saguaro Suites (sample)",
+          "nightly": 697,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.8,
+          "reviews": 2659,
+          "link": "https://example.invalid/stay"
+        }
+      ]
+    },
+    {
+      "id": "moab",
+      "name": "Moab",
+      "lane": "drive",
+      "destination": "moab",
+      "why": "Big scenery for a long weekend; go for the views and the quiet.",
+      "tags": [
+        "outdoors"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Cypress Inn (sample)",
+          "nightly": 273,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.5,
+          "reviews": 2705,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Cypress Hotel (sample)",
+          "nightly": 387,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.5,
+          "reviews": 1039,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Cypress Hotel (sample)",
+          "nightly": 725,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.6,
+          "reviews": 2227,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "drive": true,
+      "note": "a 5.5-hour drive"
+    },
+    {
+      "id": "austin",
+      "name": "Austin",
+      "lane": "near",
+      "destination": "austin",
+      "why": "A food city with enough on to fill three days without a car.",
+      "tags": [
+        "food",
+        "city"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Granite Inn (sample)",
+          "nightly": 274,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.6,
+          "reviews": 1044,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Cypress Inn (sample)",
+          "nightly": 359,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.5,
+          "reviews": 2675,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Granite Hotel (sample)",
+          "nightly": 706,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.6,
+          "reviews": 1540,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "DEN",
+        "price": 394,
+        "nonstop": true
+      }
+    },
+    {
+      "id": "santa-fe",
+      "name": "Santa Fe",
+      "lane": "near",
+      "destination": "santa-fe",
+      "why": "Mild in the season, with a spa and a pool to do nothing beside.",
+      "tags": [
+        "warm",
+        "spa"
+      ],
+      "star": true,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Harbor Hotel (sample)",
+          "nightly": 231,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.5,
+          "reviews": 2082,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Alder Inn (sample)",
+          "nightly": 334,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.5,
+          "reviews": 843,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Granite Lodge (sample)",
+          "nightly": 735,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.4,
+          "reviews": 2495,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "DEN",
+        "price": 587,
+        "nonstop": true
+      }
+    },
+    {
+      "id": "las-vegas",
+      "name": "Las Vegas",
+      "lane": "near",
+      "destination": "las-vegas",
+      "why": "The splurge pick: a resort weekend that feels like a week.",
+      "tags": [
+        "warm",
+        "resort"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Tidewater House (sample)",
+          "nightly": 261,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.7,
+          "reviews": 1371,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Alder Resort (sample)",
+          "nightly": 380,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.8,
+          "reviews": 2435,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Meridian Inn (sample)",
+          "nightly": 735,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.4,
+          "reviews": 951,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "DEN",
+        "price": 391,
+        "nonstop": true
+      }
+    },
+    {
+      "id": "mexico-city",
+      "name": "Mexico City",
+      "lane": "near",
+      "destination": "mexico-city",
+      "why": "The wildcard: farther, and new to both of you.",
+      "tags": [
+        "new",
+        "city"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Granite Hotel (sample)",
+          "nightly": 283,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.4,
+          "reviews": 840,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Juniper Lodge (sample)",
+          "nightly": 318,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.4,
+          "reviews": 2623,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Lantern Suites (sample)",
+          "nightly": 702,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.6,
+          "reviews": 1423,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "DEN",
+        "price": 248,
+        "nonstop": true
+      }
+    }
+  ]
+}

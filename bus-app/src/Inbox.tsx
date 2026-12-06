@@ -39,11 +39,16 @@ function harnessHealth(wm: WatchmenStatus | null, unread: BusEvent[]): Health {
   return "green";
 }
 
+const isRoster = (a: AgentHealth) => a.kind === "roster";
+
 function Cadence({ agent }: { agent: AgentHealth }) {
+  const roster = isRoster(agent);
+  const count = `${agent.runs_today}/${agent.expected_by_now}`;
   return (
-    <span className="cadence" title={`${agent.runs_today}/${agent.expected_by_now} runs today`}>
+    <span className="cadence" title={roster ? `${count} able to run` : `${count} runs today`}>
       {agent.cadence.map((t, i) => (
-        <i key={i} className={`tick tick-${t.state}`} title={`${t.at} · ${t.state}`} />
+        <i key={i} className={`tick tick-${t.state}`}
+           title={roster ? `${t.at} · ${t.state === "missed" ? "cannot start" : "ok"}` : `${t.at} · ${t.state}`} />
       ))}
     </span>
   );
@@ -51,6 +56,7 @@ function Cadence({ agent }: { agent: AgentHealth }) {
 
 export function agentStatusWord(a: AgentHealth): string {
   if (a.state === "standby") return "STANDING BY";
+  if (isRoster(a)) return a.missed > 0 ? `${a.missed} CANNOT START` : "ALL ABLE TO RUN";
   if (a.missed > 0) return `${a.missed} MISSED`;
   if (!a.market_day) return "MARKET CLOSED";
   return "ON SCHEDULE";
@@ -84,7 +90,9 @@ function WatchmanChip({ agent }: { agent: AgentHealth }) {
         <span className={`vital-led led-${agent.state}`} />
         <span className="wm-name">{agent.label}</span>
         {agent.state === "red" && <span className="wm-word">{word}</span>}
-        <span className="wm-meta">{agent.last_run_rel ?? "—"} · next {agent.next_run ?? "—"}</span>
+        <span className="wm-meta">{isRoster(agent)
+          ? `${agent.runs_today}/${agent.expected_by_now}`
+          : `${agent.last_run_rel ?? "—"} · next ${agent.next_run ?? "—"}`}</span>
         <Cadence agent={agent} />
       </button>
       {open && (
@@ -94,14 +102,24 @@ function WatchmanChip({ agent }: { agent: AgentHealth }) {
             <strong>{agent.label}</strong>
             <span className={`vital-status status-${agent.state}`}>{word}</span>
           </div>
-          <dl className="wm-pop-grid">
-            <div><dt>last</dt><dd>{agent.last_run_rel ?? "—"}</dd></div>
-            <div><dt>next</dt><dd>{agent.next_run ?? "—"}</dd></div>
-            <div><dt>today</dt><dd>{todayLabel(agent)}</dd></div>
-            <div><dt>missed</dt><dd>{agent.missed}</dd></div>
-          </dl>
-          <div className="wm-pop-cadence"><span>cadence</span><Cadence agent={agent} /></div>
-          {agent.last_flags && <p className="wm-pop-flags">last flags: {agent.last_flags}</p>}
+          {isRoster(agent) ? (
+            <dl className="wm-pop-grid">
+              <div><dt>jobs</dt><dd>{agent.expected_by_now}</dd></div>
+              <div><dt>able to run</dt><dd>{agent.runs_today}</dd></div>
+              <div><dt>cannot start</dt><dd>{agent.missed}</dd></div>
+            </dl>
+          ) : (
+            <dl className="wm-pop-grid">
+              <div><dt>last</dt><dd>{agent.last_run_rel ?? "—"}</dd></div>
+              <div><dt>next</dt><dd>{agent.next_run ?? "—"}</dd></div>
+              <div><dt>today</dt><dd>{todayLabel(agent)}</dd></div>
+              <div><dt>missed</dt><dd>{agent.missed}</dd></div>
+            </dl>
+          )}
+          <div className="wm-pop-cadence"><span>{isRoster(agent) ? "jobs" : "cadence"}</span><Cadence agent={agent} /></div>
+          {agent.last_flags && (
+            <p className="wm-pop-flags">{isRoster(agent) ? "worth a look" : "last flags"}: {agent.last_flags}</p>
+          )}
         </div>
       )}
     </div>

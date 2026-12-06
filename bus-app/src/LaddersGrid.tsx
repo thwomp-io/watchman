@@ -20,6 +20,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { useTipCard, type TipPos } from "./tips";
 import DocPopup from "./DocPopup";
 
 export interface LadderLevel {
@@ -90,24 +91,6 @@ const usd = (v: number | null | undefined) =>
 const usdK = (v: number | null | undefined) => (v == null ? "—" : `$${Math.round(v / 1000)}k`);
 const lvl = (v: number) => `${v >= 0 ? "+" : ""}${v}`;
 const levelsUrl = (l: Ladder) => l.url.replace(/\.md$/, "");
-
-interface TipPos {
-  left: number;
-  top: number;
-}
-
-function tipPosition(rect: DOMRect): TipPos {
-  const TIP_W = 300;
-  const pad = 10;
-  let left = rect.right + pad;
-  if (left + TIP_W > window.innerWidth - pad) left = Math.max(pad, rect.left - TIP_W - pad);
-  const top = Math.min(rect.top, Math.max(pad, window.innerHeight - 260));
-  return { left, top };
-}
-
-function coarsePointer(): boolean {
-  return typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)")?.matches === true;
-}
 
 // The sqrt scale (see the header): a rung's bar width as a fraction of the card's widest rung.
 function barScale(levels: LadderLevel[], anchor: number | null): (v: number) => number {
@@ -185,8 +168,8 @@ function PercentileRow({ label, pct, anchor, ticks, axisMax }: {
 
 export default function LaddersGrid({ data }: { data: LaddersData }) {
   const [openDoc, setOpenDoc] = useState<string | null>(null);
-  const [hover, setHover] = useState<{ key: string; pos: TipPos } | null>(null);
-  const [armed, setArmed] = useState<string | null>(null);
+  const tip = useTipCard(300, 260);
+  const hover = tip.hover;
   const [sortRarity, setSortRarity] = useState(false);
   const ladders = data?.ladders ?? [];
 
@@ -318,26 +301,20 @@ export default function LaddersGrid({ data }: { data: LaddersData }) {
                   )}
                   {l.levels.map((lv) => {
                     const key = rungKey(l, lv);
-                    const show = (el: HTMLElement) => setHover({ key, pos: tipPosition(el.getBoundingClientRect()) });
+                    const card = tip.bind(key, () => {
+                      if (l.doc) setOpenDoc(l.doc);
+                      else window.open(levelsUrl(l), "_blank", "noreferrer");
+                    });
                     return (
                       <button
                         type="button"
                         key={key}
                         className={`ladder-rung rarity-${lv.rarity ?? "common"}${lv.band ? " band" : ""}`}
+                        {...card}
                         onClick={(e) => {
-                          e.stopPropagation();
-                          if (coarsePointer() && armed !== key) {
-                            setArmed(key);
-                            show(e.currentTarget);
-                            return;
-                          }
-                          if (l.doc) setOpenDoc(l.doc);
-                          else window.open(levelsUrl(l), "_blank", "noreferrer");
+                          e.stopPropagation(); // the card behind the rung has its own click
+                          card.onClick(e);
                         }}
-                        onMouseEnter={(e) => show(e.currentTarget)}
-                        onMouseLeave={() => setHover(null)}
-                        onFocus={(e) => show(e.currentTarget)}
-                        onBlur={() => { setHover(null); setArmed(null); }}
                         aria-label={`${lv.level} — median ${usd(lv.median_tc)}, item level ${lv.ilvl ?? "—"}, ${lv.rarity ?? "unclassified"}${lv.band ? ", your band" : ""}`}
                       >
                         <span className="ladder-rung-bar" style={{ width: `${scale(lv.median_tc) * 100}%` }} />

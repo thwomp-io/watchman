@@ -2,7 +2,8 @@
 
 What a take asks after nearly every close: where was the low and when, how far off it did the close
 finish, what did the last 15/30 minutes do, and was that move on volume. Everything here is computed
-from regular-session bars (09:30-16:00 ET); extended hours are out. Times are New York time.
+from regular-session bars (09:30-16:00 ET, or to 13:00 on an early-close day); extended hours are out.
+Times are New York time.
 
 Prices can't say who bought: this reports shape and volume only.
 """
@@ -12,7 +13,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 from harness.finance.models import Bar, SessionBar, SessionShape
-from harness.finance.sessions import CLOSE, ET, OPEN
+from harness.finance.sessions import ET, OPEN, session_close
 
 
 def _et(bar: Bar) -> datetime:
@@ -22,7 +23,7 @@ def _et(bar: Bar) -> datetime:
 def regular_bars(bars: list[Bar], session: date, minutes: int) -> list[tuple[datetime, Bar]]:
     """The bars that start inside `session`'s regular hours, with their ET start times, in order."""
     start = datetime.combine(session, OPEN, tzinfo=ET)
-    end = datetime.combine(session, CLOSE, tzinfo=ET)
+    end = datetime.combine(session, session_close(session), tzinfo=ET)
     out = [(t, b) for b in bars if start <= (t := _et(b)) < end]
     return sorted(out, key=lambda tb: tb[0])
 

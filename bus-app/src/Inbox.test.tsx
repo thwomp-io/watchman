@@ -61,6 +61,29 @@ describe("Inbox", () => {
     expect(document.querySelector("section.watchmen")).toBeNull(); // no standalone panel
   });
 
+  it("shows every scheduled job as one chip that says which job cannot start", async () => {
+    stage();
+    const status = wm("green");
+    status.overall = "red";
+    status.agents.push({
+      id: "timers", label: "Timers", kind: "roster", state: "red", healthy: false, market_day: true,
+      last_run: null, last_run_rel: null, next_run: null, runs_today: 2, expected_by_now: 3, missed: 1,
+      cadence: [{ at: "sync", state: "ran" }, { at: "probe", state: "missed" }, { at: "serve", state: "ran" }],
+      last_flags: "probe: the scheduler stopped starting it",
+    });
+    mockTauri.set("run_surface", (a) => (a.id === "system.watchmen" ? JSON.stringify(status) : "{}"));
+    render(<Inbox onUnread={() => {}} />);
+    const chip = await screen.findByRole("button", { name: /Timers/ });
+    expect(chip).toHaveClass("wm-red");
+    expect(chip).toHaveTextContent("1 CANNOT START");
+    expect(chip).toHaveTextContent("2/3");
+    expect(chip.querySelector('.tick-missed')).toHaveAttribute("title", "probe · cannot start");
+    fireEvent.click(chip);
+    const vitals = screen.getByRole("dialog", { name: /Timers vitals/ });
+    expect(vitals).toHaveTextContent("worth a look: probe: the scheduler stopped starting it");
+    expect(vitals).not.toHaveTextContent("next"); // a roster has no schedule of its own
+  });
+
   it("collapses a story across tickers and hides filtered rows behind the footer", async () => {
     stage();
     render(<Inbox onUnread={() => {}} />);

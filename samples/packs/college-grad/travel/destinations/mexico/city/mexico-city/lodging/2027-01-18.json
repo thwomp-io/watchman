@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-12-01",
+ "location": "Mexico City, Mexico",
+ "check_in": "2027-01-18",
+ "check_out": "2027-01-21",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Meridian House (sample)",
+   "hotel_class": 4,
+   "rating": 4.3,
+   "reviews": 426,
+   "price_per_night": 259,
+   "total": 777,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Marigold Suites (sample)",
+   "hotel_class": 4,
+   "rating": 4.4,
+   "reviews": 1974,
+   "price_per_night": 361,
+   "total": 1083,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Saguaro Lodge (sample)",
+   "hotel_class": 4,
+   "rating": 4.6,
+   "reviews": 3675,
+   "price_per_night": 572,
+   "total": 1716,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Granite Resort (sample)",
+   "hotel_class": 5,
+   "rating": 4.3,
+   "reviews": 2547,
+   "price_per_night": 818,
+   "total": 2454,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Harbor Lodge (sample)",
+   "hotel_class": 5,
+   "rating": 4.9,
+   "reviews": 2460,
+   "price_per_night": 1218,
+   "total": 3654,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

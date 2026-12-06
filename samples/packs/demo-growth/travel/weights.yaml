@@ -60,3 +60,7 @@ destination_nudge:
   portland:   {best_windows: [6,7,8,9], flight_hours: 2.5, base_fit: 7}
   mexico-city: {best_windows: [2,3,4,10,11], flight_hours: 4.0, base_fit: 8,
                nudge_hooks: [{when: long_weekend, text: "the best-value big city on a direct flight — four days is enough"}]}
+
+lodging:
+  # the nightly range this persona is comfortable in: lodging rows are labeled against it
+  band_per_night: [300, 800]

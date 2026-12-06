@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-12-03",
+ "origins": [
+  "AUS"
+ ],
+ "dest_iata": "MSY",
+ "depart": "2027-02-20",
+ "return": "2027-02-23",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "AUS",
+ "fares": [
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 218,
+   "stops": 1,
+   "duration_min": 297,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-02-20 14:30",
+   "arrive_time": "2027-02-20 18:57"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 245,
+   "stops": 0,
+   "duration_min": 86,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-02-20 15:15",
+   "arrive_time": "2027-02-20 16:26"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "first",
+   "price": 597,
+   "stops": 0,
+   "duration_min": 110,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-02-20 12:45",
+   "arrive_time": "2027-02-20 13:50"
+  }
+ ]
+}

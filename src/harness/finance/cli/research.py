@@ -536,7 +536,8 @@ def projections(
     from harness.finance.projections import ProjectionError, build_contract, load_params
 
     path = get_settings().projections_path
-    empty = {"projections": [], "summary": {"total": 0, "held": 0, "stale": 0}}
+    empty = {"projections": [], "skipped": [],
+             "summary": {"total": 0, "held": 0, "stale": 0, "overtaken": 0}}
     if path is None:
         if as_json:
             console.print_json(json.dumps(empty))
@@ -566,13 +567,23 @@ def projections(
                 holdings[h.symbol] = float(h.avg_cost)
     except Exception:  # noqa: BLE001 — projections must render even with no/broken corpus seed
         pass
-    contract = build_contract(params, quotes, holdings)
+    from harness.finance.bank import BankFilings, BankRanges
+
+    contract = build_contract(params, quotes, holdings, filings=BankFilings.load().names,
+                              ranges=BankRanges.load().names)
     if as_json:
         console.print_json(json.dumps(contract))
         return
     for entry in contract["projections"]:
         held = " ·H" if entry["held"] else ""
         stale = " [dark_orange](params stale)[/dark_orange]" if entry["stale"] else ""
+        if entry["overtaken"]:
+            by = entry["overtaken_by"]
+            stale += f" [red](pre-print: {by['form']} filed {by['filed']})[/red]"
+        elif entry["overtaken"] is None:
+            stale += " [dim](print check: unchecked)[/dim]"
+        for sp in entry["split_since"]:
+            stale += f" [red](split {sp['ratio']:g}-for-1 on {sp['ex_date']}, after as_of)[/red]"
         src = "" if entry["price_source"] == "live" else " [dim](ref price)[/dim]"
         console.print(
             f"\n[bold]{entry['symbol']}{held}[/bold] @ ${entry['price']:,.2f}{src} · "
@@ -595,8 +606,21 @@ def projections(
 
             table.add_row(row["horizon"], row["tier"], fmt(rets["low"]), fmt(rets["mid"]), fmt(rets["high"]))
         console.print(table)
+        rng = entry["range_52w"]
+        if rng:
+            console.print(
+                f"[dim]  52-week closes ${rng['low']:,.2f} ({rng['low_date']}) to ${rng['high']:,.2f} "
+                f"({rng['high_date']}) · band: {entry['band_source']}[/dim]"
+            )
         console.print(f"[dim]  {entry['eps_basis']} · {entry['provenance']} · as of {entry['as_of']}[/dim]")
-    console.print(f"\n[dim]{contract['disclaimer']}[/dim]")
+    for sk in contract["skipped"]:
+        console.print(f"[yellow]{sk['symbol']}: not shown — {sk['reason']}[/yellow]")
+    sm = contract["summary"]
+    console.print(
+        f"\n[dim]{sm['total']} entries · {sm['overtaken']} overtaken by a print (`hn finance bank "
+        f"queue`) · {sm['unchecked']} unchecked · {sm['stale']} stale by age[/dim]"
+    )
+    console.print(f"[dim]{contract['disclaimer']}[/dim]")
 
 
 def screen(

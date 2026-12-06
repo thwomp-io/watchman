@@ -68,6 +68,9 @@ class PulseReport(BaseModel):
     orders: list[OpenOrderStatus] = Field(default_factory=list)
     indexes: list[Quote] = Field(default_factory=list)
     digest: WatchDigest | None = None
+    # Housekeeping worth recording and never worth interrupting for (a banked name has reported):
+    # published to the bus as info, and a run with only notices is still quiet.
+    notices: list[PulseFlag] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -141,7 +144,7 @@ def pulse(svc: FinanceService, *, mark_seen: bool = True) -> PulseReport:
 
     return PulseReport(
         as_of=digest.as_of, quiet=not flags, flags=flags, orders=orders,
-        indexes=indexes, digest=digest,
+        indexes=indexes, digest=digest, notices=_bank_notices(refresh=mark_seen),
     )
 
 
@@ -176,6 +179,53 @@ def open_orders(svc: FinanceService, seed: PortfolioSeed) -> list[OpenOrderStatu
             price=price, distance_pct=dist, day_pct=day_pct, expires=o.expires, note=o.note,
         ))
     return out
+
+
+BANK_CHECKS_PER_RUN = 60  # EDGAR lookups one run may spend on the bank; the rest wait their turn
+
+
+def _bank_notices(*, refresh: bool) -> list[PulseFlag]:
+    """One notice per banked name whose company has reported since its entry was written, once per
+    filing: the projections bank's refresh queue filling up as prints land.
+
+    A run that does not mark what it saw (`refresh` false) neither asks EDGAR nor consumes the
+    notice. No bank, or EDGAR down, is no notices."""
+    from harness.finance import bank
+    from harness.finance.config.settings import get_settings
+    from harness.finance.projections import load_params
+
+    path = get_settings().projections_path
+    if path is None:
+        return []
+    try:
+        params = load_params(path)
+        if refresh:
+            state, _ = bank.check_bank(params, limit=BANK_CHECKS_PER_RUN)
+            _bank_ranges(params)
+        else:
+            state = bank.BankFilings.load()
+        fresh = bank.newly_overtaken(params, state, mark=refresh)
+        if refresh:
+            state.save()
+    except Exception:  # noqa: BLE001 — bank upkeep must not end a scheduled run
+        return []
+    return [PulseFlag(
+        kind="bank_overtaken", symbol=p.symbol, topic=filing.accession,
+        message=f"{p.symbol} reported ({filing.form} filed {filing.filed}); its bank entry is as of "
+                f"{p.as_of.isoformat()} — queued for a refresh (hn finance bank queue)",
+    ) for p, filing in fresh]
+
+
+def _bank_ranges(params: list[Any]) -> None:
+    """Keep the bank's stored 52-week ranges a day fresh, a run's share at a time. Its own failure
+    is its own: the notices above do not depend on it."""
+    from harness.finance import bank
+    from harness.finance.service import FinanceService
+
+    try:
+        bank.check_ranges(params, FinanceService(), limit=BANK_CHECKS_PER_RUN)
+    except Exception:  # noqa: BLE001, S110 — upkeep; the next run tries again
+        pass
 
 
 def _calendar_or_none(today: date) -> Calendar | None:

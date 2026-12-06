@@ -164,7 +164,7 @@ class PlacesService:
     def cached_place(self, place_id: str) -> dict[str, Any] | None:
         """The richest record any cached search holds for `place_id` (free, any age)."""
         best: dict[str, Any] | None = None
-        root = self.results._cache_dir
+        root = self.results.cache.directory
         if not root.is_dir():
             return None
         for path in sorted(root.glob("*.json"), key=lambda p: p.stat().st_mtime):

@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -39,6 +38,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
+from harness.cache import is_fresh
 from harness.career.geo import home_area, word_in
 from harness.career.levels_index import load_index, resolve_slug_in_index
 from harness.career.providers.levels import (
@@ -470,7 +470,7 @@ def fetch_cut_html(url: str, key: str, *, refresh: bool = False, fetch: Any = No
     """(html, from_cache) — the page is reused for 24h unless `refresh` (polite: one page per call)."""
     fetch = fetch or fetch_levels_html
     p = cache_file("levels", "leaderboard", f"{key}.html")
-    if not refresh and p.exists() and time.time() - p.stat().st_mtime < CACHE_TTL_S:
+    if not refresh and is_fresh(p, CACHE_TTL_S):
         return p.read_text(encoding="utf-8"), True
     html = fetch(url)
     p.parent.mkdir(parents=True, exist_ok=True)

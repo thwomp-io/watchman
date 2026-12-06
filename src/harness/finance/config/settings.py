@@ -117,6 +117,16 @@ class Settings(BaseToolkitSettings):
         tr = self.tracker_path / "finance" / "quotes.json"
         return tr if tr.is_file() else None
 
+    @property
+    def bars_path(self) -> Path | None:
+        """Offline daily-closes fixture (`finance/bars.json`) beside the static quotes, resolved the
+        same way. Optional: without it the static provider has quotes and no price history."""
+        pack = self.pack_file("finance", "bars.json")
+        if pack and pack.is_file():
+            return pack
+        tr = self.tracker_path / "finance" / "bars.json"
+        return tr if tr.is_file() else None
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

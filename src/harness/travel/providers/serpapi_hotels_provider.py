@@ -12,60 +12,20 @@ Mirrors the flights provider's `_raw_search` seam so unit tests never burn quota
 
 from __future__ import annotations
 
-import hashlib
-import json
-import time
-from pathlib import Path
 from typing import Any
 
-from harness.paths import cache_file
 from harness.travel.models import HotelOffer, HotelQuery, HotelSearch, NearbyPlace
-from harness.travel.providers.base import ProviderError
+from harness.travel.providers.serpapi_client import CachedSerpApiSearch
 
 _CACHE_SUBDIR = "hotels"  # under harness.paths.harness_cache_dir() — sealable via HARNESS_CACHE_DIR
 _CACHE_TTL_S = 24 * 3600  # prices drift slowly; a day-old cache is fine for research + costs 0 quota
 
 
-def _cache_key(params: dict[str, Any]) -> str:
-    return hashlib.sha1(json.dumps(params, sort_keys=True).encode()).hexdigest()
-
-
-class SerpApiHotelProvider:
+class SerpApiHotelProvider(CachedSerpApiSearch):
     name = "serpapi-hotels"
-
-    def __init__(
-        self, api_key: str | None, *, cache_dir: Path | None = None, ttl_s: int = _CACHE_TTL_S
-    ) -> None:
-        self._api_key = api_key
-        self._cache_dir = cache_dir or cache_file(_CACHE_SUBDIR)
-        self._ttl_s = ttl_s
-        self.search_count = 0  # live searches actually spent (quota)
-        self.cache_hits = 0
-
-    # --- seam for tests: override to feed canned JSON instead of hitting the network/quota ---
-    def _raw_search(self, params: dict[str, Any]) -> dict[str, Any]:
-        if not self._api_key:
-            raise ProviderError(
-                "SERPAPI_KEY is not set — cannot run a live Google Hotels search."
-            )
-        import serpapi  # lazy import so unit tests need no network/SDK auth
-
-        client = serpapi.Client(api_key=self._api_key)
-        self.search_count += 1
-        return dict(client.search(params))
-
-    def _cached_or_search(
-        self, params: dict[str, Any], *, refresh: bool
-    ) -> tuple[dict[str, Any], bool]:
-        """Return (raw_response, from_cache). A fresh on-disk cache entry costs zero quota."""
-        self._cache_dir.mkdir(parents=True, exist_ok=True)
-        path = self._cache_dir / f"{_cache_key(params)}.json"
-        if not refresh and path.exists() and (time.time() - path.stat().st_mtime) < self._ttl_s:
-            self.cache_hits += 1
-            return json.loads(path.read_text()), True
-        raw = self._raw_search(params)
-        path.write_text(json.dumps(raw))
-        return raw, False
+    what = "Google Hotels"
+    cache_subdir = _CACHE_SUBDIR
+    default_ttl_s = _CACHE_TTL_S
 
     def _params(self, q: HotelQuery) -> dict[str, Any]:
         params: dict[str, Any] = {

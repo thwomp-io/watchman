@@ -127,15 +127,23 @@ def stats(as_json: bool = typer.Option(False, "--json")) -> None:
 @app.command()
 def watchmen(as_json: bool = typer.Option(False, "--json")) -> None:
     """Standing-agent health: last/next run, today's cadence, missed runs."""
+    from harness.bus.timers import configured_facts
     from harness.bus.watchmen import compute_watchmen_status
 
-    w = compute_watchmen_status(datetime.now())  # local naive time — matches the log + plist
+    # local naive time — matches the log + plist
+    w = compute_watchmen_status(datetime.now(), timers=configured_facts())
     if as_json:
         console.print_json(w.model_dump_json())
         return
     dot = {"green": "●", "red": "○"}
     for a in w.agents:
         ticks = "".join({"ran": "▮", "missed": "▯", "pending": "▫"}[t.state] for t in a.cadence)
+        if a.kind == "roster":
+            console.print(
+                f"{dot.get(a.state, '?')} {a.label}: {ticks} {a.runs_today}/{a.expected_by_now} able to run"
+                + (f" · {a.last_flags}" if a.last_flags else "")
+            )
+            continue
         console.print(
             f"{dot.get(a.state, '?')} {a.label}: last {a.last_run_rel or '—'} · "
             f"next {a.next_run or '—'} · {ticks} {a.runs_today}/{a.expected_by_now} · "
@@ -392,7 +400,7 @@ def serve(
         console.print(f"ui:     {'/ui/' + name + '/' if raw else '/'} ← {raw or name}")
     _exit_with_parent()
     uvicorn.run(
-        create_app(token=token, extra_routes=extra),
+        create_app(token=token, extra_routes=extra, hsts=bool(tls_cert)),
         host=host,
         port=port,
         log_level="info",

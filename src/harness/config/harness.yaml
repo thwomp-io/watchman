@@ -89,3 +89,13 @@ backup:
     dirs: []                 # dirs to tar, e.g. ["~/.config/harness", "~/.local/state/harness"]
     sqlite: []               # live sqlite files copied consistently, e.g. ["~/.local/state/harness/bus.db"]
     exclude: []              # patterns skipped inside dirs, e.g. [".beads/backup", "*.log", "engine-venv"]
+
+probe:
+  global_settings:
+    # `hn probe run` (a timer, every minute) fetches each target that is due and records the result;
+    # `hn probe report` reads availability and first-byte percentiles from the record.
+    targets: []              # e.g. [{name: console-health, url: "http://127.0.0.1:8787/health"},
+                             #       {name: console-page, url: "https://console.example.net:8788/", every: 600, asset: true}]
+                             # every = seconds between probes (60) · timeout = seconds (10) ·
+                             # asset = also fetch the first script the page links to, as <name>:asset
+    keep_days: 90            # results older than this are dropped

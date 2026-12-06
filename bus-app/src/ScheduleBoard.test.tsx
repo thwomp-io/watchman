@@ -34,7 +34,7 @@ function day(over: Partial<ScheduleDay>): ScheduleDay {
 }
 
 const DATA: VisitSchedule = {
-  visit: "v", title: "Family visit", subtitle: "", doc: "travel/visits/v/v.md", start: "2030-10-12", end: "2030-10-13",
+  visit: "v", kind: "visit", title: "Family visit", subtitle: "", doc: "travel/visits/v/v.md", start: "2030-10-12", end: "2030-10-13",
   day_start: "08:00", day_end: "22:00", evening_start: "17:30",
   availability_groups: [{ key: "all", label: "everyone", color: "#86efac" }],
   marker_label: "what's on", marker_cats: [{ key: "sports", label: "Sports", color: "#6366f1" }],

@@ -259,6 +259,26 @@ def travel_schedule(visit: str | None = None, weather: bool = True, scope: str =
 
 
 @mcp.tool()
+def travel_options(trip: str | None = None, scope: str = "trip") -> dict[str, Any]:
+    """A trip's option bank (options.json beside the trip's note) as tiles: each candidate with its
+    lane, why, tags, hero image, the fare (from the file, else the destination's flights reports for
+    the trip's window), the in-band and splurge stays, and the all-in cost with the numbers it added.
+    `problems` lists what is wrong with the file. Default trip = the one the Trips tab opens on.
+    Read from the vault; nothing is fetched. READ-ONLY."""
+    return _svc().option_bank(trip, scope=scope).model_dump(mode="json")
+
+
+@mcp.tool()
+def travel_trip_conditions() -> dict[str, Any]:
+    """Conditions at the destination of each trip in the next 60 days: per place (the trip's
+    destination, else its option bank's candidates, lead picks first) the readable forecast rows,
+    air quality and whether the trip's month is in season; `forecast_from` is when a trip still past
+    the 16-day horizon gets its forecast. Visits are home (see the pulse). READ-ONLY; weather and air
+    are fetched live from the keyless Open-Meteo services."""
+    return _svc().trip_conditions().model_dump(mode="json")
+
+
+@mcp.tool()
 def travel_banks(scope: str = "visit") -> dict[str, Any]:
     """Every visit (scope="visit") or trip (scope="trip") as a picker entry: live soonest-first,
     then past most-recent, each with cover photo, dates, countdown and counts (outings,
@@ -267,20 +287,78 @@ def travel_banks(scope: str = "visit") -> dict[str, Any]:
 
 
 @mcp.tool()
+def travel_landscape() -> dict[str, Any]:
+    """The destination landscape as the characteristics matrix: every destination page a row (scores
+    from its `characteristics` frontmatter or the hand-scored matrix file; `unscored: true` when
+    neither), with its group, reach line, home-airport nonstop flag and cheapest fare on file.
+    READ-ONLY; nothing is fetched."""
+    from harness.travel.config.settings import get_settings
+    from harness.travel.landscape import landscape
+    from harness.travel.ranking.weights import load_weights
+
+    settings = get_settings()
+    return landscape(settings.travel_corpus_path, settings.tracker_path, load_weights())
+
+
+@mcp.tool()
+def travel_destinations() -> dict[str, Any]:
+    """Every destination in the corpus as an index entry: name, where it is filed (region, type),
+    airport and the home-airport nonstop flag, best months, how many fare windows, lodging windows and
+    food banks are on file, and the cheapest upcoming economy fare with the date it was researched.
+    Read from the vault; nothing is fetched. READ-ONLY."""
+    from harness.travel import destinations as dest
+    from harness.travel.config.settings import get_settings
+    from harness.travel.ranking.weights import load_weights
+
+    settings = get_settings()
+    out = dest.index(settings.travel_corpus_path, settings.tracker_path, load_weights())
+    return dest.DestinationIndex.model_validate(out).model_dump(mode="json")
+
+
+@mcp.tool()
+def travel_destination(slug: str) -> dict[str, Any]:
+    """One destination's dossier: trip shape, season note, screens and lodging anchors from its page,
+    and everything researched for it: fares by travel window per origin (cheapest economy, cheapest
+    nonstop economy, first), lodging by window with each property's nightly price and comfort-band
+    label, and its food banks. Every price is a snapshot with `researched` and `age_days`; a window
+    already departed has `past: true`. {"available": false} when no destination has that slug.
+    READ-ONLY."""
+    from harness.travel import destinations as dest
+    from harness.travel.config.settings import get_settings
+    from harness.travel.ranking.weights import load_weights
+
+    settings = get_settings()
+    out = dest.dossier(slug, settings.travel_corpus_path, settings.tracker_path, load_weights())
+    if out is None:
+        return {"available": False, "reason": f"no destination named {slug!r}"}
+    return dest.DestinationDossier.model_validate(out).model_dump(mode="json", by_alias=True)
+
+
+@mcp.tool()
 def travel_nudge(
-    weeks: int = 26, top: int = 5, live: bool = True, include_taken: bool = False
+    weeks: int = 26, top: int = 5, live: bool = True, include_taken: bool = False,
+    lane: list[str] | None = None,
 ) -> dict[str, Any]:
     """Proactive trip nudges: enumerate upcoming weekends/long-weekends
     over `weeks`, score them against every destination in the corpus nudge registry (season /
     calendar / feasibility / standing fit / almanac events), live-enrich the top pairs (Ticketmaster
     events + real forecast for windows inside ~16 days), and return the top nudge lines — each with
-    its full component breakdown (explainable). Spends no paid quota. `live=False` = corpus-only."""
+    its full component breakdown (explainable). Spends no paid quota. `live=False` = corpus-only.
+    `lane` narrows to some of weekend / games / long-lead / horizon / family; default all."""
     svc = _svc()
     result = svc.nudge(
-        date.today(), horizon_days=weeks * 7, top=top, live=live, include_taken=include_taken
+        date.today(), horizon_days=weeks * 7, top=top, live=live, include_taken=include_taken,
+        lanes=list(lane) if lane else None,
     )
+    from harness.travel.destinations import pricer_for_settings
+
+    pricer = pricer_for_settings()
     return {
-        "nudges": [n.model_dump(mode="json") | {"line": n.line} for n in result["nudges"]],
+        "nudges": [
+            n.model_dump(mode="json")
+            | {"line": n.line, "price": pricer.price(n.slug, n.window.start, n.window.end)}
+            for n in result["nudges"]
+        ],
         "skipped": result["skipped"],
         "note": result["note"],
         "lanes": result["lanes"],
@@ -325,9 +403,10 @@ def find_reference(
 def travel_calendar(
     start_date: str, end_date: str, city: str | None = None, variant: str = "grid"
 ) -> dict[str, Any]:
-    """The calendar-grid contract: reference almanac + live ticketed events merged
-    into per-day buckets ({days:[{date, items:[{label,kind,segment,tier,venue,time,url}]}]}) —
-    the Travel ▸ Calendar interactive grid's data. Live events best-effort (no key / outage →
+    """The calendar-grid contract: reference almanac + live ticketed events + the followed markets'
+    cached game slate, merged into per-day buckets ({days:[{date, items:[{label,kind,layer,segment,
+    tier,venue,time,url}]}]}), plus plans[] (trips and visits with dates) and layers[] (key, label,
+    count, on). The Travel ▸ Calendar grid's data. Live events best-effort (no key / outage →
     almanac-only, noted in the subtitle). Dates YYYY-MM-DD."""
     return _svc().calendar_data(
         date.fromisoformat(start_date), date.fromisoformat(end_date), city=city, variant=variant

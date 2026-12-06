@@ -256,6 +256,10 @@ def bars(
     days: int = typer.Option(
         90, "--days", help="Lookback window in CALENDAR days (250 calendar days ≈ 171 sessions)"
     ),
+    sessions: int = typer.Option(
+        0, "--sessions", help="Lookback in TRADING sessions instead: exactly the last N daily bars "
+        "(252 = one year). Overrides --days"
+    ),
     rows: int = typer.Option(12, "--rows", help="Bars to print in the table (0 = all)"),
     feed: str = typer.Option("iex", "--feed"),
     as_json: bool = typer.Option(False, "--json"),
@@ -270,10 +274,18 @@ def bars(
 
     The trap-setting observation surface: levels are descriptions of past price behavior with
     touch counts and recency — never predictions or recommendations (read-only doctrine).
+
+    `--days` counts CALENDAR days (250 is about eight months of trading); `--sessions` counts
+    trading days. A 52-week range is `--sessions 252` or `--days 365`.
     """
     sym = symbol.upper()
+    if sessions > 0:
+        # enough calendar days to hold N sessions (weekends and holidays leave about 69%), then trim
+        days = int(sessions * 1.5) + 15
     start = (_dt.date.today() - _dt.timedelta(days=days)).isoformat()
     bar_list = finance_service(feed).history(sym, start=start)
+    if sessions > 0:
+        bar_list = bar_list[-sessions:]
     if not bar_list:
         if as_viz:
             # Offline / keyless (the static-quote demo path has no historical bars): emit a VALID empty
@@ -606,8 +618,10 @@ def global_markets(
                 when = "—"
             elif q.live:
                 when = "LIVE " + datetime.fromtimestamp(q.market_time, tz=_dt.UTC).strftime("%H:%MZ")
-            else:
+            elif q.session_label.endswith(" close"):
                 when = "CLOSED " + q.session_label.replace(" close", "")
+            else:  # a state of its own (no print since the reopen)
+                when = q.session_label.upper()
             t.add_row(
                 q.name,
                 f"{q.price:,.2f}" if q.price is not None else "—",

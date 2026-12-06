@@ -19,6 +19,7 @@ parseable date is skipped. Heading-anchored classification only — never parses
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 
@@ -37,12 +38,16 @@ _DATE_RE = re.compile(
     r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?",
     re.IGNORECASE,
 )
-_SEASON_RE = re.compile(r"(\d{4})\s*-\s*(\d{4})")
+# "2026-2027" or "2026-27" (the short form a season is usually written in)
+_SEASON_RE = re.compile(r"(\d{4})\s*[-–]\s*(\d{4}|\d{2})\b")
+# a personal date that comes round every year: its section says "recurring", or its cell says so
+_RECURS_RE = re.compile(r"\b(annual|annually|yearly|every year)\b", re.IGNORECASE)
 
 
 def _clean(cell: str) -> str:
     """Strip markdown emphasis / link-markup / decorative glyphs; collapse whitespace."""
     s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", cell)  # [text](url) -> text
+    s = re.sub(r"\*\([^)]*\)\*", "", s)  # an italic aside, "*(captured 2026-09-19)*"
     for ch in ("**", "*", "⭐", "🏟️", "🏟", "⭐⭐"):
         s = s.replace(ch, "")
     return " ".join(s.split()).strip()
@@ -67,10 +72,13 @@ def _parse_date(cell: str, season: tuple[int, int] | None) -> date | None:
 
 
 def read_reference(
-    corpus_path: Path, followed_teams: list[FollowedTeam] | None = None
+    corpus_path: Path, followed_teams: list[FollowedTeam] | None = None, years: Iterable[int] | None = None
 ) -> list[EventResult]:
     """Parse every ``reference/*.md`` (except README) into source="reference" EventResults.
-    `followed_teams` config-drives the schedule parser (default none → no team schedules surfaced)."""
+    `followed_teams` config-drives the schedule parser (default none → no team schedules surfaced).
+    A recurring personal date (its section heading says "recurring", or its date cell says "annual")
+    is emitted once in each of `years` (default: this year and next), on its month and day."""
+    span = sorted(set(years)) if years is not None else [date.today().year, date.today().year + 1]
     ref_dir = corpus_path / "reference"
     if not ref_dir.is_dir():
         return []
@@ -79,18 +87,21 @@ def read_reference(
     for fp in sorted(ref_dir.glob("*.md")):
         if fp.name.lower() == "readme.md":
             continue
-        out.extend(_parse_file(fp, teams))
+        out.extend(_parse_file(fp, teams, span))
     return out
 
 
-def _parse_file(fp: Path, teams: list[FollowedTeam]) -> list[EventResult]:
+def _parse_file(fp: Path, teams: list[FollowedTeam], years: list[int]) -> list[EventResult]:
     text = fp.read_text()
     season: tuple[int, int] | None = None
     for line in text.splitlines():
         if line.lower().startswith("current_through"):
             sm = _SEASON_RE.search(line)
             if sm:
-                season = (int(sm.group(1)), int(sm.group(2)))
+                first, second = int(sm.group(1)), int(sm.group(2))
+                if second < 100:  # "2026-27": the second year shares the first one's century
+                    second += first - first % 100
+                season = (first, second)
             break
     out: list[EventResult] = []
     section = ""
@@ -115,9 +126,30 @@ def _parse_file(fp: Path, teams: list[FollowedTeam]) -> list[EventResult]:
                 cols = low  # header row
             continue
         row = dict(zip(cols, cells, strict=False))
+        when = row.get("date", "") or row.get("when", "")
+        if "personal" in section and ("recurring" in section or _RECURS_RE.search(when)):
+            out.extend(_recurring(row, when, years))
+            continue
         entry = _row_to_event(row, section, season, teams)
         if entry is not None:
             out.append(entry)
+    return out
+
+
+def _recurring(row: dict[str, str], when: str, years: list[int]) -> list[EventResult]:
+    """A personal date on its month and day in each year (Feb 29 falls back to Feb 28)."""
+    m = _DATE_RE.search(when)
+    if not m:
+        return []
+    month, day = _MONTHS[m.group(1)[:3].lower()], int(m.group(2))
+    name = _clean(row.get("what", "")) or "Personal date"
+    out: list[EventResult] = []
+    for year in years:
+        try:
+            d = date(year, month, day)
+        except ValueError:
+            d = date(year, month, day - 1)
+        out.append(EventResult(name=name, segment="Personal", local_date=d.isoformat(), source="reference"))
     return out
 
 

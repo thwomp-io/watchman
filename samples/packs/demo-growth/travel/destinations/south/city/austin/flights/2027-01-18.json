@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-12-01",
+ "origins": [
+  "DEN"
+ ],
+ "dest_iata": "AUS",
+ "depart": "2027-01-18",
+ "return": "2027-01-21",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "DEN",
+ "fares": [
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 208,
+   "stops": 1,
+   "duration_min": 240,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-01-18 09:30",
+   "arrive_time": "2027-01-18 13:00"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 267,
+   "stops": 0,
+   "duration_min": 132,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-01-18 11:45",
+   "arrive_time": "2027-01-18 13:12"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "first",
+   "price": 675,
+   "stops": 0,
+   "duration_min": 108,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-01-18 11:30",
+   "arrive_time": "2027-01-18 12:48"
+  }
+ ]
+}

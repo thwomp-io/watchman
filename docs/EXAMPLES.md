@@ -1,9 +1,8 @@
 # Examples — a tour of the console
 
-A lane-by-lane walkthrough of what Watchman actually looks like in motion. Every clip and
-screenshot below was recorded **headlessly against a sealed demo instance** running the bundled
-sample personas — fictional data end to end, reproducible from a fresh clone (the same
-`console-tour.mjs` script that recorded them ships in `bus-app/scripts/`).
+What Watchman looks like in motion, lane by lane. Every clip and screenshot was recorded headlessly
+against the sealed demo on the bundled sample personas: fictional data end to end, and reproducible
+from a fresh clone with the `console-tour.mjs` script in `bus-app/scripts/`.
 
 ## A pack is a persona
 
@@ -20,11 +19,17 @@ The Finance group is a set of deterministic dashboards over the CLI's `--json` v
 in the render loop, ever. The tour: **Core** (net worth, trend, indexes, allocation) →
 **Market** (regime and breadth, plus the credit-stress rail) → **Tickets** (execution tickets
 beside the live GTC ladder) → **Prints** (your graded earnings-print history) → **Projections**
-(scenario-grid bands from params you authored) → **Holdings** (the held book appraised through
+(scenario-grid bands from params you authored, and a Defensive view that grades a roster on bad days, with a card on each name saying what the company is) → **Holdings** (the held book appraised through
 that lens) → **Plans** (the living event plan beside a countdown board of upcoming prints and
 macro dates):
 
 ![Touring the finance dashboards](assets/demo-finance.gif)
+
+The **Projections** tab up close: the scenario tiles with their item card, then the **Defensive** view,
+where each name is graded on the days a chip index, long bonds or a software index fell hard, with a card
+per name:
+
+![The Projections tab: scenario tiles, then the Defensive view with a card per name](assets/defensive-view.gif)
 
 Two of its visuals, up close. The **trap map** (Tickets) draws every resting GTC buy as a rung
 on its symbol's price ladder — live price, distance to fill, committed dollars, support shelves
@@ -66,8 +71,20 @@ milestones), **Openings** (every matched role ranked by fit, with its likely lev
 
 ## The travel lane
 
-The travel command center: the trip pipeline, conditions, and the reference almanac for a
-persona's home base:
+Eight tabs over the trips, visits and research a corpus holds. Nothing is fetched to draw them: every
+price is a snapshot from a report on file, shown with its age.
+
+| Tab | What it shows |
+|---|---|
+| **Planning** | The calendar, the decision in play with a cost line per option, a fare matrix of every researched route against every travel window, and scored nudges for upcoming weekends |
+| **Destinations** | A picker over every destination page, and one destination's dossier: fares by window per origin, lodging by window with nightly prices, food banks |
+| **Trips** · **Visits** | A picker, then the picked entry's option bank (the candidates for a trip still being decided, each with an all-in cost), its schedule and its bank of things to do |
+| **Calendar** · **Big Calendar** | The reference almanac with trips and visits drawn on it, in layers you switch: personal dates, followed teams, holidays, events near home, seasonal and free events |
+| **Landscape** | Every destination scored on the same characteristics |
+| **Conditions** | Weather, air and daylight at home, and at each place an upcoming trip could be |
+
+The tour: Planning with its fare matrix, a destination's dossier, a trip's option bank filtered and
+opened, and the month board with its layers:
 
 ![The travel board](assets/travel-tour.gif)
 
@@ -139,7 +156,7 @@ _Left: the Finance Core board. Right: a (fictional) execution ticket in the full
 
 ![Touring the Settings modal](assets/settings-tour.gif)
 
-The Obsidian-shaped settings modal: grouped tabs for the console (General · Connection · Weight
+The settings modal: grouped tabs for the console (General · Connection · Weight
 packs · Producers & surfaces) and a **Personal** group rendering the active `harness.yaml` user
 overlay — this persona's fictional one, here. Connection writes are native-console-only; the
 served browser renders the panel read-only.

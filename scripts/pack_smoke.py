@@ -92,6 +92,12 @@ def smoke_pack(pack: Path, *, list_only: bool, timeout: int) -> list[str]:
                 continue  # resolved webview-side against the (sealed) bus — nothing to spawn
             if kind == "command":
                 exe, args = src.get("cmd", "uv"), list(src.get("args") or [])
+                if w.get("params"):
+                    # a widget with declared parameters runs at their defaults, filled the way the
+                    # console door fills them
+                    from harness.console.api import _substitute_params
+
+                    args = _substitute_params(args, w.get("params"), {})
                 line = " ".join([exe, *args])
                 if list_only:
                     print(f"  {label}  {line}")

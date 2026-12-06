@@ -58,6 +58,9 @@ class LodgingWeights(BaseModel):
     prefer_best_available_in_area: bool = True
     top_tier_available_bonus: float = 6.0
     multiroom_suite_soft_ceiling: bool = True
+    # The nightly price range the user is comfortable in, `[low, high]`. Display only: a lodging
+    # report's properties are labeled under / in-band / splurge against it. Empty = no labels.
+    band_per_night: list[float] = Field(default_factory=list)
 
 
 class FollowedTeam(BaseModel):
@@ -103,6 +106,9 @@ class EventWeights(BaseModel):
     followed_teams: list[FollowedTeam] = Field(default_factory=list)
     # the game-first nudge pass: teams whose games become GAME WEEKENDS cards (empty = no lane)
     centerpiece_markets: list[CenterpieceMarket] = Field(default_factory=list)
+    # the city ticketed events near home are searched in; empty = `conditions.home`. A small town's
+    # listings sit under the metro's name, so a weather locale is often the wrong events city.
+    home_city: str = ""
 
     def tier_for(self, subgenre: str) -> Literal["centerpiece", "perk"]:
         tags = {s.strip().upper() for s in self.centerpiece_subgenres}

@@ -29,7 +29,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from harness.travel.bank import BankItem, VisitBank
-from harness.travel.models import DONE_STATUSES, DailyWeather, Trip, is_live
+from harness.travel.models import DailyWeather, Trip
 from harness.travel.ranking.weights import ConditionsThresholds
 
 # Words that carry no identity when matching an item label to a bank label.
@@ -91,6 +91,7 @@ class VisitSchedule(BaseModel):
     """`hn travel schedule --json`: the resolved visit, a column per date, and its bank."""
 
     visit: str  # "" when no live visit carries a schedule
+    kind: str = ""  # "visit" | "trip": the console drops an empty trip timeline, keeps a visit's open days
     title: str
     subtitle: str
     doc: str
@@ -253,7 +254,7 @@ def build_schedule(
             ))
             d += timedelta(days=1)
     return VisitSchedule(
-        visit=trip.slug, title=_s(raw.get("title")) or trip.title or trip.slug,
+        visit=trip.slug, kind=trip.kind, title=_s(raw.get("title")) or trip.title or trip.slug,
         subtitle=_s(raw.get("subtitle")) or "", doc=trip.doc, start=start, end=end,
         day_start=_hhmm(raw.get("dayStart")) or "08:00", day_end=_hhmm(raw.get("dayEnd")) or "22:00",
         evening_start=_hhmm(raw.get("eveningStart")), availability_groups=groups,
@@ -275,15 +276,8 @@ def empty_schedule(bank: VisitBank) -> VisitSchedule:
 def resolve_visit(
     trips: list[Trip], vault_root: Path, slug: str | None = None, scope: str = "visit"
 ) -> Trip | None:
-    """`slug` picks that trip or visit; otherwise the soonest live folder-note one of `scope`
-    ("visit" | "trip") with a schedule."""
-    if slug:
-        return next((t for t in trips if t.slug == slug), None)
-    visits = [t for t in trips if t.kind == scope]
-    live = sorted((t for t in visits if is_live(t.status)), key=lambda t: t.sort_date)
-    past = sorted((t for t in visits if t.status in DONE_STATUSES), key=lambda t: t.sort_date, reverse=True)
-    for t in live + past:  # nothing upcoming has a schedule → the most recent past one
-        doc = vault_root / t.doc
-        if doc.parent.name == t.slug and has_schedule(doc.parent):
-            return t
-    return None
+    """`slug` picks that trip or visit; otherwise the tab's shared default (`bank.resolve_visit`), so
+    the timeline shows the trip the picker highlights even when that trip has no schedule yet."""
+    from harness.travel.bank import resolve_visit as shared
+
+    return shared(trips, vault_root, slug, scope)

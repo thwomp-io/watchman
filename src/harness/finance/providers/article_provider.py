@@ -410,13 +410,11 @@ def article_card(url: str, *, refresh: bool = False) -> dict[str, str]:
     outlet name, dek and final URL — one page fetch, cached (a published article's card doesn't
     change). A failure is returned as `error` (and not cached), never raised: the reader just
     shows no picture."""
+    from harness.cache import read_json, write_json
     from harness.paths import cache_file
 
     path = cache_file("article-cards.json")
-    try:
-        cache: dict[str, dict[str, str]] = json.loads(path.read_text())
-    except (OSError, ValueError):
-        cache = {}
+    cache: dict[str, dict[str, str]] = read_json(path, {})
     if not refresh and url in cache:
         return cache[url]
     try:
@@ -426,8 +424,7 @@ def article_card(url: str, *, refresh: bool = False) -> dict[str, str]:
     card = {"url": url, "final_url": art.final_url, "image": art.image, "site": art.site,
             "dek": art.dek[:400], "error": ""}
     cache[url] = card
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(dict(list(cache.items())[-1500:])))
+    write_json(path, cache, keep_last=1500)
     return card
 
 

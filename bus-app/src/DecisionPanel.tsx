@@ -23,6 +23,29 @@ export interface DecisionData {
   trip_kind?: string;
   window?: string;
   ranked?: RankedRow[];
+  // per candidate label: what the reports on file say the trip costs for the decision's window
+  costs?: Record<string, CandidateCost>;
+  // how many candidates the trip's full option bank holds (the radar shows a few of them)
+  options?: number;
+}
+
+export interface CandidateCost {
+  fare: { origin: string; price: number; nonstop: boolean; age_days: number | null } | null;
+  lodging: { basis: number; basis_name: string; basis_band: string | null; age_days: number | null } | null;
+  nights: number | null;
+  total: number | null;
+}
+
+const usd = (n: number) => `$${n.toLocaleString()}`;
+
+/** The cost cell: the total when both halves are on file, else the half that is, else "no price yet". */
+export function costText(c: CandidateCost | undefined): { main: string; sub: string } {
+  if (!c || (!c.fare && !c.lodging)) return { main: "no price yet", sub: "" };
+  const fare = c.fare ? `${c.fare.origin} ${usd(c.fare.price)}${c.fare.nonstop ? "" : " 1-stop"}` : "no fare";
+  const stay = c.lodging
+    ? `${c.nights ?? "?"} × ${usd(c.lodging.basis)}${c.lodging.basis_band === "in-band" ? " in band" : ""}`
+    : "no lodging priced";
+  return { main: c.total != null ? usd(c.total) : c.fare ? usd(c.fare.price) : "—", sub: `${fare} + ${stay}` };
 }
 
 export function hasDecision(d: unknown): boolean {
@@ -50,7 +73,7 @@ export default function DecisionPanel({ data }: { data: DecisionData }) {
           <a href="#" onClick={(e) => {
             e.preventDefault();
             nav.navigate({ zone: "dash", follows: data.trip_kind || "trip", pick: data.trip });
-          }}>open the trip ↗</a>
+          }}>{data.options ? `all ${data.options} options ↗` : "open the trip ↗"}</a>
         )}
       </div>
       <div className="decision-body">
@@ -67,6 +90,14 @@ export default function DecisionPanel({ data }: { data: DecisionData }) {
                 <span className="pos">▲ {r.strongest}</span>
                 <span className="neg">▼ {r.weakest}</span>
               </span>
+              {data.costs && (() => {
+                const c = costText(data.costs[r.label]);
+                return (
+                  <span className={`decision-cost${c.sub ? "" : " none"}`}>
+                    <b>{c.main}</b>{c.sub && <span>{c.sub}</span>}
+                  </span>
+                );
+              })()}
             </li>
           ))}
         </ol>

@@ -147,6 +147,8 @@ def rail_sessions(rails: dict[str, list[GlobalQuote]]) -> dict[str, str]:
     return out
 
 
+NO_PRINT_LABEL = "no print yet"  # a session_label that is neither "live" nor a dated close
+
 # Round-the-clock instruments legitimately print on a weekend; an exchange index does not.
 _WEEKEND_OK = ("BTC-USD",)
 
@@ -217,9 +219,9 @@ def _quote_one(client: httpx.Client, symbol: str) -> GlobalQuote | None:
         return None
     price = meta.get("regularMarketPrice")
     if venue:
-        history = None
-        if usable_prev(price, meta.get("previousClose") or meta.get("chartPreviousClose")) is None:
-            history = _history_bars(client, symbol)  # one extra call, only on a broken prior close
+        # A second call per cash index, every time: the 1d meta's previous close cannot be trusted
+        # alone (see `reconcile_prev`), and nothing in the 1d response says when it is wrong.
+        history = _history_bars(client, symbol)
         return label_venue(symbol, meta, _daily_bars(result), now_epoch=time.time(), history=history)
     # At range=1d Yahoo now omits previousClose; chartPreviousClose is then the prior bar's close.
     # For a DATED contract that is its own prior settle (verified live against the 5d bars); for
@@ -242,7 +244,8 @@ def _quote_one(client: httpx.Client, symbol: str) -> GlobalQuote | None:
         market_time=meta.get("regularMarketTime"),
         session_note=note,
     )
-    return label_session(q, meta, now_epoch=time.time())
+    now_epoch = time.time()
+    return label_reopen(label_session(q, meta, now_epoch=now_epoch), meta, now_epoch=now_epoch)
 
 
 # No index or future moves 2x in a session; a prior close outside this band is a feed artifact.
@@ -281,13 +284,43 @@ def _history_bars(client: httpx.Client, symbol: str) -> list[tuple[int, float | 
         return []
 
 
-def _close_before(
-    history: list[tuple[int, float | None]], session: date, tz: ZoneInfo,
-) -> float | None:
-    """The last real (non-None) close from a bar dated before `session` — across a holiday gap,
-    the last session the venue actually traded."""
-    prior = [c for t, c in history if c is not None and datetime.fromtimestamp(t, tz).date() < session]
-    return prior[-1] if prior else None
+# Two closes within this fraction of each other are the same close (the meta rounds to about six
+# significant figures: 43675.1 for a bar's 43675.12).
+_SAME_CLOSE = 1e-4
+
+
+def _same_close(a: float, b: float) -> bool:
+    return abs(a - b) <= _SAME_CLOSE * abs(b)
+
+
+def reconcile_prev(
+    chart_prev: float | None, history: list[tuple[int, float | None]], session: date, tz: ZoneInfo,
+) -> tuple[float | None, tuple[date, float] | None]:
+    """The previous close to measure `session` against, from the 1d meta's value and the 5d bars.
+
+    Neither source is right alone. The meta's previous close can lag a whole session: for Taipei,
+    Hong Kong and Shanghai it stayed on the close before last for most of a day after the session
+    ended (verified 2026-11-17), so a one-session move printed as a two-session move. The bars have
+    holes (a day's close can be None) and have carried a close the meta disagreed with. So:
+    - they agree, or only one exists: that value.
+    - the meta's value is an OLDER bar's close: it is a session stale; the newest prior bar wins.
+    - the bars have a hole right before the session: they skipped a day; the meta wins.
+    - anything else: the meta's value, and the second element names the bar's (day, close) so the
+      row can say the previous close is disputed instead of printing one of them bare.
+    """
+    before = [(datetime.fromtimestamp(t, tz).date(), c) for t, c in history]
+    before = [(d, c) for d, c in before if d < session]
+    real = [(d, c) for d, c in before if c is not None]
+    if not real:
+        return chart_prev, None
+    bar_day, bar_prev = real[-1]
+    if chart_prev is None or _same_close(chart_prev, bar_prev):
+        return bar_prev if chart_prev is None else chart_prev, None
+    if before[-1][1] is None:
+        return chart_prev, None
+    if any(_same_close(chart_prev, c) for _, c in real[:-1]):
+        return bar_prev, None
+    return chart_prev, (bar_day, bar_prev)
 
 
 # Cash-index venues: exchange timezone + regular hours (local; a lunch break counts as in session).
@@ -336,8 +369,9 @@ def label_venue(
     - Otherwise the row is the bar's session: its date, its close, its move vs chartPreviousClose.
       A value is never labeled with a newer day than the bar it came from.
     - In hours with no print yet (the first minutes, or an exchange holiday) the row says so.
-    - A broken chartPreviousClose (see `usable_prev`) is replaced by the last real close before the
-      session from `history` (the 5d bars); with none, the move is n/a and the row says so."""
+    - The previous close is the meta's checked against `history` (the 5d bars) by `reconcile_prev`:
+      a stale or broken one is replaced by the last real close before the session, a disputed one
+      is named in the note; with no usable value at all the move is n/a and the row says so."""
     tz_name, open_s, close_s = VENUES[symbol]
     tz = ZoneInfo(tz_name)
     now = datetime.fromtimestamp(now_epoch, tz)
@@ -372,10 +406,16 @@ def label_venue(
             close_t = datetime.strptime(close_s, "%H:%M").time()
             mt = int(datetime.combine(session, close_t, tz).timestamp())
     note = ""
-    if prev is None and raw_prev is not None:  # the meta's prior close was rejected
-        prev = _close_before(history or [], session, tz)
-        if prev is None:
+    if not newer_print:  # a newer print already measures against the bar's own close
+        prev, disputed = reconcile_prev(prev, history or [], session, tz)
+        if prev is None and raw_prev is not None:  # the meta's was rejected and no bar replaces it
             note = _no_prior_note(symbol, raw_prev)
+        elif disputed is not None and price is not None and prev:
+            d_day, d_close = disputed
+            note = (f"{symbol}: the previous close is disputed — the quote's own is {prev:,.2f}, the "
+                    f"daily bar for {d_day:%a %m-%d} closed {d_close:,.2f}; the row uses the first "
+                    f"({(price / prev - 1.0) * 100.0:+.2f}%), the second gives "
+                    f"{(price / d_close - 1.0) * 100.0:+.2f}%")
     change = change_pct = None
     if price is not None and prev:
         change, change_pct = price - prev, (price / prev - 1.0) * 100.0
@@ -410,6 +450,28 @@ def label_session(q: GlobalQuote, meta: dict[str, Any], *, now_epoch: float) -> 
     live = bool(start and end and start <= now_epoch <= end and q.market_time >= start)
     label = "live" if live else f"{when:%a %m-%d} close"
     return replace(q, session_date=when.date().isoformat(), live=live, session_label=label)
+
+
+_REOPEN_WINDOW_MIN = 60  # how long after the 18:00 ET open an untouched settle is read as no print
+
+
+def label_reopen(q: GlobalQuote, meta: dict[str, Any], *, now_epoch: float) -> GlobalQuote:
+    """A future that has not traded since the evening reopen is not live (pure; `now` injected).
+
+    In the first minutes after 18:00 ET the feed stamps the new session while the price is still the
+    prior settle, so the row read LIVE +0.00% while the contract was already moving elsewhere. A
+    live future sitting exactly on its prior settle inside the window is labeled as having no print
+    yet. A contract that truly reopened unchanged gets the same label, at no cost: it reads +0.00%
+    either way."""
+    if meta.get("instrumentType") != "FUTURE" or not q.live or q.change is None:
+        return q
+    et = datetime.fromtimestamp(now_epoch, _ET)
+    since_open = (et.hour - 18) * 60 + et.minute
+    if not 0 <= since_open < _REOPEN_WINDOW_MIN or abs(q.change) > 1e-9:
+        return q
+    note = (f"{q.symbol}: no trade on this feed since the 18:00 ET reopen — the row is the prior "
+            f"settle, not a flat open")
+    return replace(q, live=False, session_label=NO_PRINT_LABEL, session_note=note)
 
 
 def fetch_global_quotes(symbols: list[str]) -> dict[str, GlobalQuote]:
@@ -594,11 +656,14 @@ CONTINUITY_GAP_PP = 2.0
 
 
 def _us_session_open(now: datetime) -> bool:
+    from harness.finance.exchange_calendar import close_time
+
     et = now.astimezone(_ET)
-    if et.weekday() >= 5:
+    close = close_time(et.date())  # None on a weekend or an exchange holiday; 13:00 on an early close
+    if close is None:
         return False
     minutes = et.hour * 60 + et.minute
-    return 9 * 60 + 35 <= minutes <= 16 * 60  # 5 min in, so the ETF has a real print
+    return 9 * 60 + 35 <= minutes <= close.hour * 60 + close.minute  # 5 min in, so the ETF has a real print
 
 
 def continuity_gaps(

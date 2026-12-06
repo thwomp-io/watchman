@@ -15,16 +15,23 @@ mcp = FastMCP("harness-career")
 
 
 @mcp.tool()
-def openings(company: str | None = None, grep: str | None = None, unfiltered: bool = False) -> str:
+def openings(company: str | None = None, grep: str | None = None, unfiltered: bool = False,
+             new_only: bool = False) -> str:
     """Scan the role-hunt watchlist's public ATS boards (keyless, read-only) for matching job
     openings. `company` narrows by name substring; `grep` adds a title-contains filter;
-    `unfiltered` bypasses the watchlist keyword filters. Salary is as-posted text."""
+    `unfiltered` bypasses the watchlist keyword filters. `new_only` keeps the openings no earlier
+    saved scan carried. Salary is as-posted text."""
     svc = CareerService(
         get_settings().tracker_path, role_hunt_root=role_hunt_root(get_settings())
     )
     scans = svc.scan(
         companies=[company] if company else None, grep=grep, unfiltered=unfiltered
     )
+    if new_only:
+        from datetime import date
+
+        svc.annotate_new(scans, date.today().isoformat())
+        scans = [s.model_copy(update={"matched": [o for o in s.matched if o.new]}) for s in scans]
     return CareerService.to_markdown(scans, "Openings scan (live)")
 
 

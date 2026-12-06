@@ -1,0 +1,288 @@
+{
+  "format": 1,
+  "researched": "2026-12-03",
+  "lanes": [
+    {
+      "id": "near",
+      "label": "Short nonstop"
+    },
+    {
+      "id": "far",
+      "label": "Farther afield"
+    },
+    {
+      "id": "drive",
+      "label": "Drive"
+    }
+  ],
+  "options": [
+    {
+      "id": "kona",
+      "name": "Kona",
+      "lane": "far",
+      "destination": "kona",
+      "why": "The easy one: short flight, walkable, and nothing you have to plan.",
+      "tags": [
+        "warm",
+        "new"
+      ],
+      "star": true,
+      "shortlist": true,
+      "stays": [
+        {
+          "name": "Marigold Lodge (sample)",
+          "nightly": 241,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.5,
+          "reviews": 501,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Saguaro Resort (sample)",
+          "nightly": 333,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.9,
+          "reviews": 1739,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Granite Lodge (sample)",
+          "nightly": 700,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.5,
+          "reviews": 1985,
+          "link": "https://example.invalid/stay"
+        }
+      ]
+    },
+    {
+      "id": "barcelona",
+      "name": "Barcelona",
+      "lane": "far",
+      "destination": "barcelona",
+      "why": "Big scenery for a long weekend; go for the views and the quiet.",
+      "tags": [
+        "outdoors"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Lantern Resort (sample)",
+          "nightly": 280,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.7,
+          "reviews": 1997,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Cypress Suites (sample)",
+          "nightly": 319,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.4,
+          "reviews": 1596,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Saguaro House (sample)",
+          "nightly": 718,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.4,
+          "reviews": 2465,
+          "link": "https://example.invalid/stay"
+        }
+      ]
+    },
+    {
+      "id": "denver",
+      "name": "Denver",
+      "lane": "near",
+      "destination": "denver",
+      "why": "A food city with enough on to fill three days without a car.",
+      "tags": [
+        "food",
+        "city"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Granite Suites (sample)",
+          "nightly": 277,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.7,
+          "reviews": 598,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Granite House (sample)",
+          "nightly": 336,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.9,
+          "reviews": 993,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Alder Resort (sample)",
+          "nightly": 668,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.8,
+          "reviews": 823,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "MSP",
+        "price": 443,
+        "nonstop": true
+      }
+    },
+    {
+      "id": "chicago",
+      "name": "Chicago",
+      "lane": "near",
+      "destination": "chicago",
+      "why": "Mild in the season, with a spa and a pool to do nothing beside.",
+      "tags": [
+        "warm",
+        "spa"
+      ],
+      "star": true,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Marigold Hotel (sample)",
+          "nightly": 293,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.8,
+          "reviews": 2989,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Lantern Resort (sample)",
+          "nightly": 360,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.7,
+          "reviews": 2086,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Meridian Resort (sample)",
+          "nightly": 709,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.8,
+          "reviews": 1373,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "MSP",
+        "price": 535,
+        "nonstop": true
+      }
+    },
+    {
+      "id": "door-county",
+      "name": "Door County",
+      "lane": "drive",
+      "destination": "door-county",
+      "why": "The splurge pick: a resort weekend that feels like a week.",
+      "tags": [
+        "warm",
+        "resort"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Saguaro Resort (sample)",
+          "nightly": 280,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.4,
+          "reviews": 2749,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Lantern Suites (sample)",
+          "nightly": 328,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.3,
+          "reviews": 220,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Lantern Resort (sample)",
+          "nightly": 698,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.4,
+          "reviews": 521,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "drive": true,
+      "note": "a 5.5-hour drive"
+    },
+    {
+      "id": "scottsdale",
+      "name": "Scottsdale",
+      "lane": "near",
+      "destination": "scottsdale",
+      "why": "The wildcard: farther, and new to both of you.",
+      "tags": [
+        "new",
+        "city"
+      ],
+      "star": false,
+      "shortlist": false,
+      "stays": [
+        {
+          "name": "Meridian Hotel (sample)",
+          "nightly": 240,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.5,
+          "reviews": 1647,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Granite Suites (sample)",
+          "nightly": 352,
+          "tier": "in-band",
+          "stars": 4,
+          "rating": 4.7,
+          "reviews": 1767,
+          "link": "https://example.invalid/stay"
+        },
+        {
+          "name": "Lantern Hotel (sample)",
+          "nightly": 710,
+          "tier": "splurge",
+          "stars": 5,
+          "rating": 4.5,
+          "reviews": 183,
+          "link": "https://example.invalid/stay"
+        }
+      ],
+      "fare": {
+        "origin": "MSP",
+        "price": 451,
+        "nonstop": true
+      }
+    }
+  ]
+}

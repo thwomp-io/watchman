@@ -29,3 +29,13 @@ current_through: through 2027 (roll forward annually)
 | **Fri Jan 1 2027** | Fri | New Year's Day ⭐ | Fri–Sun (0 PTO) | a clean start-of-year long weekend |
 | **Mon Jan 18 2027** | Mon | MLK Jr. Day ⭐ | Sat–Mon (0 PTO) | a winter-getaway anchor |
 | **Mon May 31 2027** | Mon | Memorial Day ⭐ | Sat–Mon (0 PTO) | unofficial start of summer |
+
+## Recurring personal dates
+
+Each row comes round every year on its month and day (the calendar's personal layer).
+
+| Date | What | Status |
+|---|---|---|
+| Jan 22 (annual) | A partner's birthday | recurring |
+| Apr 14 (annual) | An anniversary | recurring |
+| Aug 3 (annual) | A parent's birthday | recurring |

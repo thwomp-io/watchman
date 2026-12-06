@@ -8,21 +8,58 @@
 
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { linkHost } from "../JsonView";
+import { useNav } from "../nav";
 
 interface CalItem {
   label: string; kind: string; segment?: string; tier?: string;
   venue?: string; time?: string | null; url?: string; source?: string;
+  cost?: string; verify?: string;  // a seasonal entry's price and, when carried over, the verify note
+  layer?: string;  // what the layer chips toggle (plans · personal · teams · holidays · events · games)
 }
 interface CalDay { date: string; items: CalItem[] }
+// a trip or visit on file: drawn as a band across its dates, colored by status
+export interface CalPlan { slug: string; kind: string; title: string; status: string; start: string; end: string; doc?: string }
+interface CalLayer { key: string; label: string; count: number; on: boolean }
 interface CalData {
   title?: string; subtitle?: string; from: string; to: string; days: CalDay[];
   variant?: string;  // "big" = the one-month wall board (a fullscreen monitor's calendar)
+  plans?: CalPlan[];
+  layers?: CalLayer[];
+}
+
+// a plan's band color by status: still an idea · being planned · booked or under way · done
+export const PLAN_COLOR: Record<string, string> = {
+  idea: "#8e8e93", planning: "#d59a3a", shortlist: "#d59a3a", booked: "#34c759", active: "#34c759",
+  completed: "#5e7a8a",
+};
+const planColor = (status: string) => PLAN_COLOR[status] ?? PLAN_COLOR.planning;
+
+// The viewer's layer choice, per browser: the keys switched away from their default.
+const LAYER_STORE = "watchman.calendar.layers";
+function readLayerFlips(): Record<string, boolean> {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(LAYER_STORE) ?? "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The plans whose dates cover `day` (ISO strings compare in date order). */
+export function plansOn(plans: CalPlan[], day: string): CalPlan[] {
+  return plans.filter((p) => p.start <= day && day <= p.end);
+}
+
+/** A day's items with the switched-off layers removed (an item with no layer always shows). */
+export function visibleItems(items: CalItem[], on: (layer: string) => boolean): CalItem[] {
+  return items.filter((it) => !it.layer || on(it.layer));
 }
 
 // The static renderer's kind palette, extended for the live segments (music/arts/misc).
 const KIND_COLOR: Record<string, string> = {
   holiday: "#34c759", sports: "#1f5bc4", personal: "#af52de", "mega-event": "#ff9500",
-  music: "#e0447f", arts: "#0e9c9c", misc: "#8e8e93",
+  music: "#e0447f", arts: "#0e9c9c", misc: "#8e8e93", seasonal: "#5ac8fa",
 };
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -32,14 +69,49 @@ const iso = (d: Date) => {
 };
 
 export default function Calendar({ data }: { data: CalData }) {
+  const nav = useNav();
   const [hover, setHover] = useState<{ x: number; y: number; day: CalDay } | null>(null);
   const [popup, setPopup] = useState<CalDay | null>(null);
   // big-board month cursor (index into the month roster); -1 = uninitialized → today's month
   const [monthIdx, setMonthIdx] = useState(-1);
+  const [flips, setFlips] = useState<Record<string, boolean>>(readLayerFlips);
+  const layers = data.layers ?? [];
+  const layerOn = (key: string) => {
+    if (key in flips) return flips[key];
+    return layers.find((l) => l.key === key)?.on ?? true;
+  };
+  const toggleLayer = (key: string) => {
+    const next = { ...flips, [key]: !layerOn(key) };
+    setFlips(next);
+    try { window.localStorage.setItem(LAYER_STORE, JSON.stringify(next)); } catch { /* per-viewer only */ }
+  };
+  const plans = layerOn("plans") ? (data.plans ?? []) : [];
 
-  const byDate = useMemo(
-    () => new Map((data.days ?? []).map((d) => [d.date, d])),
-    [data],
+  // every day with items or a plan, with the switched-off layers' items removed
+  const byDate = useMemo(() => {
+    const m = new Map<string, CalDay>();
+    for (const d of data.days ?? []) {
+      const items = visibleItems(d.items, layerOn);
+      if (items.length) m.set(d.date, { date: d.date, items });
+    }
+    return m;
+    // layerOn reads flips + data.layers
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, flips]);
+  // a day opens its popup when it has items or sits inside a plan
+  const dayOf = (d: string): CalDay | undefined =>
+    byDate.get(d) ?? (plansOn(plans, d).length ? { date: d, items: [] } : undefined);
+
+  const layerChips = layers.length > 0 && (
+    <div className="cal-layers" role="toolbar" aria-label="Calendar layers">
+      {layers.map((l) => (
+        <button key={l.key} type="button" aria-pressed={layerOn(l.key)}
+                className={`projection-chip cal-layer${layerOn(l.key) ? " active" : ""}`}
+                onClick={() => toggleLayer(l.key)}>
+          {l.label} <b>{l.count}</b>
+        </button>
+      ))}
+    </div>
   );
 
   // Month roster from the window bounds — every month the window touches renders, empty ones
@@ -71,7 +143,7 @@ export default function Calendar({ data }: { data: CalData }) {
   // The full-day popup — shared by both variants (grid + big board).
   const dayPopup = popup && createPortal(
     // The DocPopup chrome (backdrop + bezel + head) with a day-detail body — item cards
-    // carrying segment/tier chips, venue/time, and the TM "post ↗" purchase link.
+    // carrying segment/tier chips, venue/time, and the purchase link named by its site.
     <div className="doc-popup-backdrop" onClick={() => setPopup(null)}>
       <div className="doc-popup bezel cal-popup" role="dialog" aria-label={popup.date}
            onClick={(ev) => ev.stopPropagation()}>
@@ -83,6 +155,21 @@ export default function Calendar({ data }: { data: CalData }) {
           <button onClick={() => setPopup(null)}>✕ CLOSE</button>
         </header>
         <div className="cal-popup-body">
+          {plansOn(plans, popup.date).map((p) => (
+            <div key={p.slug} className="cal-popup-item cal-popup-plan">
+              <div className="cal-popup-item-head">
+                <i style={{ background: planColor(p.status) }} />
+                <strong>{p.title}</strong>
+                <em className="cal-chip">{p.status.toUpperCase()}</em>
+              </div>
+              <div className="cal-popup-item-meta">{p.kind} · {p.start}{p.end !== p.start ? ` → ${p.end}` : ""}</div>
+              <a className="ext-link" href="#" onClick={(ev) => {
+                ev.preventDefault();
+                setPopup(null);
+                nav.navigate({ zone: "dash", follows: p.kind, pick: p.slug });
+              }}>open the {p.kind} ↗</a>
+            </div>
+          ))}
           {popup.items.map((it, i) => (
             <div key={i} className="cal-popup-item">
               <div className="cal-popup-item-head">
@@ -93,9 +180,11 @@ export default function Calendar({ data }: { data: CalData }) {
               <div className="cal-popup-item-meta">
                 {[it.segment, it.venue, it.time].filter(Boolean).join(" · ") || "all day"}
                 {it.source === "reference" && " · almanac"}
+                {it.cost && ` · ${it.cost}`}
               </div>
+              {it.verify && <div className="cal-popup-item-meta cal-verify">{it.verify}</div>}
               {it.url && (
-                <a className="ext-link" href={it.url} target="_blank" rel="noreferrer">post ↗</a>
+                <a className="ext-link" href={it.url} target="_blank" rel="noreferrer">{linkHost(it.url)} ↗</a>
               )}
             </div>
           ))}
@@ -135,14 +224,16 @@ export default function Calendar({ data }: { data: CalData }) {
             ))}
           </span>
         </header>
+        {layerChips}
         <div className="calbig-grid">
           {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((w) => (
             <span key={w} className="calbig-wd">{w}</span>
           ))}
           {cells.map((d, i) => {
             if (!d) return <span key={`b${i}`} className="calbig-cell blank" />;
-            const day = byDate.get(d);
+            const day = dayOf(d);
             const items = day?.items ?? [];
+            const onDay = plansOn(plans, d);
             const cls = [
               "calbig-cell",
               items.length ? "has-items" : "",
@@ -155,6 +246,13 @@ export default function Calendar({ data }: { data: CalData }) {
                    data-tier={items.some((it) => it.tier === "centerpiece") ? "centerpiece" : undefined}
                    onClick={() => day && setPopup(day)}>
                 <span className="calbig-daynum">{Number(d.slice(8))}</span>
+                {onDay.map((p) => (
+                  // the title on the plan's first day and at the start of each week; a band elsewhere
+                  <span key={p.slug} className="calbig-plan" title={`${p.title} · ${p.status}`}
+                        style={{ background: planColor(p.status) }}>
+                    {(d === p.start || i % 7 === 0) ? p.title : "\u00a0"}
+                  </span>
+                ))}
                 <div className="calbig-pills">
                   {items.slice(0, 5).map((it, k) => (
                     <span key={k} className="calbig-pill"
@@ -175,6 +273,7 @@ export default function Calendar({ data }: { data: CalData }) {
 
   return (
     <div className="viz-canvas cal-canvas">
+      {layerChips}
       <div className="cal-months">
         {months.map((m) => {
           const first = new Date(m.year, m.month, 1);
@@ -191,8 +290,9 @@ export default function Calendar({ data }: { data: CalData }) {
                 {WEEKDAYS.map((w, i) => <span key={`h${i}`} className="cal-wd">{w}</span>)}
                 {cells.map((d, i) => {
                   if (!d) return <span key={`b${i}`} className="cal-cell blank" />;
-                  const day = byDate.get(d);
+                  const day = dayOf(d);
                   const n = day?.items.length ?? 0;
+                  const onDay = plansOn(plans, d);
                   const kinds = [...new Set((day?.items ?? []).map((it) => it.kind))];
                   const cls = [
                     "cal-cell",
@@ -215,6 +315,13 @@ export default function Calendar({ data }: { data: CalData }) {
                       onClick={() => day && setPopup(day)}
                     >
                       <span className="cal-daynum">{Number(d.slice(8))}</span>
+                      {onDay.length > 0 && (
+                        <span className="cal-plans" aria-label={onDay.map((p) => p.title).join(", ")}>
+                          {onDay.slice(0, 2).map((p) => (
+                            <i key={p.slug} style={{ background: planColor(p.status) }} />
+                          ))}
+                        </span>
+                      )}
                       {n > 0 && (
                         <span className="cal-dots">
                           {kinds.slice(0, 3).map((k) => (
@@ -236,8 +343,10 @@ export default function Calendar({ data }: { data: CalData }) {
         {Object.entries(KIND_COLOR).map(([k, c]) => (
           <span key={k} className="cal-legend-item"><i style={{ background: c }} />{k}</span>
         ))}
+        {plans.length > 0 && <span className="cal-legend-item"><i className="bar" style={{ background: PLAN_COLOR.planning }} />planning</span>}
+        {plans.length > 0 && <span className="cal-legend-item"><i className="bar" style={{ background: PLAN_COLOR.booked }} />booked</span>}
       </div>
-      <p className="viz-hint">HOVER A DAY FOR THE GLANCE CARD · CLICK = THE FULL DAY · RING = CENTERPIECE</p>
+      <p className="viz-hint">HOVER A DAY FOR THE GLANCE CARD · CLICK = THE FULL DAY · RING = CENTERPIECE · BAR = A TRIP OR VISIT</p>
 
       {hover && (
         <div
@@ -248,6 +357,13 @@ export default function Calendar({ data }: { data: CalData }) {
           }}
         >
           <div className="viz-tip-head"><strong>{hover.day.date}</strong></div>
+          {plansOn(plans, hover.day.date).map((p) => (
+            <div key={p.slug} className="cal-tip-row">
+              <i style={{ background: planColor(p.status) }} />
+              <span className="cal-tip-label">{p.title}</span>
+              <span className="cal-tip-time">{p.status}</span>
+            </div>
+          ))}
           {hover.day.items.slice(0, 6).map((it, i) => (
             <div key={i} className="cal-tip-row">
               <i style={{ background: KIND_COLOR[it.kind] ?? KIND_COLOR.misc }} />

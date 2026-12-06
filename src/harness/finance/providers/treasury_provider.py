@@ -5,11 +5,18 @@ levels for the 13-week bill and the 5/10/30-year (`^IRX`/`^FVX`/`^TNX`/`^TYX`) b
 reliable 2-year index — `2YY=F` resolves to whatever contract last printed (a stale expiry showed
 3.96 while the cash 2-year sat at 4.35). The 2-year is the policy-expectations tenor — the one a
 hawkish-Fed day moves first — so the curve read needs it from a source that publishes the number
-itself. Treasury's Interest-Rate Statistics feed does: every business day's par yield curve, all
-tenors, one XML call per month, no key, no crumb. It is EOD by construction (the day's curve posts
+itself. Treasury's Interest-Rate Statistics file does: every business day's par yield curve, all
+tenors, one XML call, no key, no crumb. It is EOD by construction (the day's curve posts
 after the close), which is exactly the honest frame for LEVELS and SPREADS; intraday DIRECTION on
 the 2-year rides the Yahoo rail's 2-year note futures (`ZT=F`, price — a falling price is a rising
 yield).
+
+The source is the static `yield.xml` under `sites/default/files/interest-rates/` (verified
+2026-12-04). The month-parameterised Atom feed at `.../interest-rates/pages/xml` and the CSV
+export beside it both answer 404 now, as does the section's landing page; the text view still
+answers but fills its table by script. The static file holds the CURRENT MONTH only, so the days
+it returns are kept in a small cache file: on the first business day of a month the prior day to
+diff against comes from there. A cold cache on that day yields levels and spreads with no changes.
 
 Facts, never verdicts (the market/global doctrine): levels per tenor, one-day changes in basis
 points, and the three spreads a curve regime is read from — 2s10s (the recession/steepening
@@ -21,19 +28,19 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime
 
+import httpx
 from pydantic import BaseModel, Field
 
-from harness._http import get_with_retry
+from harness._http import describe_http_error, get_with_retry
+from harness.cache import read_json, write_json
 from harness.errors import ProviderError
+from harness.paths import cache_file
 
-_FEED_URL = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml"
-_NS = {
-    "a": "http://www.w3.org/2005/Atom",
-    "m": "http://schemas.microsoft.com/ado/2007/08/dataservices/metadata",
-    "d": "http://schemas.microsoft.com/ado/2007/08/dataservices",
-}
+_FEED_URL = "https://home.treasury.gov/sites/default/files/interest-rates/yield.xml"
+_CACHE = "treasury-curve-days.json"
+_CACHE_KEEP = 45  # days kept: enough for a prior day across any month turn or holiday run
 
 # The feed's column name → our tenor key. Every column is parsed; the surfaced subset is `TENORS`.
 _COLUMNS: dict[str, str] = {
@@ -91,29 +98,25 @@ class YieldCurve(BaseModel):
     note: str = ""
 
 
-def _month_param(d: date) -> str:
-    return f"{d.year:04d}{d.month:02d}"
-
-
 def _parse_feed(xml_text: str) -> list[CurveDay]:
-    """Parse one month's Atom feed into CurveDays (ascending by date). Missing/blank tenors are
-    skipped per-day rather than failing the month — the feed occasionally omits a column."""
-    root = ET.fromstring(xml_text)
+    """Parse the month file into CurveDays (ascending by date). Each `G_NEW_DATE` element is one
+    day: `NEW_DATE` is MM-DD-YYYY and the tenor columns sit under `LIST_G_BC_CAT/G_BC_CAT`.
+    Missing/blank tenors are skipped per-day rather than failing the month; a day with no rates
+    at all (a bond-market holiday) is dropped."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as err:
+        raise ProviderError(f"treasury curve: the feed is not XML ({err})") from err
     days: list[CurveDay] = []
-    for entry in root.findall("a:entry", _NS):
-        props = entry.find("a:content/m:properties", _NS)
-        if props is None:
-            continue
-        raw_date = props.findtext("d:NEW_DATE", default="", namespaces=_NS)
-        if not raw_date:
-            continue
+    for entry in root.iter("G_NEW_DATE"):
+        raw_date = (entry.findtext("NEW_DATE") or "").strip()
         try:
-            day = date.fromisoformat(raw_date[:10])
+            day = datetime.strptime(raw_date, "%m-%d-%Y").date()
         except ValueError:
             continue
         rates: dict[str, float] = {}
         for col, key in _COLUMNS.items():
-            txt = props.findtext(f"d:{col}", default="", namespaces=_NS)
+            txt = (entry.findtext(f".//{col}") or "").strip()
             if not txt:
                 continue
             try:
@@ -126,28 +129,49 @@ def _parse_feed(xml_text: str) -> list[CurveDay]:
     return days
 
 
-def fetch_curve_days(today: date | None = None, *, months: int = 2) -> list[CurveDay]:
-    """The last `months` months of daily curves (ascending). Two months by default so a
-    first-business-day-of-the-month read still has a prior day to diff against."""
-    today = today or date.today()
-    out: list[CurveDay] = []
-    month_first = today.replace(day=1)
-    last_err: Exception | None = None
-    for _ in range(months):
-        try:
-            resp = get_with_retry(_FEED_URL, params={
-                "data": "daily_treasury_yield_curve",
-                "field_tdr_date_value_month": _month_param(month_first),
-            }, retries=2)
-            out.extend(_parse_feed(resp.text))
-        except Exception as err:  # noqa: BLE001 — a missing month must not brick the read
-            last_err = err
-        # step to the previous month (the day before the 1st is always in it)
-        month_first = (month_first - timedelta(days=1)).replace(day=1)
-    if not out:
-        raise ProviderError(f"treasury curve: feed unavailable ({last_err})")
-    dedup = {c.day: c for c in out}
-    return sorted(dedup.values(), key=lambda c: c.day)
+def _load_cached_days() -> list[CurveDay]:
+    """The days kept from earlier fetches; an absent or unreadable file is an empty list."""
+    raw: dict[str, dict[str, dict[str, float]]] = read_json(cache_file(_CACHE), {})
+    try:
+        return [
+            CurveDay(day=date.fromisoformat(d), rates={k: float(v) for k, v in rates.items()})
+            for d, rates in raw.get("days", {}).items()
+        ]
+    except (ValueError, TypeError, AttributeError):
+        return []
+
+
+def _save_cached_days(days: list[CurveDay]) -> None:
+    """Keep the newest `_CACHE_KEEP` days. A cache that cannot be written is not an error: the
+    read still has the month file."""
+    keep = sorted(days, key=lambda c: c.day)[-_CACHE_KEEP:]
+    try:
+        write_json(cache_file(_CACHE), {"days": {c.day.isoformat(): c.rates for c in keep}})
+    except OSError:
+        pass
+
+
+def fetch_curve_days() -> list[CurveDay]:
+    """The current month's daily curves plus the days kept from earlier fetches (ascending). A
+    fetched day replaces its cached copy, so a revised curve wins."""
+    try:
+        resp = get_with_retry(_FEED_URL, retries=2)
+    except httpx.HTTPError as err:
+        moved = isinstance(err, httpx.HTTPStatusError) and err.response.status_code == 404
+        raise ProviderError(
+            f"treasury curve: feed unavailable ({describe_http_error(err)} from home.treasury.gov)",
+            hint="Treasury has moved this file before; the provider's header lists what was tried."
+            if moved else None,
+            transient=not moved,
+        ) from err
+    fetched = _parse_feed(resp.text)
+    if not fetched:
+        raise ProviderError("treasury curve: the feed held no daily curves")
+    merged = {c.day: c for c in _load_cached_days()}
+    merged.update({c.day: c for c in fetched})
+    days = sorted(merged.values(), key=lambda c: c.day)
+    _save_cached_days(days)
+    return days
 
 
 def build_curve(days: list[CurveDay], today: date | None = None) -> YieldCurve:
@@ -193,7 +217,7 @@ def build_curve(days: list[CurveDay], today: date | None = None) -> YieldCurve:
 
 def fetch_yield_curve(today: date | None = None) -> YieldCurve:
     """The one-call read used by `hn finance global`: fetch → build."""
-    return build_curve(fetch_curve_days(today), today)
+    return build_curve(fetch_curve_days(), today)
 
 
 def curve_scalars(curve: YieldCurve) -> dict[str, float]:

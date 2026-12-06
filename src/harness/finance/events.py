@@ -24,6 +24,7 @@ SEVERITY_BY_KIND: dict[str, Severity] = {
     "macro_soon": "info",
     "macro_print": "info",  # a released number — context for the take, never a page
     "print_soon": "info",
+    "bank_overtaken": "info",  # a refresh queued, to be drained at leisure
 }
 
 
@@ -124,7 +125,7 @@ def events_from_pulse(
     Absent symbol → no ref (no dead links)."""
     refs = ref_dirs or {}
     drafts: list[EventDraft] = []
-    for flag in rep.flags:
+    for flag in [*rep.flags, *rep.notices]:
         payload: dict[str, object] = {"flag": flag.model_dump(), "as_of": rep.as_of}
         order = next((o for o in rep.orders if o.symbol == flag.symbol), None)
         if order is not None:

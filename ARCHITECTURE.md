@@ -68,9 +68,13 @@ One contract, defined in `errors.py` and `_cli.py`:
 One backend serves every form factor.
 
 - **The door** (`console/api.py`): `POST /api/invoke/{cmd}`. A widget names a command; the door runs
-  the `hn` verb as a subprocess and returns its JSON. Writes are an allowlist set per serve.
+  the `hn` verb as a subprocess and returns its JSON. Writes are an allowlist set per serve. A widget
+  may declare typed, bounded parameters; the door accepts a viewer's value only for a declared name,
+  checks it against the declaration, and places it inside a `--flag=…` argument. Nothing else from
+  the client reaches a command line.
 - **Dashboards** are JSON files: a packaged default seeds a lane's file when it is absent, and the
-  console discovers lanes from what is on disk. A widget asks for exactly the field it shows.
+  console discovers lanes from what is on disk. A widget asks for exactly the field it shows. Widgets
+  can name a view; a tab whose widgets name two or more shows a toggle and runs one view at a time.
 - **Contracts are generated.** Models the console reads are declared in `console/contracts.py`;
   the TypeScript types in `bus-app/src/generated/` are built from them, and both test suites fail
   when the two drift.
@@ -88,6 +92,9 @@ every start, and serves nothing while a check fails. `docs/POCKET.md` has the th
 
 - A **pack** is a portable bundle of corpus files for one persona (`samples/packs/`). `--pack` on
   any lane verb, or `WEIGHTS_PACK`, points the lanes at it.
+- A pack carries its own market data: last prices and about a year of daily closes. With no
+  market-data key the engine reads those instead of a provider, so every view, including the ones
+  scored on price history, renders in the demo. A feature is not finished until the packs can show it.
 - Every path the engine reads or writes resolves through `paths.py`, which honors a small set of
   environment variables (state, cache, config, bus database, corpus root). `hn console demo` sets
   all of them to a throwaway directory, so the demo cannot fall back to real data on the machine.
@@ -99,13 +106,15 @@ every start, and serves nothing while a check fails. `docs/POCKET.md` has the th
 | Your data | the corpus directory | Plain files under version control |
 | History | one SQLite file in the state directory | Typed rows (`history_store.py`); each store exports JSON lines into the corpus after every write and rebuilds from that export |
 | The bus | one SQLite file in the state directory | |
-| Caches | JSON files in the cache directory | Losing one costs a refetch, never a failed run |
+| Caches | JSON files in the cache directory, all through `harness/cache.py` (plain JSON, a validated state file, or a response cache keyed by request) | Losing one costs a refetch, never a failed run |
 
 ## Standing agents
 
 A scheduled job is a deterministic verb with a `--json` contract. Side effects sit behind `--notify`;
 each run appends to a log, dedups per incident or per day, degrades per source, and reaches a person
-only through the bus. `autocommit.py` commits what a run wrote into the corpus: its own path only,
+only through the bus. `jobs.py` is that contract as code: a verb declares a `Job` and gets the run-log
+line, the publish note, and a wrapper that reports any failure of the run (preflight included) to the log
+and the bus once a day before re-raising. `autocommit.py` commits what a run wrote into the corpus: its own path only,
 a fast-forward push, never a pull or a rebase.
 
 ## Diagrams
@@ -117,7 +126,8 @@ static SVG and has an interactive twin in the console.
 
 - Python: `pytest` on fixtures with no network, `ruff`, `mypy --strict`.
 - Console: `vitest` for components and models, and Playwright end-to-end against a sealed serve of
-  the sample packs (every lane: no error walls, no stuck widgets, no clipped tables).
+  the sample packs (every lane: no error walls, no stuck widgets, no clipped tables), with no key and
+  no outside request.
 - Shell: `cargo clippy` with warnings denied, and `cargo test`.
 - Releases: the suites, then a vulnerability scan over the Python, npm and Cargo lockfiles.
 - This repository ships the suites for the shared core, the console, the bus server, the packs, and

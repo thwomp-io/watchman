@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-12-02",
+ "origins": [
+  "AUS"
+ ],
+ "dest_iata": "BNA",
+ "depart": "2027-02-21",
+ "return": "2027-02-24",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "AUS",
+ "fares": [
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 245,
+   "stops": 1,
+   "duration_min": 254,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-02-21 11:45",
+   "arrive_time": "2027-02-21 15:14"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 298,
+   "stops": 0,
+   "duration_min": 126,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-02-21 10:00",
+   "arrive_time": "2027-02-21 12:06"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "first",
+   "price": 647,
+   "stops": 0,
+   "duration_min": 137,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2027-02-21 14:15",
+   "arrive_time": "2027-02-21 16:17"
+  }
+ ]
+}

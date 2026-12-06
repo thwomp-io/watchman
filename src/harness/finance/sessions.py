@@ -6,15 +6,18 @@ by the prior close — it measures a session whose NAV is already struck, drifti
 information, while the next session (Asia's) is not in the number at all. Naming the session is
 what keeps an overnight read from passing as a live one.
 
-Weekends are handled; exchange holidays are not modeled (a holiday reads as a closed session
-dated the holiday's weekday — the label is still honest that no session is live).
+Weekends, exchange holidays and early closes come from the exchange calendar
+(`harness.finance.exchange_calendar`): on a holiday the number measures the last real session, and
+on an early-close day the session ends at 1:00 pm ET.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time
 from typing import Literal
 from zoneinfo import ZoneInfo
+
+from harness.finance.exchange_calendar import close_time, prev_trading_day
 
 ET = ZoneInfo("America/New_York")
 
@@ -36,21 +39,21 @@ OPEN, CLOSE = time(9, 30), time(16, 0)
 SessionState = Literal["live", "pre-open", "closed"]
 
 
-def _prev_weekday(d: date) -> date:
-    d -= timedelta(days=1)
-    while d.weekday() >= 5:
-        d -= timedelta(days=1)
-    return d
+def session_close(d: date) -> time:
+    """The regular session's close on `d` in ET: 1:00 pm on an early-close day, else 4:00 pm."""
+    return close_time(d) or CLOSE
 
 
 def us_session(now: datetime | None = None) -> tuple[SessionState, date]:
-    """(state, the session date a quote-derived day % measures right now)."""
+    """(state, the session date a quote-derived day % measures right now). A weekend or an exchange
+    holiday is closed and measures the last trading day; an early-close day ends at 1:00 pm ET."""
     et = (now or datetime.now(UTC)).astimezone(ET)
     today = et.date()
-    if today.weekday() >= 5:
-        return "closed", _prev_weekday(today)
+    close = close_time(today)
+    if close is None:
+        return "closed", prev_trading_day(today)
     if et.time() < OPEN:
-        return "pre-open", _prev_weekday(today)
-    if et.time() < CLOSE:
+        return "pre-open", prev_trading_day(today)
+    if et.time() < close:
         return "live", today
     return "closed", today

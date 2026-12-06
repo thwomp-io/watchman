@@ -1,100 +1,79 @@
-# Watchman (bus-app)
+# bus-app — the Watchman console and its desktop shell
 
-The Watchman desktop console — the lane dashboards, the viz rail, the corpus vault, and the inbox
-over the **harness message bus** (the human delivery layer for standing agents, ):
-tray badge + native notifications + the console window over `~/.local/state/harness/bus.db`. Producer contract: [`../docs/BUS.md`](../docs/BUS.md).
+Two things live here:
 
-**Stack**: Tauri v2 shell (Rust: rusqlite + tray + notification/autostart/single-instance
-plugins) + React/Vite/TS inbox. ~12MB installed; zero model anywhere in the loop.
+| | Where | What it is |
+|---|---|---|
+| **The web console** | `src/` | React, Vite and TypeScript. The dashboards, Inbox, VIZ, VAULT and CHAT. The engine serves the built page (`hn bus serve --console --ui dist`), and every device opens the same one |
+| **The desktop shell** | `src-tauri/` | A thin Tauri v2 wrapper. It starts a loopback server, shows that console in a window, and adds what a browser cannot: a tray inbox, native notifications, launch at login and self-update |
 
-## How it works
+No model runs anywhere in either. How the console talks to the engine:
+[`../ARCHITECTURE.md`](../ARCHITECTURE.md) → *The console*. Serving it, tokens and phones:
+[`../docs/WEB-CONSOLE.md`](../docs/WEB-CONSOLE.md).
 
-- A 30s poller reads the bus db (rusqlite, `busy_timeout=5000`, WAL — concurrent with the Python
-  producers by design). For every **unread event missing the `"desktop"` marker** it posts a
-  native notification under the app's own identity, then appends `"desktop"` to `delivered_via`
-  (the db is the single source of delivery truth — reinstalls can't desync; a future ntfy
-  transport uses the identical mechanism with its own marker).
-- **Tray**: unread count as the badge title; menu = top-5 recent unread (click → open + select)
-  · Open Inbox · Refresh now · Quit. Window close = hide (stay resident); Quit is the real exit.
-- **Inbox window**: filterable list (lanes/kinds are *data* — `SELECT DISTINCT`, zero hardcoded
-  domains), payload drill-down, mark-read, Refresh now.
-- **Refresh now** re-runs the producers registered in `~/.config/harness/bus-app.json`
-  (created with a default pointing at `hn finance pulse` on first launch). Producers are config,
-  not code — adding the career watchman is a JSON edit. Read-rich/execute-gated: a refresh is a
-  re-run of a read-only command, never an execution.
-
-## Dev
+## Work on the console
 
 ```bash
-cd bus-app
 npm install
-npm run tauri dev     # needs Rust (rustup) + Xcode CLT
+npm run build         # typecheck, then the production build into dist/
+npm test              # vitest: components and models
+npm run e2e           # Playwright against a sealed serve of the sample packs
 ```
 
-Dev-mode notifications post under **the launching terminal's identity** (a dev binary isn't a
-bundled .app — macOS attributes to the parent process, so the launching terminal app may need
-whitelisting). Don't judge notification identity/styling until the installed bundle
-— it posts as "Watchman" with its own authorization prompt.
-
-> **Crate pin**: `time` is lock-pinned to 0.3.47 — 0.3.48 breaks trait coherence in
-> `cookie`/`tauri-utils` (E0119). Re-test before unpinning.
-
-## Install
+Then look at it on fictional data, from the repository root:
 
 ```bash
-npm run tauri build   # → src-tauri/target/release/bundle/macos/Watchman.app
+uv run hn console demo
 ```
 
-Copy to `/Applications`, launch, then the **one-time macOS step**:
+- `npm run gen:types` regenerates `src/generated/` from the engine's contract models. Both test suites
+  fail when the two drift.
+- `npm run shot -- <url> <out.png> --tab DASH --dash-group Finance --dash-lane Core` takes a headless
+  screenshot of a served console. `scripts/console-tour.mjs` records the clips in the docs.
+- A new widget kind is a branch in `src/Dash.tsx`, a component, its tests, and a packaged default
+  dashboard that uses it. Ship sample-pack data with it so the demo and the end-to-end run can show it.
 
-> **System Settings → Notifications → Watchman → Allow notifications, style: ⚠️ Alerts**
-> (alerts persist on screen until dismissed — the fix for transient-banner blindness; either way
-> the tray badge + unread inbox survive sleep by construction).
+## Work on the desktop shell
 
-Autostart-at-login is enabled from the app (tauri-plugin-autostart, LaunchAgent mode).
+```bash
+npm run tauri dev     # needs Rust (rustup) and the platform's build tools
+npm run tauri build   # the installable bundle under src-tauri/target/release/bundle/
+```
 
-## Config
+What the shell does, and nothing more:
 
-`~/.config/harness/bus-app.json`:
+- **Server.** Starts `hn bus serve --console` on loopback from its bundled engine and stops it on exit,
+  or opens a remote console instead (**⚙ Settings → Connection**).
+- **Poller.** Every 30 seconds it reads the bus and posts a native notification for each unread event
+  that lacks this device's marker, then records the marker. Delivery state lives in the bus, so a
+  reinstall cannot replay old notifications.
+- **Tray.** The unread count, the five newest unread events, Open, Refresh, Quit. Closing the window
+  hides it; Quit exits.
+- **Updates.** Release builds check the project's releases and verify the download's signature
+  ([`../docs/UPDATER.md`](../docs/UPDATER.md)). Development builds never check.
+
+On macOS a development build posts notifications under the launching terminal's identity. Judge
+notification behavior from an installed bundle, which asks for its own permission as "Watchman". Set its
+notification style to **Alerts** if you want them to stay on screen until dismissed.
+
+## Configuration
+
+`~/.config/harness/bus-app.json` (the directory follows `HARNESS_CONFIG_DIR`). The console's **⚙ Settings**
+writes it; hand-editing is the fallback.
 
 ```json
 {
-  "db_path": null,
   "producers": [
     { "id": "finance.pulse", "label": "Finance pulse", "cmd": "uv",
-      "args": ["run", "hn", "finance", "pulse", "--notify", "--json"],
-      "cwd": "." }
-  ]
+      "args": ["run", "hn", "finance", "pulse", "--notify", "--json"], "cwd": "." }
+  ],
+  "active_pack": null,
+  "bus_url": null,
+  "bus_token": null
 }
 ```
 
-`db_path` (or the `HARNESS_BUS_DB` env var) relocates the bus; default
-`~/.local/state/harness/bus.db` matches the Python side.
-
-### Remote bus — `bus_url` mode
-
-A watchman on any device can read a served bus (`hn bus serve` on the always-on node —
-docs/BUS.md "Serving the bus over HTTP") instead of a local file. **The way to connect is
-⚙ Settings → Connection → Online bus** — enter the URL + token, **Test**, then Connect; applying
-a remote connection auto-clears an active demo pack (which would otherwise silently override it).
-
-<details><summary>Manual fallback — hand-edit the config (older builds / headless recovery)</summary>
-
-```json
-{
-  "bus_url": "http://bus-host.tailnet.example:8787",
-  "bus_token": "<the server's ~/.config/harness/bus-token value>"
-}
-```
-
-If hand-editing: a fresh install seeds the demo pack, so also set `"active_pack": null`, then
-restart (an active pack silently overrides `bus_url` — the Settings flow handles this for you).
-
-</details>
-
-Absent/blank `bus_url` = local rusqlite, unchanged. Prefer a stable DNS name over a bare overlay
-IP (survives node re-enrollment). The remote console runs the full loop — Inbox, badge, filters,
-acks, its own native notifications under a per-device `desktop:{hostname}` marker; acks are
-global, so reading on one device clears badges everywhere. A dead mesh degrades to a skipped
-poll tick / an inline Inbox error (4s/10s timeouts), never a hung UI. Remote mode covers the bus surfaces (Inbox/badge/notifications/acks);
-DASH/VAULT read local contracts and render empty on a corpus-less satellite.
+- `producers` are the read-only commands **Run producers** re-runs. Adding one is a config edit.
+- `active_pack` is the sample persona on show; `null` means your own corpus.
+- `bus_url` and `bus_token` point the app at a served console on another machine. The remote-mode
+  details are in [`../docs/BUS.md`](../docs/BUS.md) → *The watchman in remote mode*.

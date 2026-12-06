@@ -18,7 +18,10 @@ from harness.finance.models import BarsReport, CorrelationReport, GateItem, Gate
 from harness.finance.providers.global_provider import GlobalQuote
 from harness.pocket.models import PocketSnapshot
 from harness.travel.bank import PlanningCalendar, TripBanks, VisitBank
+from harness.travel.destinations import DestinationDossier, DestinationIndex, FareMatrix
+from harness.travel.options import OptionBank
 from harness.travel.schedule import VisitSchedule
+from harness.travel.trip_conditions import TripConditionsReport
 
 CONTRACTS: dict[str, Any] = {
     "GlobalQuote": GlobalQuote,  # one rail row of `hn finance global --json`
@@ -29,6 +32,11 @@ CONTRACTS: dict[str, Any] = {
     "VisitBank": VisitBank,  # `hn travel bank --json` — the Visits tab tiles
     "VisitSchedule": VisitSchedule,  # `hn travel schedule --json` — the timeline
     "TripBanks": TripBanks,  # `hn travel banks --json` — the Visits/Trips picker
+    "DestinationIndex": DestinationIndex,  # `hn travel destinations --json` — the Destinations picker
+    "DestinationDossier": DestinationDossier,  # `hn travel destination --json` — one dossier
+    "TripConditionsReport": TripConditionsReport,  # `hn travel trip-conditions --json` — destination cards
+    "OptionBank": OptionBank,  # `hn travel options --json` — a trip's option tiles
+    "FareMatrix": FareMatrix,  # `hn travel fares --json` — Planning's fare matrix
     "PlanningCalendar": PlanningCalendar,  # `hn travel upcoming --json` — Planning's calendar cards
     "RolesReport": RolesReport,  # `hn career roles --json` — the Openings tab
     "CampaignReport": CampaignReport,  # `hn career campaign --json` — the Campaign tab

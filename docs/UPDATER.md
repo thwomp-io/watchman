@@ -21,9 +21,9 @@ The signing keypair here is the **updater's own trust root** (minisign-style, ge
 Tauri CLI). It is independent of OS code-signing (Authenticode / notarization) — the unknown-publisher
 question is a separate decision; this key is only what stops a tampered download from installing.
 
-## One-time key setup (the operator, in your own terminal)
+## One-time key setup
 
-The private key must never transit chat, the repo, or CI logs — generate it yourself:
+The private key must never be pasted into a chat, committed, or printed in CI logs. Generate it yourself:
 
 ```sh
 cd bus-app

@@ -43,7 +43,7 @@
           "value": 3,
           "family": "fit",
           "how": "agent",
-          "source": "companies/acme-cloud.md (fictional)"
+          "source": "companies/acme-cloud.md (fictional) (2026-09-08)"
         },
         {
           "key": "ai_forward_org",
@@ -51,7 +51,7 @@
           "value": 2,
           "family": "fit",
           "how": "agent",
-          "source": "companies/acme-cloud.md (fictional)"
+          "source": "companies/acme-cloud.md (fictional) (2026-09-08)"
         },
         {
           "key": "warm_path",
@@ -59,7 +59,7 @@
           "value": 2,
           "family": "edge",
           "how": "agent",
-          "source": "companies/acme-cloud.md (fictional)"
+          "source": "companies/acme-cloud.md (fictional) (2026-09-08)"
         }
       ],
       "set_bonuses": [],
@@ -99,7 +99,7 @@
           "value": 2,
           "family": "fit",
           "how": "agent",
-          "source": "companies/thin-co.md (fictional)"
+          "source": "companies/thin-co.md (fictional) (2026-09-08)"
         },
         {
           "key": "illiquid_equity",
@@ -107,7 +107,7 @@
           "value": -2,
           "family": "equity",
           "how": "agent",
-          "source": "companies/thin-co.md (fictional)"
+          "source": "companies/thin-co.md (fictional) (2026-09-08)"
         }
       ],
       "set_bonuses": [],
