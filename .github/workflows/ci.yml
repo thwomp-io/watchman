@@ -28,7 +28,7 @@ jobs:
         # enable-cache left at the default (auto): setup-uv skips the cache on events a fork can
         # poison; `true` would override that on a public repo. Pinned to a full version: setup-uv publishes
         # no floating major tags (v8 dropped them), so `@v10` does not resolve.
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
       - run: uv sync --frozen
       - name: ruff
         run: uv run ruff check .
@@ -47,7 +47,7 @@ jobs:
         # enable-cache left at the default (auto): setup-uv skips the cache on events a fork can
         # poison; `true` would override that on a public repo. Pinned to a full version: setup-uv publishes
         # no floating major tags (v8 dropped them), so `@v10` does not resolve.
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
       - run: uv sync --frozen
       - name: import every module
         # Import-time failures (missing platform deps, platform-only modules) surface as a batch.
@@ -303,7 +303,7 @@ jobs:
             -e TRIVY_PASSWORD="${{ secrets.GITHUB_TOKEN }}" \
             aquasec/trivy:0.76.1 image \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
-              --skip-files '/app/.venv/lib/python3.12/site-packages/yt_dlp/extractor/shahid.py' \
+              --skip-files '/app/.venv/lib/python3.15/site-packages/yt_dlp/extractor/shahid.py' \
               "${IMAGE}:ci"
       - name: Smoke test (the engine actually runs)
         run: |

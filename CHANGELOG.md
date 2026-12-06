@@ -130,8 +130,10 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
 - Shared building blocks in place of copies: one cache module (`harness/cache.py`) behind every on-disk
   cache, one SerpAPI request class behind four providers, one hover-card hook and one chip-filter
   component across the tile views. No visible change.
-- jsdom 30 → 31 in the console's test environment and the diagram renderer; `astral-sh/setup-uv`
-  pinned at v10.3.3 in CI.
+- Dependencies: the container image builds and runs on Python 3.15; rusqlite 0.42 and the Tauri updater,
+  dialog and single-instance plugins at their current patch releases in the desktop shell; jsdom 31 in the
+  console's test environment and the diagram renderer; Playwright 1.65.2; `astral-sh/setup-uv` v10.4.0 in
+  CI.
 
 ### Fixed
 - `hn finance multiples` over-read total debt for a filer that tags short-term borrowings and one of its
