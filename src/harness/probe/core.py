@@ -192,12 +192,19 @@ def fetch_with_curl(target: Target) -> tuple[Result, str]:
     return result_from_curl(target, proc.stdout, ts), text
 
 
+def _tls_context() -> ssl.SSLContext:
+    """The default verifying context, refusing anything older than TLS 1.2."""
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    return ctx
+
+
 def cert_days_left(host: str, port: int, *, timeout: float = 5.0) -> float | None:
     """Days until the certificate the server presents expires. None when the handshake fails: the
     fetch itself records that failure, so this adds nothing to it."""
     try:
         with socket.create_connection((host, port), timeout=timeout) as raw, \
-                ssl.create_default_context().wrap_socket(raw, server_hostname=host) as tls:
+                _tls_context().wrap_socket(raw, server_hostname=host) as tls:
             not_after = (tls.getpeercert() or {}).get("notAfter")
     except (OSError, ssl.SSLError):
         return None

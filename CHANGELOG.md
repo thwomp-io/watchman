@@ -18,6 +18,11 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
     accepted `notgreenhouse.io`.
   - The apply fill's id selector escapes backslashes as well as quotes; the screenshot and tour scripts match
     a diagram's name as text, not as a pattern built from an argument.
+- The container image removes the base image's own pip and setuptools. Nothing installs at run time, and
+  pip's vendored urllib3 and msgpack lag their fixed releases.
+- Two more code-scanning findings: the screenshot script escapes a view name from the command line
+  before building a pattern from it, and `hn probe`'s certificate check refuses anything older than
+  TLS 1.2.
 - RUSTSEC-2026-0543 (the `chrono` crate is unmaintained; no fixed version exists) is recorded as accepted:
   `chrono` is in the desktop shell's `Cargo.lock` only as an optional dependency of `serde_with` that no
   feature enables, and is not compiled into any build.

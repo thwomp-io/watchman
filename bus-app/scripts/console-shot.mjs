@@ -101,8 +101,13 @@ if (tab) await page.click(`nav.zones button:has-text("${tab}")`).catch(() => {})
 // Click a nav button by name, EXACT text first — `has-text` is substring-based, so a lane
 // named "Calendar" would otherwise match "Big Calendar" first (hit live on the
 // Travel group's Calendar / Big Calendar pair). Falls back to substring for partial names.
+// A name from the command line is matched as text: every pattern character in it is escaped.
+function escapeRe(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 async function clickNav(name) {
-  const exact = page.locator("button", { hasText: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).first();
+  const exact = page.locator("button", { hasText: new RegExp(`^\\s*${escapeRe(name)}\\s*$`) }).first();
   if ((await exact.count()) > 0) return exact.click().catch(() => {});
   return page.click(`button:has-text("${name}")`).catch(() => {});
 }
@@ -117,7 +122,7 @@ if (dashLane) {
 }
 if (dashView) {
   // the toggle exists once the lane's dashboard has loaded
-  const toggle = page.locator(".viewstrip button", { hasText: new RegExp(`^\\s*${dashView}\\s*$`, "i") }).first();
+  const toggle = page.locator(".viewstrip button", { hasText: new RegExp(`^\\s*${escapeRe(dashView)}\\s*$`, "i") }).first();
   await toggle.waitFor({ timeout: 8000 }).catch(() => {});
   await toggle.click().catch(() => {});
 }

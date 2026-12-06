@@ -64,9 +64,15 @@ WORKDIR /app
 # Debian's published fixes first: the upstream python tag is rebuilt on its own schedule, and a fixed
 # package (zlib's +deb13u1, for one) can wait days for it while the image scan fails on the older copy.
 # Least-privilege: a non-root runtime user owns the mounted corpus dir.
+# The base image's own pip and setuptools go too: the app runs from the copied venv and installs nothing
+# at run time, and pip carries vendored copies of urllib3 and msgpack that lag their fixed releases.
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
+    && site="$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
+    && rm -rf "$site"/pip "$site"/pip-*.dist-info "$site"/setuptools "$site"/setuptools-*.dist-info \
+              "$site"/pkg_resources "$site"/_distutils_hack "$site"/distutils-precedence.pth \
+              "$(dirname "$site")"/ensurepip /usr/local/bin/pip* \
     && useradd --create-home --uid 10001 watchman \
     && mkdir -p /corpus \
     && chown watchman:watchman /corpus
