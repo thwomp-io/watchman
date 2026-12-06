@@ -14,6 +14,9 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
 ### Changed
 - rusqlite 0.43, tauri-plugin-dialog 2.9.0, and `astral-sh/setup-uv` v10.4.2 in CI.
 
+### Docs
+- Every screenshot and GIF is re-shot in the bright theme, from one recipe file: `bus-app/scripts/docs-media.json` lists each image with its steps, and `docs-media.mjs` records them all from a running demo. `console-shot.mjs` takes `--pack` to pick the sample persona.
+
 ## [0.18.0] - 2026-12-05
 
 ### Security

@@ -1,0 +1,412 @@
+[
+ {
+  "name": "travel-tour",
+  "kind": "gif",
+  "trim": 2.9,
+  "sheet": 4.5,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:Travel",
+   "wait:600",
+   "sub:Planning",
+   "wait:3400",
+   "hover:.fare-cell",
+   "wait:3000",
+   "sub:Destinations",
+   "wait:2600",
+   "click:.dest-tile:has-text(\"Kona\")",
+   "wait:2000",
+   "hover:.dest-table",
+   "wait:3000",
+   "sub:Trips",
+   "wait:2800",
+   "click:.projection-chip:has-text(\"warm\")",
+   "wait:2200",
+   "click:.option-tile",
+   "wait:3000",
+   "esc",
+   "wait:900",
+   "sub:Big Calendar",
+   "wait:3600"
+  ]
+ },
+ {
+  "name": "defensive-view",
+  "kind": "gif",
+  "trim": 2.9,
+  "fps": 4,
+  "colors": 128,
+  "lossy": 110,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:Finance",
+   "wait:600",
+   "sub:Projections",
+   "wait:2800",
+   "hover:.projection-tile",
+   "wait:2600",
+   "click:button:has-text(\"Defensive\")",
+   "wait:3200",
+   "hover:.defensive-name",
+   "wait:3200",
+   "hover:.defensive-name >> nth=3",
+   "wait:2600"
+  ]
+ },
+ {
+  "name": "demo-finance",
+  "kind": "gif",
+  "trim": 2.6,
+  "sheet": 4,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:Finance",
+   "wait:500",
+   "sub:Core",
+   "wait:3400",
+   "sub:Market",
+   "wait:3000",
+   "sub:Tickets",
+   "wait:3200",
+   "sub:Prints",
+   "wait:3000",
+   "sub:Projections",
+   "wait:3000",
+   "sub:Holdings",
+   "wait:3000",
+   "sub:Plans",
+   "wait:3200"
+  ]
+ },
+ {
+  "name": "demo-career",
+  "kind": "gif",
+  "trim": 2.6,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:Career",
+   "wait:500",
+   "sub:Campaign",
+   "wait:3400",
+   "sub:Openings",
+   "wait:3200",
+   "sub:Pool",
+   "wait:2600",
+   "hover:.pool-tile",
+   "wait:2800",
+   "sub:Ladders",
+   "wait:2400",
+   "hover:.ladder-rung",
+   "wait:3000"
+  ]
+ },
+ {
+  "name": "pack-cycle",
+  "kind": "gif",
+  "trim": 2.6,
+  "sheet": 3,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:Finance",
+   "wait:500",
+   "sub:Core",
+   "wait:2800",
+   "pack:college-grad",
+   "wait:3200",
+   "pack:demo-growth",
+   "wait:3200",
+   "pack:early-retiree",
+   "wait:3200",
+   "pack:demo-investor",
+   "wait:2600"
+  ]
+ },
+ {
+  "name": "backlog-tour",
+  "kind": "gif",
+  "trim": 2.6,
+  "sheet": 3,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:Ops",
+   "wait:3600",
+   "hover:.beadtree-node",
+   "wait:2800",
+   "hover:.beadtree-node >> nth=3",
+   "wait:2800"
+  ]
+ },
+ {
+  "name": "inbox-tour",
+  "kind": "gif",
+  "trim": 1.2,
+  "sheet": 3,
+  "steps": [
+   "wait:800",
+   "zone:INBOX",
+   "wait:2600",
+   "click:.band-rows li >> nth=0",
+   "wait:2800",
+   "click:.band-rows li >> nth=1",
+   "wait:2800",
+   "click:.band-rows li >> nth=3",
+   "wait:2800",
+   "click:.wm-chip >> nth=1",
+   "wait:3000",
+   "esc",
+   "wait:800"
+  ]
+ },
+ {
+  "name": "inbox-triage",
+  "kind": "png",
+  "viewport": "1440x820",
+  "flags": [
+   "--tab",
+   "INBOX",
+   "--click",
+   ".band-rows li"
+  ]
+ },
+ {
+  "name": "phone-core",
+  "kind": "png",
+  "viewport": "phone",
+  "width": 780,
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Finance",
+   "--dash-lane",
+   "Core",
+   "--standalone"
+  ]
+ },
+ {
+  "name": "phone-tickets",
+  "kind": "png",
+  "viewport": "phone",
+  "width": 780,
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Finance",
+   "--dash-lane",
+   "Tickets",
+   "--standalone"
+  ]
+ },
+ {
+  "name": "viz-gallery",
+  "kind": "gif",
+  "trim": 1.2,
+  "sheet": 3,
+  "steps": [
+   "wait:800",
+   "zone:VIZ",
+   "wait:2400",
+   "click:.viz-item:has-text(\"Trap map\")",
+   "wait:3000",
+   "click:.viz-top-toggle:has-text(\"BEADS\")",
+   "wait:700",
+   "click:.viz-item:has-text(\"Beads Board\")",
+   "wait:3200",
+   "click:.viz-top-toggle:has-text(\"TRAVEL\")",
+   "wait:700",
+   "click:.viz-item:has-text(\"Day Plan\")",
+   "wait:3200",
+   "click:.viz-item:has-text(\"Compare\")",
+   "wait:3000",
+   "click:.viz-item:has-text(\"Restaurants\")",
+   "wait:3000"
+  ]
+ },
+ {
+  "name": "viz-trapmap",
+  "kind": "png",
+  "flags": [
+   "--tab",
+   "VIZ",
+   "--viz-item",
+   "Trap Map"
+  ]
+ },
+ {
+  "name": "viz-vest-timeline",
+  "kind": "png",
+  "flags": [
+   "--tab",
+   "VIZ",
+   "--viz-item",
+   "Vest Timeline"
+  ],
+  "pack": "demo-growth"
+ },
+ {
+  "name": "settings-tour",
+  "kind": "gif",
+  "trim": 1.2,
+  "sheet": 3,
+  "steps": [
+   "wait:1200",
+   "click:.settings-open",
+   "wait:2400",
+   "click:.settings-rail button:has-text(\"Connection\")",
+   "wait:2400",
+   "click:.settings-rail button:has-text(\"Weight packs\")",
+   "wait:2400",
+   "click:.settings-rail button:has-text(\"Producers\")",
+   "wait:2400",
+   "click:.settings-rail button:has-text(\"finance\")",
+   "wait:2800"
+  ]
+ },
+ {
+  "name": "settings-general",
+  "kind": "png",
+  "flags": [
+   "--click",
+   ".settings-open"
+  ]
+ },
+ {
+  "name": "settings-personal",
+  "kind": "png",
+  "flags": [
+   "--click",
+   ".settings-open,.settings-rail button:has-text(\"finance\")"
+  ]
+ },
+ {
+  "name": "beads-backlog-tab",
+  "kind": "png",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Ops"
+  ]
+ },
+ {
+  "name": "beads-board-hover",
+  "kind": "png",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Ops",
+   "--hover",
+   ".beadtree-node"
+  ]
+ },
+ {
+  "name": "beads-ticket-popup",
+  "kind": "png",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Ops",
+   "--click",
+   ".beadtree-node"
+  ]
+ },
+ {
+  "name": "beads-interact",
+  "kind": "gif",
+  "trim": 2.6,
+  "sheet": 3,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:Ops",
+   "wait:3200",
+   "hover:.beadtree-node",
+   "wait:2600",
+   "hover:.beadtree-edge-hit",
+   "wait:2600",
+   "hover:.beadtree-node >> nth=4",
+   "wait:2200",
+   "click:.beadtree-node >> nth=4",
+   "wait:3200",
+   "esc",
+   "wait:800"
+  ]
+ },
+ {
+  "name": "finance-tickets",
+  "kind": "png",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Finance",
+   "--dash-lane",
+   "Tickets"
+  ]
+ },
+ {
+  "name": "pocket-chat",
+  "kind": "gif",
+  "viewport": "390x844",
+  "standalone": true,
+  "width": 390,
+  "fps": 4,
+  "trim": 1.0,
+  "sheet": 4,
+  "steps": [
+   "wait:600",
+   "zone:CHAT",
+   "wait:1500",
+   "type:Quick check before dinner: how did the book do today, and is anything waiting on me?",
+   "wait:9000",
+   "type:Write up a market take for tonight so it's in the Market tab tomorrow morning.",
+   "wait:11000"
+  ]
+ },
+ {
+  "name": "vault-deeplink",
+  "kind": "gif",
+  "trim": 2.6,
+  "sheet": 3,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:Ops",
+   "wait:3000",
+   "click:.beadtree-node >> nth=1",
+   "wait:2600",
+   "click:text=open in VAULT",
+   "wait:3600",
+   "click:.vault-node button:has-text(\"nest-c2\")",
+   "wait:3000"
+  ]
+ },
+ {
+  "name": "pocket-desktop",
+  "kind": "png",
+  "viewport": "1440x900",
+  "flags": [
+   "--tab",
+   "CHAT",
+   "--click",
+   ".chat-pill"
+  ]
+ }
+]

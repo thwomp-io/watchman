@@ -165,7 +165,8 @@ served browser renders the panel read-only.
 
 ---
 
-*Every asset on this page was produced by the repo's own tooling against sample data: the sealed
-`hn console demo`, driven by `bus-app/scripts/console-tour.mjs` (video; its steps include `pack:` and
-`theme:`) and `console-shot.mjs` (stills), converted with the ffmpeg/gifsicle pipeline. If you change
-the console, you can re-record the docs.*
+*Every asset on this page was produced by the repo's own tooling against sample data. The recipes are
+in `bus-app/scripts/docs-media.json`, one entry per image, and `node bus-app/scripts/docs-media.mjs
+"<demo URL>"` records them all from a running `hn console demo` (GIFs through `console-tour.mjs`,
+stills through `console-shot.mjs`, converted with ffmpeg and gifsicle). If you change the console, you
+can re-record the docs.*

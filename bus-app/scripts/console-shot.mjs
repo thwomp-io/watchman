@@ -7,7 +7,7 @@
 // Usage:
 //   node scripts/console-shot.mjs <url> <out.png> [--viewport phone|tablet|desktop|WxH]
 //                                                 [--token-file ~/.config/harness/bus-token]
-//                                                 [--tab DASH|INBOX|VIZ|VAULT|SURFACES]
+//                                                 [--tab DASH|INBOX|VIZ|VAULT|SURFACES] [--pack NAME]
 //                                                 [--viz-item NAME]  (VIZ rail entry, case-insensitive)
 //                                                 [--dash-group Finance] [--dash-lane Global]
 //                                                 [--dash-view Defensive]  (a view toggle on that lane)
@@ -67,6 +67,7 @@ const vizItem = arg("--viz-item", "");
 const hoverSel = arg("--hover", ""); // CSS selector to hover before capture (tooltip verification)
 const clickSel = arg("--click", ""); // CSS selector(s), comma-separated, clicked in order (modal/popup + tab verification)
 const settleMs = Number(arg("--settle-ms", "4000"));
+const pack = arg("--pack", ""); // the demo's sample persona to switch to before navigating
 // --strict: fail the shot on a page error, a console error or sideways overflow (always reported)
 const strict = process.argv.includes("--strict");
 
@@ -95,6 +96,10 @@ if (process.argv.includes("--standalone")) {
   await page.evaluate(() => document.documentElement.classList.add("pwa"));
 }
 await page.waitForSelector(".widget, .inbox, .vault, .viz-rail", { timeout: 30_000 }).catch(() => {});
+if (pack) {
+  await page.selectOption(".demo-pack select", { label: pack }).catch(() => {});
+  await page.waitForTimeout(1500);
+}
 if (tab) await page.click(`nav.zones button:has-text("${tab}")`).catch(() => {});
 // DASH is 2-level (group row → lane subtabs) — navigate both when asked, waiting for each
 // row to exist so a fresh config-discovered lane (no rebuild) is reachable the same session.
