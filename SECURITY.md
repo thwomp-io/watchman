@@ -49,10 +49,6 @@ Every push and pull request runs a layered scan in CI (see `.github/workflows/`)
 A short list of advisories are knowingly accepted because they have **no upstream fix** and **do not ship
 in the container image** (which is Python-only — the desktop GUI ships as native bundles):
 
-- The **GTK 3 Rust bindings** (`atk` / `gdk` / `gtk` / `gdkx11` / `glib` / `gtk3-macros` and the
-  `unic-*` / `proc-macro-error` transitive crates) carry RustSec *unmaintained* advisories. They are
-  pulled in by the desktop shell's GUI toolkit (Tauri's Linux backend) and have no fixed release; they
-  are not part of the headless engine or its container image.
 - **`zbus_names` / `zvariant` / `zvariant_derive`** (Rust): the D-Bus stack under the notification and
   single-instance plugins, with no fixed release. Linux desktop builds only; it talks to the user's own
   session bus.

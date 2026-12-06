@@ -5,6 +5,15 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+### Security
+- The desktop shell moves to Tauri 2.13, Rust crates and JavaScript packages together. Its Linux GUI
+  stack goes from gtk-rs 0.18 to 0.19 and glib 0.18 to 0.22, which resolves the glib advisory
+  (RUSTSEC-2024-0429) and retires thirteen advisories that had been accepted as having no fix. Four
+  accepted advisories remain, each listed with its reason in `SECURITY.md`.
+
+### Changed
+- rusqlite 0.43, tauri-plugin-dialog 2.9.0, and `astral-sh/setup-uv` v10.4.2 in CI.
+
 ## [0.18.0] - 2026-12-05
 
 ### Security
