@@ -9,7 +9,7 @@
       "location": "united-states",
       "currency": "USD",
       "url": "https://example.invalid/sample-pack/elastic",
-      "generated": "2026-09-08T12:00:00+00:00",
+      "generated": "2026-08-20T12:00:00+00:00",
       "last_updated": "September 8, 2026",
       "median_tc": 486000,
       "high_tc": 1338000,
@@ -51,10 +51,10 @@
         "bonus": 48600
       },
       "note": null,
-      "fetched_at": "2026-09-08T12:00:00+00:00",
+      "fetched_at": "2026-08-20T12:00:00+00:00",
       "source": "sample-pack",
       "attribution": "Fictional sample data (demo pack) \u2014 not from levels.fyi"
     }
   },
-  "updated_at": "2026-09-08T12:00:00+00:00"
+  "updated_at": "2026-08-20T12:00:00+00:00"
 }

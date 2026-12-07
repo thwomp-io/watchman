@@ -10,6 +10,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
+from harness import clock
 from harness.finance.service import FinanceService
 from harness.finance.watch import Section
 
@@ -53,7 +54,10 @@ def finance_market(feed: str = "iex") -> dict[str, Any]:
     Mag7 dispersion (one Alpaca snapshots call). Returns grouped quotes (indices/sectors/semis/
     megacap), leaders/laggards, and deterministic breadth facts (sectors advancing/declining,
     equal-weight−cap gap = RSP−SPY, Mag7 avg/spread, semis avg). The breadth is FACTS, not a
-    risk-on/off verdict — that interpretation is the agent's 'take'. READ-ONLY."""
+    risk-on/off verdict — that interpretation is the agent's 'take'. Once the regular session is over
+    (after the bell, overnight, pre-market, weekends) every row is that session's OFFICIAL CLOSE
+    against the close before it, and `price_basis` reads "close YYYY-MM-DD"; it is "" while the
+    session is live. READ-ONLY."""
     return _svc(feed).market().model_dump()
 
 
@@ -70,7 +74,7 @@ def finance_moves(
 
     return _svc(feed).moves(
         [s.upper() for s in symbols], _date.fromisoformat(start),
-        _date.fromisoformat(end) if end else _date.today(),
+        _date.fromisoformat(end) if end else clock.today(),
         groups={k: [m.upper() for m in v] for k, v in (groups or {}).items()} or None,
     ).model_dump()
 
@@ -267,7 +271,9 @@ def finance_news(symbols: list[str] | None = None, limit: int = 5) -> list[dict[
 
 
 @mcp.tool()
-def finance_wire(source: str | None = None, limit: int = 40, per_feed: int = 8) -> dict[str, Any]:
+def finance_wire(
+    source: str | None = None, limit: int = 40, per_feed: int = 8, since: str = ""
+) -> dict[str, Any]:
     """Broad-market news WIRE — config/feeds.yaml headlines (the configured feeds.yaml sources — market wires
     + geopolitics feeds + thesis-topic searches) aggregated NEWEST-FIRST across sources. The
     'what's the market narrative today?' layer for a market take. Distinct from finance_news
@@ -278,8 +284,19 @@ def finance_wire(source: str | None = None, limit: int = 40, per_feed: int = 8) 
     `limit` caps the NEWEST items across all feeds (default 40); `per_feed` is how many each feed
     contributes before the cut. Items are compacted (summaries trimmed, empty fields dropped);
     `items_total` + a note report what the cap left out — narrow with `source` or read a story's
-    body with finance_wire_read_match."""
-    data = _svc().wire(source=source, limit=max(1, per_feed)).model_dump()
+    body with finance_wire_read_match. `since` (an ISO time, no offset = local, or `last-take`) keeps
+    only newer items; `since` and `skipped_older` report the cut. Every `published` is UTC (`timezone`)."""
+    cut = None
+    if since:
+        from harness.finance.config.settings import get_settings
+        from harness.finance.providers.base import ProviderError
+        from harness.finance.wire_window import parse_since
+
+        try:
+            cut = parse_since(since, get_settings().tracker_path)
+        except ValueError as exc:
+            raise ProviderError(str(exc)) from exc
+    data = _svc().wire(source=source, limit=max(1, per_feed), since=cut).model_dump()
     items = data.get("items") or []
     data["items_total"] = len(items)
     data["items"] = [_compact(it) for it in items[: max(1, limit)]]
@@ -330,7 +347,7 @@ def finance_watch(
     mark_seen: bool = True, news_limit: int = 4, only: list[str] | None = None
 ) -> dict[str, Any]:
     """One-shot standing-watch digest: live day moves + rebalance-band drift
-    (bands are illustrative until targets are set) + the wash-sale window (known vests only)
+    (against the bands in portfolio.yaml) + the wash-sale window (known vests only)
     + days-to-print estimates + ONLY-new headlines via the local seen-cache. READ-ONLY observation;
     set mark_seen=False to peek without consuming the news delta. `only` builds just the named
     sections (moves, watchlist, drift, wash-sale, prints, news): `["moves"]` reads positions and
@@ -373,22 +390,87 @@ def finance_watch_peek(news_limit: int = 4, max_news: int = 60) -> dict[str, Any
 def finance_global(sections: list[str] | None = None) -> dict[str, Any]:
     """Follow-the-sun board — index futures (each row names its contract), rates + the Treasury cash
     curve, Asia/Europe, oil, metals, FX; each row says LIVE or CLOSED <session>. The overnight read
-    the US tape can't show. `sections` narrows (futures/rates/asia/europe/oil/metals/fx). READ-ONLY."""
+    the US tape can't show. `crypto` rows (price, 24h and 7d change) trade around the clock, weekends
+    included. `venues` is the exchange calendar's word on each covered market: its phase (closed,
+    pre, core, lunch, post, overnight), when that ends, the next open, and flags for a holiday or a
+    changed close today or on the next trading day; `venues_uncovered` names the markets it does not
+    know. `fed_path` (with the rates rail) is the move fed funds futures price at each of the next
+    three FOMC meetings: `label` ("hike 25bp: 94%"), `move_bp`, the rate before and after, the
+    contracts used, and `rate_now` to check against the target range. `sections` narrows
+    (futures/rates/asia/europe/oil/metals/fx/crypto). READ-ONLY."""
     from harness.finance.reads import global_payload
 
     return global_payload(sections)
 
 
 @mcp.tool()
-def finance_calendar(days: int = 7, show_all: bool = False, refresh: bool = False) -> dict[str, Any]:
+def finance_conditions(as_of: str = "", feed: str = "iex") -> dict[str, Any]:
+    """The conditions board: each measured line the plan watches (a symbol, a ratio, a Treasury
+    yield or spread, a futures close; daily or weekly; below or above; N closes in a row), scored on
+    completed closes: value, line, met, distance, the run of closes and the date the answer last
+    changed. Rows marked by hand show their source and date. `as_of` (YYYY-MM-DD) scores an earlier
+    close. Configured in harness.yaml. Never a recommendation. READ-ONLY."""
+    from harness.finance.reads import conditions_payload
+
+    return conditions_payload(as_of or None, feed)
+
+
+@mcp.tool()
+def finance_exposure(feed: str = "iex") -> dict[str, Any]:
+    """Exposure groups: each configured group of holdings (harness.yaml) with its dollars and share
+    of its account, held directly and again with a stated fraction of each look-through fund counted
+    in; each member's share; a stale mark on an old fraction. The "how much of the account is in
+    this theme" number, computed. Observation only. READ-ONLY."""
+    from harness.finance.reads import exposure_payload
+
+    return exposure_payload(feed)
+
+
+@mcp.tool()
+def finance_dividends(days: int = 45, feed: str = "iex") -> dict[str, Any]:
+    """Dividends on held and ordered names for the last 60 days and the next `days`: ex-date, pay
+    date, rate, the shares held before the ex-date and the cash to expect, totals by pay month, what
+    an ex-date takes off a resting buy limit, and any split or name change on a held, ordered or
+    banked name. The first place to look for a small cash residual or a limit that moved overnight.
+    A foreign issuer's rate is approximate. READ-ONLY."""
+    from harness.finance.reads import dividends_payload
+
+    return dividends_payload(days, feed)
+
+
+@mcp.tool()
+def finance_calendar(
+    days: int = 7, show_all: bool = False, refresh: bool = False, start: str = "",
+) -> dict[str, Any]:
     """The macro release calendar from primary sources: releases with actual/consensus/previous once
-    printed, FOMC decisions + minutes, Fed speakers, Treasury auctions, market holidays. A printed
+    printed, FOMC decisions + minutes, Fed speakers, Treasury auctions, US market holidays, and the
+    days Tokyo, Seoul, Hong Kong, London, Frankfurt or Paris is closed or keeps different hours
+    (family "Venue holiday"; Taipei, Shanghai, Sydney and Mumbai are not covered). `start`
+    (YYYY-MM-DD) begins the window on another day. A printed
     number carries `actual_source` when it was read from the publishing agency (bls, bea, census);
     "not published" means the agency left that figure out. High tier by default; `show_all` for
     every release. Use it for any date/time claim — never a remembered date. READ-ONLY."""
     from harness.finance.reads import calendar_payload
 
-    return calendar_payload(days, show_all=show_all, refresh=refresh)
+    return calendar_payload(days, show_all=show_all, refresh=refresh, start=start or None)
+
+
+@mcp.tool()
+def finance_text(
+    ref: str = "", grep: str = "", agency: str = "", since: str = "", until: str = "",
+    congress: int = 0, version: str = "", max_chars: int = 6000, refresh: bool = False,
+) -> dict[str, Any]:
+    """Read an official text from the source (the US Government Publishing Office, keyless): `ref` is
+    a Federal Register citation ("91 FR 74970") or document number ("2026-23529"), a bill by number
+    ("hr 1", "S. 100"; `congress` for an earlier one, `version` "enr" for the enrolled text), or a
+    public law ("PL 119-21"). Returns numbered `passages` with `page` and `section`; with `grep`,
+    only the `matches`. With `agency` (bis, ferc, ustr, treasury, ...) and `since`, lists that
+    agency's Federal Register `documents` instead. A bill by popular name is not supported. Quote
+    the text with its passage, page and section. READ-ONLY."""
+    from harness.finance.reads import official_text_payload
+
+    return official_text_payload(ref, grep=grep, agency=agency, since=since, until=until,
+                                 congress=congress, version=version, max_chars=max_chars, refresh=refresh)
 
 
 @mcp.tool()
@@ -426,7 +508,7 @@ def finance_take_write(body: str, session: str = "", tags: list[str] | None = No
 
 
 @mcp.tool()
-def finance_gauges(symbol: str) -> dict[str, Any]:
+def finance_gauges(symbol: str, event: str = "") -> dict[str, Any]:
     """Options-positioning gauges for one underlying — the broker-card read as data: put/call ratio
     (session volume + an open-interest ratio when the contracts roster is reachable), IV30 (median
     near-the-money implied vol, 20-45d contracts within ±10% of spot), HV30 (trailing realized vol,
@@ -435,8 +517,19 @@ def finance_gauges(symbol: str) -> dict[str, Any]:
     insurance; the tape can't distinguish, so the interpretation stays the agent's. Honest
     boundaries in `notes`: indicative (free) options feed; IV missing on illiquid strikes (coverage
     reported); short interest NOT available via Alpaca — broker card / FINRA is the source.
+    `event` (YYYY-MM-DD) adds `event_move`: the at-the-money straddle on the first expiry on or after
+    that date as a percent of the price, with the strike, both mids and the quote width. It is what
+    the market has priced for the whole window, a yardstick for a reaction, never a forecast.
     READ-ONLY."""
-    return _svc().gauges(symbol.upper()).model_dump()
+    from datetime import date
+
+    try:
+        when = date.fromisoformat(event) if event else None
+    except ValueError as exc:
+        from harness.finance.providers.base import ProviderError
+
+        raise ProviderError(f"event {event!r}: a date as YYYY-MM-DD") from exc
+    return _svc().gauges(symbol.upper(), when).model_dump()
 
 
 @mcp.tool()

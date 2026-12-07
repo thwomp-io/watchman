@@ -2,8 +2,8 @@
 trip:
   kind: trip
   status: planning
-  start: 2027-01-16
-  end: 2027-01-19
+  start: 2026-10-24
+  end: 2026-10-27
   destination: "Not decided: the option bank"
   travelers: [you, partner]
   anchor: "A long weekend away"

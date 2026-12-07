@@ -21,17 +21,18 @@ import json
 import os
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 
+from harness import clock
 from harness.bus.store import harness_state_dir
 
 HEARTBEAT_STALE_S = 20.0
 
 
 def now_iso() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return clock.now(UTC).isoformat(timespec="seconds")
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -183,7 +184,7 @@ class PocketStore:
         self.ensure()
         moved = None
         if self.transcript.exists() and self.transcript.stat().st_size:
-            stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+            stamp = clock.now(UTC).strftime("%Y%m%dT%H%M%SZ")
             moved = self.archive / f"transcript-{stamp}.jsonl"
             os.replace(self.transcript, moved)
         keep = {k: v for k, v in self.status().items()

@@ -10,6 +10,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
+from harness import clock
 from harness.travel.service import TravelService
 
 mcp = FastMCP("harness-travel")
@@ -347,7 +348,7 @@ def travel_nudge(
     `lane` narrows to some of weekend / games / long-lead / horizon / family; default all."""
     svc = _svc()
     result = svc.nudge(
-        date.today(), horizon_days=weeks * 7, top=top, live=live, include_taken=include_taken,
+        clock.today(), horizon_days=weeks * 7, top=top, live=live, include_taken=include_taken,
         lanes=list(lane) if lane else None,
     )
     from harness.travel.destinations import pricer_for_settings
@@ -421,8 +422,8 @@ def list_trips(include_past: bool = False, someday: bool = False) -> list[dict[s
     (most-recent first). `someday=True` returns the parked ideas (status `idea`) instead — never part
     of the horizon. The command-center spine — read-only, deterministic (no tag-guessing)."""
     if someday:
-        return _svc().trip_pipeline(date.today(), phase="someday")
-    return _svc().trip_pipeline(date.today(), include_past=include_past)
+        return _svc().trip_pipeline(clock.today(), phase="someday")
+    return _svc().trip_pipeline(clock.today(), include_past=include_past)
 
 
 @mcp.tool()

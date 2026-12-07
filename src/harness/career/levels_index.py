@@ -26,11 +26,12 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Iterable
-from datetime import UTC, datetime
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from harness import clock
 from harness.career.providers.levels import SITEMAP_INDEX, iter_sitemap_locs
 from harness.career.service import slugify
 from harness.errors import ProviderError
@@ -127,7 +128,7 @@ def _finalize(acc: dict[str, Any]) -> dict[str, Any]:
         return sorted(x)
 
     return {
-        "fetched_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "fetched_at": clock.now(UTC).replace(microsecond=0).isoformat(),
         "sitemap_lastmod": acc["lastmod"],
         "counts": {
             "files": acc["files"], "urls": acc["urls"], "companies": len(acc["companies"]),

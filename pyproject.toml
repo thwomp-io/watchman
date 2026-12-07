@@ -1,6 +1,6 @@
 [project]
 name = "harness"
-version = "0.18.0"
+version = "0.19.0"
 description = "A personal agentic-harness toolkit — one CLI of domain lanes (finance, career, travel). Provider-abstracted, corpus-aware, exposed via MCP + CLI."
 requires-python = ">=3.12"
 dependencies = [
@@ -78,7 +78,20 @@ line-length = 120  # shared harness convention
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# One clock (harness/clock.py): a sample pack pins it, so a direct read of the machine's clock shows
+# the wrong day under the demo. Measuring real elapsed time is `clock.real_now()` or `time`.
+"datetime.date.today".msg = "use harness.clock.today()"
+"datetime.datetime.now".msg = "use harness.clock.now(), or clock.real_now() to measure real time"
+"datetime.datetime.today".msg = "use harness.clock.now()"
+"datetime.datetime.utcnow".msg = "use harness.clock.now(UTC)"
+
+[tool.ruff.lint.per-file-ignores]
+"src/harness/clock.py" = ["TID251"]
+"tests/**" = ["TID251"]
+"scripts/**" = ["TID251"]
 
 [tool.ruff.lint.flake8-bugbear]
 # typer's documented pattern uses these as parameter defaults (they return sentinels, not shared

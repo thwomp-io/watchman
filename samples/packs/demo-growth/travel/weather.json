@@ -1,0 +1,251 @@
+{
+ "note": "Made-up sample conditions. The days carry no dates: they are laid out from today.",
+ "place": {
+  "name": "Denver",
+  "admin1": "Colorado",
+  "country_code": "US",
+  "latitude": 39.7392,
+  "longitude": -104.9903,
+  "timezone": "America/Denver"
+ },
+ "daily": [
+  {
+   "weather_code": 0,
+   "temp_max": 88,
+   "temp_min": 58,
+   "feels_max": 88,
+   "feels_min": 58,
+   "precip_prob": 5,
+   "precip_sum": 0.0,
+   "precip_hours": 0,
+   "snowfall_sum": 0,
+   "uv_index_max": 9,
+   "wind_gusts_max": 21,
+   "sunrise": "06:20",
+   "sunset": "19:45",
+   "us_aqi_max": 58,
+   "pm2_5_max": 13.9
+  },
+  {
+   "weather_code": 0,
+   "temp_max": 92,
+   "temp_min": 60,
+   "feels_max": 92,
+   "feels_min": 60,
+   "precip_prob": 5,
+   "precip_sum": 0.0,
+   "precip_hours": 0,
+   "snowfall_sum": 0,
+   "uv_index_max": 10,
+   "wind_gusts_max": 18,
+   "sunrise": "06:20",
+   "sunset": "19:45",
+   "us_aqi_max": 61,
+   "pm2_5_max": 14.6
+  },
+  {
+   "weather_code": 2,
+   "temp_max": 89,
+   "temp_min": 59,
+   "feels_max": 89,
+   "feels_min": 59,
+   "precip_prob": 5,
+   "precip_sum": 0.0,
+   "precip_hours": 0,
+   "snowfall_sum": 0,
+   "uv_index_max": 9,
+   "wind_gusts_max": 23,
+   "sunrise": "06:20",
+   "sunset": "19:45",
+   "us_aqi_max": 47,
+   "pm2_5_max": 11.3
+  },
+  {
+   "weather_code": 95,
+   "temp_max": 82,
+   "temp_min": 57,
+   "feels_max": 82,
+   "feels_min": 57,
+   "precip_prob": 70,
+   "precip_sum": 0.12,
+   "precip_hours": 2,
+   "snowfall_sum": 0,
+   "uv_index_max": 6,
+   "wind_gusts_max": 29,
+   "sunrise": "06:20",
+   "sunset": "19:45",
+   "us_aqi_max": 38,
+   "pm2_5_max": 9.1
+  }
+ ],
+ "hourly": [
+  {
+   "temp": 62,
+   "feels": 62,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 11
+  },
+  {
+   "temp": 60,
+   "feels": 60,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 10
+  },
+  {
+   "temp": 59,
+   "feels": 59,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 10
+  },
+  {
+   "temp": 58,
+   "feels": 58,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 9
+  },
+  {
+   "temp": 59,
+   "feels": 59,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 10
+  },
+  {
+   "temp": 60,
+   "feels": 60,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 10
+  },
+  {
+   "temp": 62,
+   "feels": 62,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 11
+  },
+  {
+   "temp": 66,
+   "feels": 66,
+   "precip_prob": 5,
+   "uv": 2.0,
+   "gusts": 12
+  },
+  {
+   "temp": 69,
+   "feels": 69,
+   "precip_prob": 5,
+   "uv": 3.9,
+   "gusts": 14
+  },
+  {
+   "temp": 73,
+   "feels": 73,
+   "precip_prob": 5,
+   "uv": 5.6,
+   "gusts": 15
+  },
+  {
+   "temp": 77,
+   "feels": 77,
+   "precip_prob": 5,
+   "uv": 7.0,
+   "gusts": 17
+  },
+  {
+   "temp": 80,
+   "feels": 80,
+   "precip_prob": 5,
+   "uv": 8.1,
+   "gusts": 18
+  },
+  {
+   "temp": 84,
+   "feels": 84,
+   "precip_prob": 5,
+   "uv": 8.8,
+   "gusts": 19
+  },
+  {
+   "temp": 86,
+   "feels": 86,
+   "precip_prob": 5,
+   "uv": 9.0,
+   "gusts": 20
+  },
+  {
+   "temp": 87,
+   "feels": 87,
+   "precip_prob": 5,
+   "uv": 8.8,
+   "gusts": 21
+  },
+  {
+   "temp": 88,
+   "feels": 88,
+   "precip_prob": 5,
+   "uv": 8.1,
+   "gusts": 21
+  },
+  {
+   "temp": 87,
+   "feels": 87,
+   "precip_prob": 5,
+   "uv": 7.0,
+   "gusts": 21
+  },
+  {
+   "temp": 86,
+   "feels": 86,
+   "precip_prob": 5,
+   "uv": 5.6,
+   "gusts": 20
+  },
+  {
+   "temp": 84,
+   "feels": 84,
+   "precip_prob": 5,
+   "uv": 3.9,
+   "gusts": 19
+  },
+  {
+   "temp": 80,
+   "feels": 80,
+   "precip_prob": 5,
+   "uv": 2.0,
+   "gusts": 18
+  },
+  {
+   "temp": 77,
+   "feels": 77,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 17
+  },
+  {
+   "temp": 73,
+   "feels": 73,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 15
+  },
+  {
+   "temp": 69,
+   "feels": 69,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 14
+  },
+  {
+   "temp": 66,
+   "feels": 66,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 12
+  }
+ ]
+}

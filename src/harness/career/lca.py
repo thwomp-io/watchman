@@ -31,6 +31,7 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
+from harness import clock
 from harness._http import describe_http_error, get_with_retry
 from harness.errors import ProviderError
 from harness.paths import cache_file
@@ -57,7 +58,7 @@ def lca_dir() -> Path:
 def candidate_quarters(today: date | None = None, n: int = 6) -> list[tuple[int, int]]:
     """(fy, q) newest-first for the last `n` federal quarters (FY starts Oct 1; a quarter's
     workbook lands ~a month after it closes, so the newest candidate is usually absent)."""
-    d = today or date.today()
+    d = today or clock.today()
     out: list[tuple[int, int]] = []
     cur = d
     while len(out) < n:

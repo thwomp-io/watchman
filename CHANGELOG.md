@@ -5,17 +5,93 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-06
+
 ### Security
 - The desktop shell moves to Tauri 2.13, Rust crates and JavaScript packages together. Its Linux GUI
   stack goes from gtk-rs 0.18 to 0.19 and glib 0.18 to 0.22, which resolves the glib advisory
   (RUSTSEC-2024-0429) and retires thirteen advisories that had been accepted as having no fix. Four
   accepted advisories remain, each listed with its reason in `SECURITY.md`.
 
+### Added
+
+**The demo**
+- **A sample pack is pinned to one moment.** Each pack states the day its made-up data describes (`as_of`
+  in `pack.yaml`), and loading it pins the clock there: every verb and the console read "today" as that
+  day. Open orders do not expire, the next trip stays ahead and "days until" does not drift, on any day
+  the demo runs. The four bundled packs are pinned to 2026-08-24, and the console's header reads
+  `SAMPLE DATA · AS OF AUG 24, 2026` in place of the time.
+- **One clock.** `harness.clock` (`today()`, `now()`, `real_now()`) is pinned by `HARNESS_NOW` or by a
+  registered source; every direct read of the machine's clock in the engine now goes through it and a
+  lint rule refuses a new one. The console has the same in `clock.ts`.
+- **Offline answers for what a pinned demo would otherwise ask a live source**: `travel/weather.json`
+  (read in place of a forecast request), `finance/fundamentals.json` (reported figures for `compare`,
+  `multiples` and `fundamentals`, so the Compare tab shows its multiples with no network),
+  `finance/corporate-actions.json`, and upcoming print dates estimated from the pack's own scored prints.
+
+**Finance**
+- **`hn finance conditions`** (MCP `finance_conditions`): the measured lines a plan watches, declared in
+  `harness.yaml` and scored on completed closes. A series is a symbol, a ratio of two, a Treasury yield
+  or curve spread; a condition can need a daily or a weekly close and several in a row. Each row shows
+  the value, the line, met or not, the distance, the run of closes and the date the answer last
+  changed. Nothing is recommended. The Plans tab carries a Conditions table.
+- **`hn finance exposure`** (MCP `finance_exposure`): named groups of holdings, each with its dollars and
+  share of its account, held directly and again with a stated fraction of each look-through fund counted
+  in. The Holdings tab carries an Exposure table.
+- **`hn finance dividends`** (MCP `finance_dividends`): ex-dates, pay dates, rates and the cash to expect
+  on held and ordered names, with totals by pay month. A resting buy placed before an ex-date is told
+  what the dividend takes off its limit; splits and name changes are flagged. The Tickets tab carries
+  a Dividends table.
+- **`hn finance gauges SYM --event DATE`**: the move the option chain prices through the first expiry on
+  or after an event (the at-the-money straddle as a percent of the price). A print scorecard may carry
+  `implied_move`, and the Prints tab shows `±X% priced` beside the reaction.
+- **`hn finance text REF`** (MCP `finance_text`): an official text from the US Government Publishing
+  Office, keyless. `REF` is a Federal Register citation or document number, a bill by number, a public
+  law or a govinfo.gov address. The text is numbered passages with the page and section each sits
+  under; `--grep` prints only the passages containing a phrase. `--agency NAME --since DATE` lists an
+  agency's Federal Register documents.
+- **Session state from the exchange calendar.** `hn finance global` reads the market-data provider's
+  calendar for New York, the US bond market, the US overnight venue, Tokyo, Seoul, Hong Kong, London,
+  Frankfurt and Paris. A SESSIONS table gives each one's phase, its next open or close, and a flag for
+  a holiday or a changed close. Markets the calendar does not publish are named as not covered.
+  `hn finance calendar` shows venue closures and takes `--from YYYY-MM-DD`.
+- **The priced Fed path.** `hn finance global -s rates` shows the move fed funds futures price at each
+  of the next three FOMC meetings, in basis points and as a probability, with the contract months each
+  row rests on. Month-average method, from dated 30-day fed funds contracts.
+- **Crypto rows on the global read** (`-s crypto`): Bitcoin, Ether and Solana by default, each with
+  price, 24-hour and 7-day change and the quote's time; the rows that trade on a weekend.
+- **The overnight session.** `hn finance daygl --after-hours` names the session each print is from
+  (post-market, overnight or pre-market) and says `no overnight print` for a name that has not traded
+  since it began. `hn finance quote --feed delayed_sip` measures an overnight print from the last
+  official close and says so.
+- `hn finance wire --since ISO|last-take`: only items newer than a moment, with the count of older ones
+  left out. The wire's header states that its times are UTC.
+
+**Corpus**
+- `hn corpus new capture | report | take`: dated corpus files whose names and headers come from the
+  clock. Nothing is overwritten, and every write stays inside the corpus.
+
 ### Changed
 - rusqlite 0.43, tauri-plugin-dialog 2.9.0, and `astral-sh/setup-uv` v10.4.2 in CI.
+- `hn finance market` outside the regular session reads each row as the last session's official close
+  against the close before it, and opens with `close YYYY-MM-DD`; `--json` carries `price_basis`.
+- A quote's previous close on the real-time feed comes from the consolidated daily bars. The venue's
+  own bars exist only for days a name traded there, so a thin fund's day move could be measured from a
+  close two sessions old.
+- A covered cash index is not in session on an exchange holiday; cash Treasury yield rows read
+  `CLOSED (BOND HOLIDAY)` when the bond market is shut while equities trade.
+
+### Fixed
+- `hn finance calendar` showed a release an hour off on days across a daylight-saving change from the
+  day of the request.
+- `hn finance watch` called every set of rebalance bands illustrative, including bands the user had set.
+- `daygl --after-hours` took a listing market's 20:00 ET re-report of its official close for an
+  extended-hours trade.
+- `hn finance gates` printed `(est)` twice on an estimated print.
 
 ### Docs
 - Every screenshot and GIF is re-shot in the bright theme, from one recipe file: `bus-app/scripts/docs-media.json` lists each image with its steps, and `docs-media.mjs` records them all from a running demo. `console-shot.mjs` takes `--pack` to pick the sample persona.
+- Every capture is re-recorded on the pinned sample packs.
 
 ## [0.18.0] - 2026-12-05
 

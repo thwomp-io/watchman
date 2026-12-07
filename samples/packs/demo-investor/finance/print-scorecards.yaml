@@ -12,6 +12,7 @@ scorecards:
     print_date: 2026-07-29
     grade: GREAT
     price_reaction: 4.8
+    implied_move: 5.7
     held: true
     headline: "GREAT — cloud growth re-accelerated against a raised bar; the capex guide came with a matching revenue guide, which is the whole debate"
     key_facts:
@@ -24,6 +25,7 @@ scorecards:
     print_date: 2026-07-30
     grade: GOOD
     price_reaction: 2.1
+    implied_move: 3.6
     held: true
     headline: "GOOD — services and the installed base carried a soft hardware quarter; the guide was in-line, which for a slow grower is a pass"
     key_facts:
@@ -36,6 +38,7 @@ scorecards:
     print_date: 2026-06-11
     grade: GREAT
     price_reaction: 9.4
+    implied_move: 9.4
     held: true
     headline: "GREAT — remaining performance obligations jumped on cloud infrastructure bookings; the legacy position's thesis got a second wind the diversification plan has to respect"
     key_facts:
@@ -48,6 +51,7 @@ scorecards:
     print_date: 2026-05-28
     grade: OK
     price_reaction: -1.2
+    implied_move: 2.9
     held: true
     headline: "OK — comparable sales fine, margins fine, nothing to change the hold; an in-line print at a premium multiple drifts, and it did"
     key_facts:

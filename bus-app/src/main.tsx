@@ -15,6 +15,7 @@ if (!inShell() && "serviceWorker" in navigator) {
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { syncClock } from "./api";
 import { initTheme } from "./theme";
 import { inShell } from "./transport";
 
@@ -23,8 +24,13 @@ import { inShell } from "./transport";
 // theme-color metas at the active chassis.
 initTheme();
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+// The clock is set before the first render: under a sample pack the server pins "now" to the
+// moment the pack describes, and a widget that stamped its first fetch with the browser's time
+// would read months stale once the pin arrived. A server that cannot answer leaves the real clock.
+void syncClock().finally(() => {
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+});

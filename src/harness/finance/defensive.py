@@ -24,6 +24,7 @@ from typing import Any, ClassVar
 
 from pydantic import Field
 
+from harness import clock
 from harness.cache import StateFile
 from harness.errors import ProviderError
 
@@ -393,7 +394,7 @@ def build_view(
 
     if not 20 <= sessions <= 1260:
         raise DefensiveError("the window is between 20 and 1260 sessions")
-    end = end or dt.date.today()
+    end = end or clock.today()
     start = end - dt.timedelta(days=int(sessions * 1.5) + 15)
     factors = list(dict.fromkeys(r.symbol for r in rules))
     table = svc.moves(list(dict.fromkeys([*roster.symbols, *factors])), start, end)

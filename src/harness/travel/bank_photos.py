@@ -26,13 +26,13 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from PIL import Image
 
+from harness import clock
 from harness.travel.bank import GALLERY_DIR, BankItem, BankKind, VisitBank, gallery_files
 from harness.travel.imaging import shrink_bytes
 
@@ -229,7 +229,7 @@ def plan_and_fetch(
         run.searches_planned += 1  # the gallery
         if dry_run:
             continue
-        sidecar[item.id] = {**place, "query": place_query(item), "resolved": date.today().isoformat()}
+        sidecar[item.id] = {**place, "query": place_query(item), "resolved": clock.today().isoformat()}
         write_sidecar(folder, sidecar)
         before = provider.search_count
         urls = provider.place_gallery(str(place["data_id"]), refresh=refresh)

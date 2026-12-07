@@ -39,6 +39,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.autocommit import CommitOutcome, commit_path
 from harness.career import comp as compmod
 from harness.career.pool import pool_dir
@@ -122,7 +123,7 @@ class FeedResult(BaseModel):
 
 
 def _now() -> datetime:
-    return datetime.now(UTC).replace(microsecond=0)
+    return clock.now(UTC).replace(microsecond=0)
 
 
 def feed_limit() -> int:

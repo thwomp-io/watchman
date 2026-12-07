@@ -10,6 +10,26 @@ career:
 
 finance:
   global_settings:
+    # Exposure groups (the Holdings tab): how much of the account sits in a named set of holdings,
+    # held directly and again with a stated fraction of each fund counted in. FICTIONAL sample numbers.
+    exposure:
+      groups:
+        - id: staples-and-health
+          label: "Consumer staples and health care"
+          symbols: [JNJ, PG, KO]
+          look_through:
+            - {fund: VTI, fraction: 0.17, as_of: 2026-06-30, note: "the fund's staples and health-care weight (sample)"}
+            - {fund: VYM, fraction: 0.24, as_of: 2026-06-30, note: "the fund's staples and health-care weight (sample)"}
+    # The conditions board (the Plans tab): the measured lines this persona's plan watches, each
+    # scored on completed closes. FICTIONAL sample lines. A series is a symbol, a ratio A/B,
+    # curve:30y or global:BZ=F; a row marked by hand shows its source and date.
+    conditions:
+      - {id: index-floor, label: "The broad index closes under its floor", series: SPY, when: below, line: 570}
+      - {id: index-high, label: "The broad index closes over its prior high", series: SPY, when: above, line: 600}
+      - {id: credit, label: "High-yield credit weakens against Treasuries, two weeks running", series: HYG/IEF, close: weekly, when: below, line: 0.80, streak: 2}
+      - {id: long-bonds, label: "Long bonds close under their summer low", series: TLT, when: below, line: 87}
+      - {id: chips, label: "Chip stocks hold their line on a weekly close", series: SMH, close: weekly, when: above, line: 280}
+      - {id: plan-review, label: "The quarterly plan review is done", marked: {met: true, source: "plan review", date: 2026-08-18}}
     # The defensive roster the Projections tab's Defensive view scores (FICTIONAL sample
     # choices): names judged on the days a chip index, long bonds or a software index fell.
     defensive:

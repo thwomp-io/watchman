@@ -5,7 +5,7 @@ import Inbox from "./Inbox";
 import Chat from "./Chat";
 import {
   appVersion, getActivePack, getConfig, listPacks, listSurfaces, type PackInfo, pickPackFolder, runProducer,
-  runSurface, setActivePack,
+  runSurface, setActivePack, syncClock,
 } from "./api";
 import JsonView from "./JsonView";
 import VizZone from "./viz/VizZone";
@@ -20,6 +20,7 @@ import { clearTheme, setTheme, storedTheme, THEMES, useTheme, type Theme } from 
 import { PUBLISHED } from "./published";
 import FailureNote, { toFailure } from "./FailureNote";
 import type { AppConfig, Surface, SurfaceState } from "./types";
+import { asOfLabel, clockMs, clockNow } from "./clock";
 
 function clock(d: Date): string {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -62,25 +63,25 @@ function SurfaceCard({ surface, state, now, onRun }: {
 function Surfaces() {
   const [surfaces, setSurfaces] = useState<Surface[]>([]);
   const [states, setStates] = useState<Record<string, SurfaceState>>({});
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState(clockNow());
 
   useEffect(() => {
     void listSurfaces().then(setSurfaces);
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNow(clockNow()), 1000);
     return () => clearInterval(t);
   }, []);
 
   const run = async (id: string) => {
-    const startedAt = new Date();
+    const startedAt = clockNow();
     setStates((s) => ({ ...s, [id]: { status: "running", startedAt } }));
     try {
       const raw = await runSurface(id);
-      const tookSecs = Math.round((Date.now() - startedAt.getTime()) / 1000);
+      const tookSecs = Math.round((clockMs() - startedAt.getTime()) / 1000);
       setStates((s) => ({
-        ...s, [id]: { status: "ok", data: JSON.parse(raw), at: new Date(), tookSecs },
+        ...s, [id]: { status: "ok", data: JSON.parse(raw), at: clockNow(), tookSecs },
       }));
     } catch (e) {
-      setStates((s) => ({ ...s, [id]: { status: "error", ...toFailure(e), at: new Date() } }));
+      setStates((s) => ({ ...s, [id]: { status: "error", ...toFailure(e), at: clockNow() } }));
     }
   };
 
@@ -177,7 +178,7 @@ export default function App() {
   const [navState, dispatch] = useReducer(navReducer, { current: { zone: "inbox" }, back: [], forward: [] });
   const [unread, setUnread] = useState(0);
   const [config, setConfig] = useState<AppConfig | null>(null);
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState(clockNow());
   const [status, setStatus] = useState("");
   const [version, setVersion] = useState("");
   // scenario-switcher: the available sample packs + the active one ("" = the user's real corpus).
@@ -190,7 +191,7 @@ export default function App() {
     void appVersion().then(setVersion);
     void listPacks().then(setPacks).catch(() => {});
     void getActivePack().then((p) => setPack(p || "")).catch(() => {});
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNow(clockNow()), 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -199,6 +200,7 @@ export default function App() {
   // data zones re-key + refetch).
   const selectPack = useCallback(async (path: string) => {
     await setActivePack(path || null);
+    await syncClock(); // a sample pack pins the clock; a personal pack or none returns it
     for (const k of Object.keys(localStorage)) {
       if (k.startsWith("dash:")) localStorage.removeItem(k);
     }
@@ -285,7 +287,14 @@ export default function App() {
         {(config?.writes ?? []).includes("run_producer") && (
           <button className="primary" onClick={() => void refreshProducers()}>⟳ RUN PRODUCERS</button>
         )}
-        <span className="clock">{clock(now)}</span>
+        {/* under a sample pack the clock is pinned to the moment the pack describes: say so, not a time */}
+        {asOfLabel() ? (
+          <span className="clock" title="Sample data. The clock is pinned to the moment this data describes.">
+            SAMPLE DATA · AS OF {asOfLabel()}
+          </span>
+        ) : (
+          <span className="clock">{clock(now)}</span>
+        )}
       </header>
 
       <main>

@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-20",
+ "origins": [
+  "MSP"
+ ],
+ "dest_iata": "DEN",
+ "depart": "2026-10-26",
+ "return": "2026-10-29",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "MSP",
+ "fares": [
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 240,
+   "stops": 1,
+   "duration_min": 280,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-26 06:15",
+   "arrive_time": "2026-10-26 10:40"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 308,
+   "stops": 0,
+   "duration_min": 127,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-26 16:30",
+   "arrive_time": "2026-10-26 18:07"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "first",
+   "price": 743,
+   "stops": 0,
+   "duration_min": 126,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-26 10:15",
+   "arrive_time": "2026-10-26 12:06"
+  }
+ ]
+}

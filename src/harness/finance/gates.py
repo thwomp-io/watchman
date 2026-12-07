@@ -3,13 +3,15 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import TYPE_CHECKING
+
+from harness import clock
 
 if TYPE_CHECKING:
 
     pass
 
+from harness.finance.config.settings import get_settings
 from harness.finance.models import (
     GateItem,
     GatesBoard,
@@ -17,6 +19,7 @@ from harness.finance.models import (
 )
 from harness.finance.providers.base import ProviderError
 from harness.finance.providers.news_provider import fetch_recent_filings
+from harness.finance.scorecards import next_print_from_cards
 
 if TYPE_CHECKING:
     from harness.finance.service import FinanceService
@@ -34,9 +37,9 @@ def gates(svc: FinanceService,  *, horizon_days: int = 30) -> GatesBoard:
     from harness.finance.watch_state import EarningsDateCache
 
     seed = svc.reader.read_portfolio()
-    today = _date.today()
+    today = clock.today()
     board = GatesBoard(
-        as_of=datetime.now().isoformat(timespec="seconds"),
+        as_of=clock.now().isoformat(timespec="seconds"),
         horizon_days=horizon_days,
     )
 
@@ -45,6 +48,14 @@ def gates(svc: FinanceService,  *, horizon_days: int = 30) -> GatesBoard:
     earnings_dirty = False
     for h in seed.holdings:
         if h.asset_type != "stock":
+            continue
+        if clock.pinned() is not None:  # a pinned clock asks no live calendar
+            day = next_print_from_cards(get_settings().scorecards_path, h.symbol, today)
+            if day is not None and 0 <= (day - today).days <= horizon_days:
+                board.gates.append(GateItem(
+                    kind="print", symbol=h.symbol, label=f"{h.symbol} print (est)",
+                    date=day.isoformat(), days=(day - today).days, confirmed=False,
+                ))
             continue
         ed = earnings_cache.fresh(h.symbol, today)
         if ed is None:
@@ -142,7 +153,6 @@ def trap_map(svc: FinanceService,  *, days: int = 90) -> TrapMap:
     support_levels); read-only. One bars call per laddered symbol — fine at the 10-minute
     dashboard refresh (or a manual run). An unquotable symbol renders honestly (rungs, no price); a bars
     failure degrades to a note, never a dead map."""
-    from datetime import date as _date
     from datetime import timedelta
 
     from harness.finance.corpus.reader import OpenOrder
@@ -150,7 +160,7 @@ def trap_map(svc: FinanceService,  *, days: int = 90) -> TrapMap:
     from harness.finance.models import SymbolLadder, TrapRung
 
     seed = svc.reader.read_portfolio()
-    as_of = datetime.now().isoformat(timespec="seconds")
+    as_of = clock.now().isoformat(timespec="seconds")
     if not seed.open_orders:
         return TrapMap(as_of=as_of, notes=["no resting orders — the slate is empty"])
 
@@ -163,7 +173,7 @@ def trap_map(svc: FinanceService,  *, days: int = 90) -> TrapMap:
     except ProviderError:
         quotes = {}
 
-    start = (_date.today() - timedelta(days=days)).isoformat()
+    start = (clock.today() - timedelta(days=days)).isoformat()
     notes: list[str] = []
     ladders: list[SymbolLadder] = []
     committed = 0.0

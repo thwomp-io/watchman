@@ -1,0 +1,45 @@
+{
+ "note": "Made-up sample dividends, in the market-data provider's corporate-actions shape. Dates sit around the pack's as_of.",
+ "cash_dividends": [
+  {
+   "symbol": "VTI",
+   "ex_date": "2026-06-25",
+   "record_date": "2026-06-25",
+   "payable_date": "2026-06-30",
+   "process_date": "2026-06-30",
+   "rate": 0.92,
+   "special": false,
+   "foreign": false
+  },
+  {
+   "symbol": "VXUS",
+   "ex_date": "2026-06-18",
+   "record_date": "2026-06-18",
+   "payable_date": "2026-06-24",
+   "process_date": "2026-06-24",
+   "rate": 0.41,
+   "special": false,
+   "foreign": false
+  },
+  {
+   "symbol": "VTI",
+   "ex_date": "2026-09-24",
+   "record_date": "2026-09-24",
+   "payable_date": "2026-09-29",
+   "process_date": "2026-09-29",
+   "rate": 0.94,
+   "special": false,
+   "foreign": false
+  },
+  {
+   "symbol": "NVDA",
+   "ex_date": "2026-09-09",
+   "record_date": "2026-09-09",
+   "payable_date": "2026-09-30",
+   "process_date": "2026-09-30",
+   "rate": 0.01,
+   "special": false,
+   "foreign": false
+  }
+ ]
+}

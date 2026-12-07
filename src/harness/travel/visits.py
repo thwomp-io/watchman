@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
+from harness import clock
 from harness.travel import bank as _bank
 from harness.travel import bank_enrich as _be
 from harness.travel import bank_photos as _bp
@@ -147,7 +148,7 @@ def visit_schedule(
     raw = _sched.read_schedule((vault_root / trip.doc).parent) or {}
     start = _sched._date(raw.get("start")) or trip.start
     end = _sched._date(raw.get("end")) or trip.end or start
-    today = today or date.today()
+    today = today or clock.today()
     # a visit happens at home; a trip's weather is its destination's
     home = svc.weights.conditions.home if trip.kind == "visit" else (trip.destination or "")
     forecast: dict[str, Any] = {}

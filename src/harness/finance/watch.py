@@ -26,13 +26,16 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.finance import catalysts, service
+from harness.finance.config.settings import get_settings
 from harness.finance.models import NewsItem, Position, PrintCountdown
 from harness.finance.providers import nasdaq_provider, news_provider
 from harness.finance.providers.base import ProviderError
 from harness.finance.providers.news_provider import fetch_recent_filings
 from harness.finance.research import estimate_next_print
 from harness.finance.scan import run_parallel
+from harness.finance.scorecards import next_print_from_cards
 from harness.finance.unwind import classify_lots
 from harness.finance.wash_sale import WashSaleStatus, wash_sale_status
 from harness.finance.watch_state import ConsensusState, EarningsDateCache, SeenCache
@@ -83,7 +86,7 @@ class WatchlistMove(BaseModel):
 class WatchDigest(BaseModel):
     """One-shot standing-watch digest — everything `hn finance watch` composes.
 
-    Read-only observation. Drift bands are illustrative until the user sets real targets in portfolio.yaml."""
+    Read-only observation. Drift is measured against the bands in portfolio.yaml, whatever they are."""
 
     as_of: str
     day_moves: list[Position] = Field(default_factory=list)  # live positions w/ day change
@@ -129,7 +132,7 @@ def watch(
     """
     wanted = set(only or Section)
     seed = svc.reader.read_portfolio()
-    today = date.today()
+    today = clock.today()
     digest = WatchDigest(as_of=today.isoformat())
     snap = svc.positions() if wanted & _READS_POSITIONS else None
 
@@ -140,8 +143,7 @@ def watch(
     if snap and Section.DRIFT in wanted and seed.rebalance_bands:
         digest.drift = _band_drift(snap, seed)
         digest.notes.append(
-            "Bands are illustrative until real targets are set in portfolio.yaml; "
-            "drift % is of the holding's own brokerage account, not net worth."
+            "Drift % is of the holding's own brokerage account, not net worth."
         )
     if snap and Section.WASH_SALE in wanted and seed.vest_dates:
         digest.wash_sale = _wash_sale(seed, snap, today)
@@ -274,9 +276,19 @@ def _print_dates(
     so a name between prints isn't asked again every run. A throttle is not an answer: that symbol
     stays unknown and the next run asks again.
     """
+    stocks = [h for h in seed.holdings if h.asset_type == "stock"]
+    if clock.pinned() is not None:  # a pinned clock asks no live calendar: see next_print_from_cards
+        path = get_settings().scorecards_path
+        offline = [(h.symbol, next_print_from_cards(path, h.symbol, today)) for h in stocks]
+        return [
+            PrintCountdown(
+                symbol=sym, estimate=f"≈ {day.isoformat()} (est. from the last scored print)",
+                days_out=(day - today).days,
+            )
+            for sym, day in offline if day is not None
+        ]
     cache = EarningsDateCache.load()
     dirty = False
-    stocks = [h for h in seed.holdings if h.asset_type == "stock"]
     to_fetch = [h.symbol for h in stocks if not cache.known(h.symbol, today)]
     unchecked: list[str] = []
     jobs = [(sym, partial(nasdaq_provider.fetch_earnings_date, sym)) for sym in to_fetch]

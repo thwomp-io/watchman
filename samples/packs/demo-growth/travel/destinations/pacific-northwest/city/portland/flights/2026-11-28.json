@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-22",
+ "origins": [
+  "DEN"
+ ],
+ "dest_iata": "PDX",
+ "depart": "2026-11-28",
+ "return": "2026-12-01",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "DEN",
+ "fares": [
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 327,
+   "stops": 1,
+   "duration_min": 343,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-11-28 13:00",
+   "arrive_time": "2026-11-28 18:43"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 361,
+   "stops": 0,
+   "duration_min": 170,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-11-28 13:15",
+   "arrive_time": "2026-11-28 15:50"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "first",
+   "price": 1042,
+   "stops": 0,
+   "duration_min": 169,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-11-28 09:45",
+   "arrive_time": "2026-11-28 11:49"
+  }
+ ]
+}

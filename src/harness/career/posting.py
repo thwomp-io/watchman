@@ -14,7 +14,6 @@ from __future__ import annotations
 import html
 import json
 import re
-from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
@@ -22,6 +21,7 @@ from urllib.parse import urlparse
 import yaml
 from pydantic import BaseModel
 
+from harness import clock
 from harness.career.providers.greenhouse import extract_salary
 from harness.career.service import slugify
 from harness.errors import ProviderError
@@ -275,7 +275,7 @@ def normalize_greenhouse(
         location=str((raw.get("location") or {}).get("name") or ""),
         salary=extract_salary(str(raw.get("content") or "")),
         updated=str(raw.get("updated_at") or "")[:10],
-        captured=date.today().isoformat(),
+        captured=clock.today().isoformat(),
         description=html_to_text(content),
     )
     form = FormSchema(
@@ -379,7 +379,7 @@ def normalize_ashby(job: dict[str, Any], form: dict[str, Any], company: str) -> 
         location=loc,
         salary=comp.get("scrapeableCompensationSalarySummary") or None,
         updated=str(job.get("publishedAt") or "")[:10],
-        captured=date.today().isoformat(),
+        captured=clock.today().isoformat(),
         description=desc,
     )
     schema = FormSchema(

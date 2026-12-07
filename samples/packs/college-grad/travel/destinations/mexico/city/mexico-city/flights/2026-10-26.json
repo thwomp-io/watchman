@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-20",
+ "origins": [
+  "AUS"
+ ],
+ "dest_iata": "MEX",
+ "depart": "2026-10-26",
+ "return": "2026-10-29",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "AUS",
+ "fares": [
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 355,
+   "stops": 1,
+   "duration_min": 346,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-26 09:00",
+   "arrive_time": "2026-10-26 14:46"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 400,
+   "stops": 0,
+   "duration_min": 160,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-26 12:00",
+   "arrive_time": "2026-10-26 14:40"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "first",
+   "price": 1152,
+   "stops": 0,
+   "duration_min": 130,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-26 06:30",
+   "arrive_time": "2026-10-26 08:10"
+  }
+ ]
+}

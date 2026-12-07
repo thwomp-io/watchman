@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import typer
 from rich.table import Table
 
+from harness import clock
 from harness.errors import HarnessError
 from harness.finance.cli.common import console, finance_service
 
@@ -147,7 +148,6 @@ def _checked(
     symbol: str, artifact: Path, ruling: str, basis_change: str,
 ) -> tuple[Proposal, ProjectionParams | None, Path]:
     """Read and check one proposal against the live bank. Returns (proposal, live entry, bank path)."""
-    import datetime as dt
 
     from harness.finance import bank_edit
     from harness.finance.bank import BankFilings, BankRanges
@@ -170,7 +170,7 @@ def _checked(
                               or "foreign filer" in filed.unchecked))
     rng = BankRanges.load().names.get(sym)
     bank_edit.check(
-        prop, live, tracker=settings.tracker_path, today=dt.date.today(), foreign=foreign,
+        prop, live, tracker=settings.tracker_path, today=clock.today(), foreign=foreign,
         price=rng.last_close if rng else None, ruling=ruling, basis_change=basis_change,
     )
     return prop, live, path
@@ -269,7 +269,6 @@ def apply(
     the registry's loader and the entry compared with the proposal; on any failure the original
     file is put back. The entry before and after is recorded in the ledger history
     (`hn finance ledger-log --kind bank_edits`). No git: commit the bank yourself."""
-    import datetime as dt
     import hashlib
 
     from harness.finance import bank_edit
@@ -299,7 +298,7 @@ def apply(
     if dry_run:
         console.print(f"[dim]dry run: {len(done.changes)} field(s) would change; nothing was written[/dim]")
         return
-    now = dt.datetime.now().astimezone()
+    now = clock.now().astimezone()
     try:
         artifact = str(source.resolve().relative_to(get_settings().tracker_path.resolve()))
     except ValueError:

@@ -32,6 +32,41 @@
       "columns": [],
       "rows": 1,
       "layout": null
+    },
+    {
+      "id": "exposure",
+      "title": "Exposure — named groups, with fund look-through",
+      "kind": "table",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "exposure",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "market10m",
+      "span": 2,
+      "value_path": "rows",
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [
+        "group",
+        "holding",
+        "value",
+        "share",
+        "note"
+      ],
+      "rows": 1,
+      "layout": null
     }
   ]
 }

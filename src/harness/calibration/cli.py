@@ -9,6 +9,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from harness import clock
 from harness._cli import ReportingGroup
 from harness.calibration.ledger import Calibration, Entry, EntryError, propose
 from harness.errors import HarnessError, UsageError
@@ -50,7 +51,7 @@ def add(
     """Log a prediction before it resolves.
 
     The claim, the probability and the test are fixed once logged: a changed view is a new entry."""
-    made = _dt.datetime.now().astimezone().isoformat(timespec="minutes")
+    made = clock.now().astimezone().isoformat(timespec="minutes")
     try:
         entry, warnings = _ledger().log(
             owner=owner, claim=claim, p=p, resolves_by=resolves_by, test=test, made=made, source=source
@@ -69,7 +70,7 @@ def due(
 ) -> None:
     """Open entries whose resolve-by date has arrived, soonest first."""
     try:
-        today = _dt.date.fromisoformat(on) if on else _dt.date.today()
+        today = _dt.date.fromisoformat(on) if on else clock.today()
     except ValueError as e:
         raise UsageError("--on must look like 2026-11-30") from e
     entries = _ledger().due(today)
@@ -102,7 +103,7 @@ def resolve(
         if suggest:
             _propose(entry)
             return
-        entry = ledger.resolve(ref, outcome=outcome, on=_dt.date.today(), void=void, note=note)
+        entry = ledger.resolve(ref, outcome=outcome, on=clock.today(), void=void, note=note)
     except EntryError as e:
         raise UsageError(str(e)) from e
     console.print(_line(entry), highlight=False, markup=False)

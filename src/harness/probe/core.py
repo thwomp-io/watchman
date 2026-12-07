@@ -31,7 +31,7 @@ from urllib.parse import urljoin, urlsplit
 
 from pydantic import BaseModel, ValidationError
 
-from harness import __version__
+from harness import __version__, clock
 from harness.errors import HarnessError
 from harness.history_store import Row, Store, default_db_path
 from harness.paths import which_tool
@@ -103,7 +103,7 @@ CertDays = Callable[[str, int], float | None]
 
 
 def now_utc() -> datetime:
-    return datetime.now(UTC).replace(microsecond=0)
+    return clock.real_now(UTC).replace(microsecond=0)
 
 
 def _iso(moment: datetime) -> str:
@@ -210,7 +210,7 @@ def cert_days_left(host: str, port: int, *, timeout: float = 5.0) -> float | Non
         return None
     if not isinstance(not_after, str):
         return None
-    return round((ssl.cert_time_to_seconds(not_after) - datetime.now(UTC).timestamp()) / 86400, 1)
+    return round((ssl.cert_time_to_seconds(not_after) - clock.real_now(UTC).timestamp()) / 86400, 1)
 
 
 def asset_target(page: Target, body: str) -> Target | None:

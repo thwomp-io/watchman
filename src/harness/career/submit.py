@@ -22,6 +22,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel
 
+from harness import clock
 from harness.career.packet import Packet
 from harness.career.posting import FormSchema
 from harness.errors import ProviderError
@@ -92,7 +93,7 @@ def record_submission(
     if not receipt_text.strip():
         raise ProviderError("--receipt is required: what came back (id / page text / email subject / time)")
     rec = Receipt(
-        submitted_at=(now or datetime.now()).replace(microsecond=0).isoformat(),
+        submitted_at=(now or clock.now()).replace(microsecond=0).isoformat(),
         via=via,
         receipt=receipt_text.strip(),
         apply_url=packet.apply_url,
@@ -190,7 +191,7 @@ def advance_pipeline(
     """Advance the matching row to `applied` (by `slug`, else company + role, case-insensitive),
     stamping `updated` and `url`, or append a new row. A LINE-LEVEL patch through a temp file +
     rename: the hand-edited file keeps its comments and formatting. Returns 'updated' | 'appended'."""
-    d = (today or date.today()).isoformat()
+    d = (today or clock.today()).isoformat()
     if path.exists():
         text = path.read_text()
     else:

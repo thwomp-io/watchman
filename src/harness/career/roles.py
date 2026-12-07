@@ -34,6 +34,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.career.comp import anchor_tc
 from harness.career.geo import home_area, location_class
 from harness.career.models import CompanyScan, Opening
@@ -454,7 +455,7 @@ def attach_openings(tracker: Path, role_hunt: Path, pool: dict[str, Any]) -> dic
         return pool
     items, _ = build_roles(
         scans, as_of=as_of or "", pool=pool, anchor=anchor_tc(), bands=rarity_bands(role_hunt),
-        cat={}, home=home_area(), role_hunt=role_hunt, today=date.today(),
+        cat={}, home=home_area(), role_hunt=role_hunt, today=clock.today(),
     )
     counts = {c["slug"]: c for c in company_counts(items)}
     for r in [*(pool.get("rows") or []), *(pool.get("screen_gated") or [])]:
@@ -478,7 +479,7 @@ def roles_payload(
     | home (home area + remote US + unknown). `company`: a slug or name; "auto"/None = every company."""
     svc = CareerService(tracker, role_hunt_root=role_hunt)
     scans, as_of = svc.latest_scan()
-    today = today or date.today()
+    today = today or clock.today()
     pool = merge_pool(tracker, role_hunt)
     anchor = anchor_tc()
     bands = rarity_bands(role_hunt)

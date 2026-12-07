@@ -46,7 +46,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import Future
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -54,7 +54,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from harness import __version__
+from harness import __version__, clock
 from harness.bus.service import BusService
 from harness.console import dashboards, scenario
 from harness.paths import augmented_path
@@ -178,7 +178,7 @@ def _substitute_dates(args: list[str]) -> list[str]:
     # {today}/{today+N} arg tokens (surfaces need live dates a static config can't express) —
     # mirrors commands.rs substitute_dates.
     def sub(m: re.Match[str]) -> str:
-        return (date.today() + timedelta(days=int(m.group(1) or 0))).isoformat()
+        return (clock.today() + timedelta(days=int(m.group(1) or 0))).isoformat()
 
     return [_TODAY_RE.sub(sub, a) for a in args]
 
@@ -388,6 +388,8 @@ def _h_get_config(_: dict[str, Any]) -> dict[str, Any]:
         "config_path": None,  # the host's file path is not the served client's business
         "writes": sorted(_serve_writes),
         "demo": _demo_mode(),
+        # the moment a loaded sample pack describes: the console shows it as now (None = the real clock)
+        "pinned_now": pin.isoformat() if (pin := scenario.pinned_instant()) else None,
     }
 
 
@@ -1054,6 +1056,7 @@ def console_routes(token: str, writes: frozenset[str] = frozenset()) -> list[Rou
     global _serve_writes
     writes = frozenset(writes) & WRITE_GATED - {"set_bus_config", "test_bus_connection"}
     _serve_writes = writes
+    clock.use(scenario.pinned_instant)  # this process follows the loaded sample pack's moment
     from harness.bus.server import require_token
 
     async def invoke(request: Request) -> JSONResponse:

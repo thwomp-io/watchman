@@ -7,13 +7,14 @@ order `hn finance --help` lists them in)."""
 from __future__ import annotations
 
 import json
-from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import typer
+from rich.markup import escape
 from rich.table import Table
 
+from harness import clock
 from harness.errors import HarnessError
 from harness.finance.cli.common import console, finance_service, money_short, signed
 from harness.finance.config.settings import get_settings
@@ -103,7 +104,7 @@ def _pulse_notify(rep: PulseReport, bus_note: str = "") -> None:
     state_dir.mkdir(parents=True, exist_ok=True)
     flag_state = state_dir / "pulse-flags.json"
 
-    today = date.today().isoformat()
+    today = clock.today().isoformat()
     seen: dict[str, list[str]] = {}
     if flag_state.exists():
         try:
@@ -200,7 +201,7 @@ def orders(
     resting = finance_service().open_orders()
     if as_json:
         console.print_json(json.dumps({
-            "as_of": date.today().isoformat(),
+            "as_of": clock.today().isoformat(),
             "orders": [o.model_dump() for o in resting],
         }))
         return
@@ -262,7 +263,7 @@ def watch(
                     f"{' · ' + m.note if m.note else ''}[/dim]"
                 )
     if d.drift:
-        console.print("\n[bold]rebalance bands[/bold] [dim](illustrative — set your own targets)[/dim]")
+        console.print("\n[bold]rebalance bands[/bold] [dim](from portfolio.yaml)[/dim]")
         for f in d.drift:
             color = "yellow" if f.status != "in-band" else "green"
             console.print(
@@ -326,11 +327,173 @@ def gates(
     t.add_column("gate")
     for g in board.gates:
         when = "TODAY" if g.days == 0 else f"{g.days}d"
-        mark = "" if g.confirmed else " [dim](est)[/dim]"
+        mark = "" if g.confirmed or g.label.endswith("(est)") else " [dim](est)[/dim]"
         t.add_row(when, g.date or "—", g.kind, f"{g.label}{mark}")
     console.print(t)
     for n in board.notes:
         console.print(f"[dim]  • {n}[/dim]")
+
+
+def conditions(
+    as_of: str = typer.Option(
+        "", "--as-of",
+        help="Score on closes through this date (YYYY-MM-DD); default the last completed session",
+    ),
+    feed: str = typer.Option("iex", "--feed"),
+    as_json: bool = typer.Option(False, "--json", help="Emit the conditions contract"),
+) -> None:
+    """The conditions board: each measured line the plan watches, scored on completed closes.
+
+    Declared in `harness.yaml` (`finance.global_settings.conditions`): a series (a symbol, a ratio
+    `A/B`, `curve:30y`, `global:BZ=F`), a daily or weekly close, below or above a line (a number, or
+    the series' own close on a date), and how many closes in a row. Prints the value, the line, met
+    or not, the distance, the run of closes, and the date the answer last changed. A row marked by
+    hand shows its source and date. Nothing here recommends or acts."""
+    from harness.finance.reads import conditions_payload
+
+    board = conditions_payload(as_of or None, feed)
+    if as_json:
+        console.print_json(json.dumps(board))
+        return
+    rows = board["conditions"]
+    if not rows:
+        where = "finance.global_settings.conditions in harness.yaml"
+        console.print(f"[dim]No conditions configured ({where}).[/dim]")
+        return
+    t = Table(title=f"Conditions — closes through {board['as_of']}")
+    for col, just in (("", "left"), ("condition", "left"), ("value", "right"), ("line", "right"),
+                      ("distance", "right"), ("run", "right"), ("since", "left")):
+        t.add_column(col, justify=just)  # type: ignore[arg-type]
+    for r in rows:
+        state = "[bold yellow]MET[/bold yellow]" if r["met"] else "[dim]no[/dim]"
+        if r["met"] is None:
+            state = "[dim]?[/dim]"
+        if r["kind"] == "marked":
+            who = f"{r['source']} · {r['marked_date']}" if r["marked_date"] else r["source"]
+            t.add_row(state, r["label"], "—", "—", "—", "—", f"[dim]marked: {who}[/dim]")
+            continue
+        if r["problem"]:
+            t.add_row(state, r["label"], "—", "—", "—", "—", f"[red]{r['problem']}[/red]")
+            continue
+        side = "<" if r["when"] == "below" else ">"
+        where = f"{r['value']:,.4g}  [dim]{r['close']} {r['value_date'][5:]}[/dim]"
+        dist = f"{r['distance']:+,.4g}"
+        if r["distance_pct"] is not None:
+            dist += f" ({r['distance_pct']:+.2f}%)"
+        run = f"{r['streak']} of {r['streak_needed']}" if r["streak_needed"] > 1 else str(r["streak"])
+        since = r["last_flip"] or f"before {r['history_from']}"
+        if r["so_far"] is not None:
+            since += f"  [dim]· week so far {r['so_far']:,.4g} ({r['so_far_date'][5:]})[/dim]"
+        name = f"{r['label']}  [dim]{r['series']} {side}[/dim]"
+        t.add_row(state, name, where, f"{r['line']:,.4g}", dist, run, since)
+    console.print(t)
+    s = board["summary"]
+    console.print(f"[dim]  {s['met']} met · {s['not_met']} not met · {s['unscored']} not scored. "
+                  f"{board['notes'][0]}[/dim]")
+
+
+def exposure(
+    feed: str = typer.Option("iex", "--feed"),
+    as_json: bool = typer.Option(False, "--json", help="Emit the exposure contract"),
+) -> None:
+    """Exposure groups: how much of an account sits in a named set of holdings.
+
+    Declared in `harness.yaml` (`finance.global_settings.exposure.groups`): an id, a label, the
+    symbols, and optionally funds to look through, each with the fraction of the fund that counts
+    and the date of that number. Prints each group's dollars and share of the account, held directly
+    and again with the funds' fractions counted, each member's share, and a mark on a fraction that
+    has gone stale. Observation only."""
+    from harness.finance.reads import exposure_payload
+
+    board = exposure_payload(feed)
+    if as_json:
+        console.print_json(json.dumps(board))
+        return
+    if not board["groups"]:
+        where = "finance.global_settings.exposure.groups in harness.yaml"
+        console.print(f"[dim]No exposure groups configured ({where}).[/dim]")
+        return
+    for g in board["groups"]:
+        head = f"{g['label']} — {g['direct_pct']:.1f}% of {g['account']}" if g["direct_pct"] is not None \
+            else f"{g['label']} — no account value"
+        if g["funds"] and g["total_pct"] is not None:
+            head += f" · {g['total_pct']:.1f}% with fund look-through"
+        t = Table(title=head)
+        for col, just in (("holding", "left"), ("value", "right"), ("% of account", "right"),
+                          ("% of group", "right"), ("", "left")):
+            t.add_column(col, justify=just)  # type: ignore[arg-type]
+        for m in g["members"]:
+            if m["value"] is None:
+                t.add_row(m["symbol"], "—", "—", "—", "[dim]not held[/dim]")
+                continue
+            tag = f"[dim]{m['valuation']} {m['as_of']}[/dim]" if m["valuation"] != "live" else ""
+            t.add_row(m["symbol"], f"${m['value']:,.0f}", f"{m['pct_of_account']:.1f}%",
+                      f"{m['pct_of_group']:.1f}%", tag)
+        t.add_row("[bold]directly held[/bold]", f"[bold]${g['direct_value']:,.0f}[/bold]",
+                  f"[bold]{g['direct_pct']:.1f}%[/bold]" if g["direct_pct"] is not None else "—", "", "")
+        for f in g["funds"]:
+            what = f"{f['fraction']:.0%} of {f['fund']}"
+            when = f"fraction as of {f['fraction_as_of'] or 'no date'}"
+            tag = f"[yellow]{when} · STALE[/yellow]" if f["stale"] else f"[dim]{when}[/dim]"
+            if f["value"] is None:
+                t.add_row(what, "—", "—", "", "[dim]fund not held[/dim]")
+            else:
+                t.add_row(what, f"${f['value']:,.0f}", f"{f['pct_of_account']:.1f}%", "", tag)
+        if g["funds"]:
+            t.add_row("[bold]with look-through[/bold]", f"[bold]${g['total_value']:,.0f}[/bold]",
+                      f"[bold]{g['total_pct']:.1f}%[/bold]" if g["total_pct"] is not None else "—", "", "")
+        console.print(t)
+        console.print(f"[dim]  account {g['account'] or '—'}: ${g['account_value']:,.0f}[/dim]")
+        for n in g["notes"]:
+            console.print(f"[yellow]  ⚠ {n}[/yellow]")
+    console.print(f"[dim]  {board['notes'][0]}[/dim]")
+
+
+def dividends(
+    days: int = typer.Option(45, "--days", help="How far ahead to list ex-dates"),
+    feed: str = typer.Option("iex", "--feed"),
+    as_json: bool = typer.Option(False, "--json", help="Emit the dividends contract"),
+) -> None:
+    """Dividends on held and ordered names: ex-date, pay date, rate, the shares that earn it and the
+    cash to expect, for the last 60 days and the next `--days`.
+
+    Expected cash counts the shares held before the ex-date. A resting buy placed before an ex-date
+    is named with the amount a broker that adjusts for dividends takes off its limit. Splits and name
+    changes on held, ordered or banked names are flagged. Use it to explain a small cash residual or
+    a limit that moved overnight. Observation only."""
+    from harness.finance.reads import dividends_payload
+
+    board = dividends_payload(days, feed)
+    if as_json:
+        console.print_json(json.dumps(board))
+        return
+    rows = board["dividends"]
+    if not rows and not board["actions"]:
+        console.print("[dim]No dividends, splits or name changes in the window.[/dim]")
+        return
+    t = Table(title=f"Dividends — as of {board['as_of']} (last 60 days, next {days})")
+    for col, just in (("", "left"), ("ex-date", "left"), ("pay date", "left"), ("rate", "right"),
+                      ("shares", "right"), ("cash", "right"), ("", "left")):
+        t.add_column(col, justify=just)  # type: ignore[arg-type]
+    for d in rows:
+        state = {"upcoming": f"[yellow]ex in {d['days_to_ex']}d[/yellow]",
+                 "ex": f"pays in {d['days_to_pay']}d", "paid": "[dim]paid[/dim]"}[d["status"]]
+        marks = [m for m, on in (("special", d["special"]), ("approx: foreign", d["foreign"])) if on]
+        t.add_row(d["symbol"], d["ex_date"], d["pay_date"] or "—", f"{d['rate']:g}", f"{d['shares']:g}",
+                  f"${d['expected_cash']:,.2f}", " · ".join([state, *marks]))
+    console.print(t)
+    for d in rows:
+        for note in (d["order_note"], d["shares_note"]):
+            if note:
+                console.print(f"[yellow]  {d['symbol']} (ex {d['ex_date']}): {escape(note)}[/yellow]")
+    if board["by_pay_month"]:
+        months = " · ".join(f"{m} ${v:,.2f}" for m, v in sorted(board["by_pay_month"].items()))
+        console.print(f"  expected by pay month: {months}")
+    for a in board["actions"]:
+        console.print(f"[bold yellow]  ⚠ {a['kind'].replace('_', ' ')}: {a['symbol']} on {a['date']} "
+                      f"({escape(a['detail'])})[/bold yellow]")
+    for n in board["notes"]:
+        console.print(f"[dim]  {n}[/dim]")
 
 
 def trap_map(

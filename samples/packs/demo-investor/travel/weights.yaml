@@ -18,6 +18,10 @@ flight:
 conditions:
   home: "Minneapolis, MN"
   horizon_days: 3
+  # This persona's own comfort lines: a summer high is ordinary here, so only an unusual day flags.
+  thresholds:
+    heat_high_f: 90
+    uv: 8
 
 # Lodging tilt: this persona reaches for best-in-class where it's available.
 lodging:

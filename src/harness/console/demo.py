@@ -25,6 +25,7 @@ from pathlib import Path
 
 import typer
 
+from harness import clock
 from harness._cli import ReportingGroup
 from harness.packs import bundled_packs_dir, discover_bundled_packs
 from harness.paths import REPO_ROOT
@@ -89,7 +90,7 @@ def seed_inbox(pack: Path, db: Path) -> int:
     """Replace the demo bus's events with the pack's own (`bus/inbox.json`): a list of events, each
     with an optional `ago_min` (how long ago it arrived) and `read`. The demo bus is scratch, so a
     persona switch clears the last persona's events instead of mixing them. Returns the count."""
-    from datetime import UTC, datetime, timedelta
+    from datetime import UTC, timedelta
 
     from harness.bus.models import EventDraft
     from harness.bus.service import BusService
@@ -101,7 +102,7 @@ def seed_inbox(pack: Path, db: Path) -> int:
     conn.execute("DELETE FROM events")
     conn.commit()
     svc = BusService(db)
-    now = datetime.now(UTC)
+    now = clock.now(UTC)
     for i, row in enumerate(rows):
         draft = EventDraft(
             producer=row.get("producer", "demo"), lane=row["lane"], kind=row["kind"],
@@ -189,6 +190,10 @@ def demo(
     ui_dir = resolve_ui(ui)
     root, env, token = stage(first)
     os.environ.update(env)
+    # before anything is stamped: the Inbox seed below is dated against the pack's moment
+    from harness.console import scenario
+
+    clock.use(scenario.pinned_instant)
 
     from harness.bus.server import create_app
     from harness.console.api import console_routes, ui_mounts

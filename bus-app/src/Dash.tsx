@@ -59,6 +59,7 @@ import { useNav } from "./nav";
 import DefensiveBoard, { type DefensiveData, type ParamValues } from "./DefensiveBoard";
 import FailureNote, { toFailure } from "./FailureNote";
 import { preprocessLinks, VaultImage } from "./VaultZone";
+import { clockMs, clockNow } from "./clock";
 
 const MARKET_MS = 10 * 60_000;
 const LOCAL_MS = 60_000;
@@ -84,7 +85,7 @@ function loadCache(lane: string, id: string): CacheEntry | null {
 
 function saveCache(lane: string, id: string, data: unknown) {
   try {
-    localStorage.setItem(cacheKey(lane, id), JSON.stringify({ data, at: new Date().toISOString() }));
+    localStorage.setItem(cacheKey(lane, id), JSON.stringify({ data, at: clockNow().toISOString() }));
   } catch { /* quota — cache is best-effort */ }
 }
 
@@ -214,7 +215,7 @@ function relTime(published: string): string {
   const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(published) ? `${published.replace(" ", "T")}:00Z` : published;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return published;
-  const s = (Date.now() - d.getTime()) / 1000;
+  const s = (clockMs() - d.getTime()) / 1000;
   if (s < 60) return "just now";
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
@@ -373,7 +374,7 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
       ? { status: "ok", data: c.data, at: new Date(c.at), tookSecs: 0, cached: true }
       : { status: "idle" };
   });
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState(clockNow());
   // seed from the cache timestamp — otherwise the interval treats fresh cache as ancient and
   // re-runs immediately, defeating the cache
   const lastRun = useRef<number>(
@@ -381,7 +382,7 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
   );
 
   const run = useCallback(async () => {
-    const startedAt = new Date();
+    const startedAt = clockNow();
     lastRun.current = startedAt.getTime();
     // while a cached body is showing, refresh WITHOUT blanking it (sweep over stale data)
     setState((s) =>
@@ -399,10 +400,10 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
         );
       }
       saveCache(lane, ck, data);
-      const tookSecs = Math.round((Date.now() - startedAt.getTime()) / 1000);
-      setState({ status: "ok", data, at: new Date(), tookSecs });
+      const tookSecs = Math.round((clockMs() - startedAt.getTime()) / 1000);
+      setState({ status: "ok", data, at: clockNow(), tookSecs });
     } catch (e) {
-      setState({ status: "error", ...toFailure(e), at: new Date() });
+      setState({ status: "error", ...toFailure(e), at: clockNow() });
     }
   }, [lane, widget, effSymbol, ck, paramKey]);
 
@@ -410,15 +411,15 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
     // on mount/symbol-switch: run only if cache is missing or stale per the widget's policy (manual widgets
     // with cache stay cached until the user asks)
     const c = loadCache(lane, ck);
-    const age = c ? Date.now() - new Date(c.at).getTime() : Infinity;
+    const age = c ? clockMs() - new Date(c.at).getTime() : Infinity;
     if (c) setState({ status: "ok", data: c.data, at: new Date(c.at), tookSecs: 0, cached: true });
     if (!c || age >= staleAfter(widget.refresh)) void run();
     const t = setInterval(() => {
-      setNow(new Date());
-      const since = Date.now() - lastRun.current;
+      setNow(clockNow());
+      const since = clockMs() - lastRun.current;
       if (widget.refresh === "local60s" && since >= LOCAL_MS) void run();
       if (widget.refresh === "local30m" && since >= LOCAL30M_MS) void run();
-      if (widget.refresh === "market10m" && since >= MARKET_MS && inMarketWindow(new Date())) void run();
+      if (widget.refresh === "market10m" && since >= MARKET_MS && inMarketWindow(clockNow())) void run();
     }, 15_000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -946,7 +947,7 @@ export default function Dash({ reloadKey }: { reloadKey?: string } = {}) {
         ))}
         <div className="spacer" />
         <span className="surface-when">
-          {inMarketWindow(new Date()) ? "MARKET OPEN — AUTO 10M" : "MARKET CLOSED — MANUAL"}
+          {inMarketWindow(clockNow()) ? "MARKET OPEN — AUTO 10M" : "MARKET CLOSED — MANUAL"}
         </span>
         {/* Studio unlock: only where the server accepts dashboard saves (get_config `writes`) */}
         {current && !reloadKey && canEdit && !compact && unlocked && (

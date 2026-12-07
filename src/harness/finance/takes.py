@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from harness import clock
 from harness.finance.sessions import tz_label
 
 TAKES_REL = Path("finance") / "market" / "takes"
@@ -68,7 +69,7 @@ def write_take(body: str, *, tracker_path: Path, author: str, session: str = "",
         if t.strip() and (tag := _clean_label(t, "tag")) not in clean_tags:
             clean_tags.append(tag)
 
-    stamp = (now or datetime.now()).astimezone()
+    stamp = (now or clock.now()).astimezone()
     tz = tz_label(stamp)
     date, hhmm = stamp.strftime("%Y-%m-%d"), stamp.strftime("%H:%M")
     if not text.startswith("# "):

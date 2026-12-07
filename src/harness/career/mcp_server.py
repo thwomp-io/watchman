@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from mcp.server.fastmcp import FastMCP
 
+from harness import clock
 from harness.career.config import get_settings, role_hunt_root
 from harness.career.service import CareerService
 
@@ -28,9 +29,8 @@ def openings(company: str | None = None, grep: str | None = None, unfiltered: bo
         companies=[company] if company else None, grep=grep, unfiltered=unfiltered
     )
     if new_only:
-        from datetime import date
 
-        svc.annotate_new(scans, date.today().isoformat())
+        svc.annotate_new(scans, clock.today().isoformat())
         scans = [s.model_copy(update={"matched": [o for o in s.matched if o.new]}) for s in scans]
     return CareerService.to_markdown(scans, "Openings scan (live)")
 

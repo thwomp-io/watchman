@@ -8,7 +8,7 @@ multi-protocol shape, so a fundamentals source never gets shoehorned into the ma
 from __future__ import annotations
 
 from datetime import date
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from harness.errors import ProviderError  # re-exported for back-compat (was defined here)
 from harness.finance.models import AuctionPrint, Bar, ExtendedTrade, Fundamentals, Quote, SessionClose
@@ -29,6 +29,13 @@ class MarketDataProvider(Protocol):
         self, symbol: str, *, start: str, end: str | None = None, timeframe: str = "1Day"
     ) -> list[Bar]:
         """Return OHLCV bars for `symbol` over [start, end] at the given timeframe."""
+        ...
+
+    def get_corporate_actions(
+        self, symbols: list[str], start: date, end: date, types: str = ...
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Dividends, splits and name changes → {kind: [rows]} in the source's own row shape
+        (`cash_dividends` rows carry symbol, ex_date, payable_date, rate, special, foreign)."""
         ...
 
     def get_session_closes(self, symbols: list[str], session: date) -> dict[str, SessionClose]:

@@ -23,6 +23,7 @@ from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 
+from harness import clock
 from harness.travel.models import EventResult
 from harness.travel.ranking.weights import FollowedTeam
 
@@ -78,7 +79,7 @@ def read_reference(
     `followed_teams` config-drives the schedule parser (default none → no team schedules surfaced).
     A recurring personal date (its section heading says "recurring", or its date cell says "annual")
     is emitted once in each of `years` (default: this year and next), on its month and day."""
-    span = sorted(set(years)) if years is not None else [date.today().year, date.today().year + 1]
+    span = sorted(set(years)) if years is not None else [clock.today().year, clock.today().year + 1]
     ref_dir = corpus_path / "reference"
     if not ref_dir.is_dir():
         return []

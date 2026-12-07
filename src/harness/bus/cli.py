@@ -7,7 +7,7 @@ touching Python internals (the OSS escape hatch). All verbs honor HARNESS_BUS_DB
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +15,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from harness import clock
 from harness._cli import ReportingGroup
 from harness.bus.models import EventDraft, Severity
 from harness.bus.service import BusService
@@ -131,7 +132,7 @@ def watchmen(as_json: bool = typer.Option(False, "--json")) -> None:
     from harness.bus.watchmen import compute_watchmen_status
 
     # local naive time — matches the log + plist
-    w = compute_watchmen_status(datetime.now(), timers=configured_facts())
+    w = compute_watchmen_status(clock.real_now(), timers=configured_facts())
     if as_json:
         console.print_json(w.model_dump_json())
         return
@@ -184,7 +185,7 @@ def purge(
         raise UsageError("pass --before <bound> or --policy default")
     bound = before
     if before.endswith("d") and before[:-1].isdigit():
-        cutoff = datetime.now(UTC) - timedelta(days=int(before[:-1]))
+        cutoff = clock.now(UTC) - timedelta(days=int(before[:-1]))
         bound = cutoff.isoformat(timespec="seconds")
     n = BusService().purge(bound, keep_unread=not include_unread)
     console.print(f"purged {n} (before {bound})")

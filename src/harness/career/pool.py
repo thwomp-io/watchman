@@ -31,13 +31,14 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 
 import yaml
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.cache import is_fresh
 from harness.career.geo import home_area, word_in
 from harness.career.levels_index import load_index, resolve_slug_in_index
@@ -752,14 +753,14 @@ def merge_pool(tracker: Path, role_hunt: Path) -> dict[str, Any]:
         "merged": True,
         "sources": {"surveys": survey_files, "ladders": contract["count"], "band": primary_band},
         "fetched": "cache",
-        "as_of": date.today().isoformat(),
+        "as_of": clock.today().isoformat(),
         "anchor": ctx.anchor,
         "bands": ctx.bands,
         "rows": [x.model_dump() for x in rows],
         "screen_gated": [x.model_dump() for x in gated],
         "attribution": " · ".join(dict.fromkeys(a for a in attributions if a)) or ATTRIBUTION,
         "constitution": CONSTITUTION,
-        "generated_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "generated_at": clock.now(UTC).replace(microsecond=0).isoformat(),
     }
 
 
@@ -818,14 +819,14 @@ def build_pool(
             "page_level": page["level_label"],
         },
         "fetched": "cache" if from_cache else "live",
-        "as_of": date.today().isoformat(),
+        "as_of": clock.today().isoformat(),
         "anchor": ctx.anchor,
         "bands": ctx.bands,
         "rows": [x.model_dump() for x in rows],
         "screen_gated": [x.model_dump() for x in gated],
         "attribution": ATTRIBUTION,
         "constitution": CONSTITUTION,
-        "generated_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "generated_at": clock.now(UTC).replace(microsecond=0).isoformat(),
     }
 
 

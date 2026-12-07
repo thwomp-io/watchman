@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.travel.models import is_live
 from harness.travel.options import read_options
 from harness.travel.providers.base import ProviderError
@@ -74,7 +75,7 @@ def _places(svc: TravelService, trip: Any) -> list[str]:
 def trip_conditions(svc: TravelService, today: date | None = None) -> TripConditionsReport:
     from harness.travel.destinations import Pricer
 
-    today = today or date.today()
+    today = today or clock.today()
     last_forecast = today + timedelta(days=FORECAST_DAYS - 1)
     last_air = today + timedelta(days=AIR_DAYS - 1)
     pricer = Pricer(svc.reader._root, svc.reader._root.parent, svc.weights, today)

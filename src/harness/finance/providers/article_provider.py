@@ -361,6 +361,18 @@ def _headers_for(host: str) -> dict[str, str]:
 
 
 def read_article(url: str) -> Article:
+    """`_read_article`, plus a note when the opening names a different weekday than the day the
+    article was published (a late write-up of an older session reads as fresh on a feed)."""
+    from harness.finance.wire_window import lede_day_note
+
+    art = _read_article(url)
+    note = lede_day_note(art.published, art.body)
+    if note:
+        art.notes.append(note)
+    return art
+
+
+def _read_article(url: str) -> Article:
     """Fetch + extract one article, or a PDF's text. Raises ProviderError on a refusal / network failure."""
     if not urlparse(url).scheme.startswith("http"):
         raise ProviderError(f"not an http(s) URL: {url}")

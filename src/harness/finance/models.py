@@ -309,6 +309,9 @@ class ExtendedTrade(BaseModel):
     symbol: str
     price: float
     t: str  # ISO timestamp of the trade (UTC)
+    phase: str = ""  # post-market | overnight | pre-market (see sessions.print_phase)
+    trade_date: str = ""  # the trade date the print carries: an evening print is the next day's
+    source: str = "trade"  # trade | minute bar (the latest trade was a close re-report, not a print)
 
 
 class AfterHoursRow(BaseModel):
@@ -320,6 +323,7 @@ class AfterHoursRow(BaseModel):
     close: float | None = None  # the last regular-session close
     price: float | None = None  # the latest extended-hours trade
     t: str | None = None  # that trade's ISO timestamp
+    phase: str = ""  # which extended session the print is from: post-market | overnight | pre-market
     move: float | None = None  # (price - close) × shares
     move_pct: float | None = None
     note: str = ""  # why a row is left out of the total
@@ -605,6 +609,9 @@ class WireDigest(BaseModel):
     `notes` (graceful degradation; one dead feed is never a dead run), never as a silent empty."""
 
     items: list[NewsItem] = Field(default_factory=list)  # newest-first across all sources
+    timezone: str = "UTC"  # the zone every item's `published` is in
+    since: str = ""  # set when the read was cut to items newer than a moment (UTC, the items' form)
+    skipped_older: int = 0  # how many items that cut left out
     sources_read: list[str] = Field(default_factory=list)  # feed names fetched OK (transparency)
     notes: list[str] = Field(default_factory=list)  # per-feed failures + filter misses
 
@@ -753,6 +760,9 @@ class MarketOverview(BaseModel):
     laggards: list[MarketMover] = Field(default_factory=list)
     breadth: MarketBreadth = Field(default_factory=MarketBreadth)
     as_of: str | None = None
+    # "" while the regular session is live (rows are the latest trade); "close 2026-11-13" once it
+    # is over (rows are that session's official close)
+    price_basis: str = ""
     notes: list[str] = Field(default_factory=list)
 
 
@@ -803,6 +813,24 @@ class CorrelationReport(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class EventMove(BaseModel):
+    """What the option chain prices for the stretch from now to the first expiry on or after an
+    event: the at-the-money straddle as a percent of the price. A perception line, never a signal."""
+
+    event: str  # the event date asked about
+    expiry: str  # the first expiry on or after it
+    days_to_expiry: int
+    strike: float
+    call_mid: float
+    put_mid: float
+    straddle: float  # call mid + put mid
+    implied_pct: float  # straddle / spot × 100
+    width: float  # call spread + put spread, in dollars: how soft the figure is
+    width_pct: float  # that width as a percent of the straddle
+    other_strike: float | None = None  # the neighbouring strike passed over for a wider quote
+    notes: list[str] = Field(default_factory=list)
+
+
 class OptionGauges(BaseModel):
     """Options-positioning gauges for one underlying — put/call ratio + IV30 vs HV30 spread
     (`hn finance gauges`). SENTIMENT THERMOMETERS, never advice: they characterize who
@@ -833,6 +861,7 @@ class OptionGauges(BaseModel):
     hv30_returns: int = 0
     iv_hv_spread: float | None = None  # IV30 − HV30, points
     spread_read: str | None = None  # braced / neutral / complacent (±8-point thresholds) — a gauge label
+    event_move: EventMove | None = None  # set when an event date was asked about
     notes: list[str] = Field(default_factory=list)
 
 

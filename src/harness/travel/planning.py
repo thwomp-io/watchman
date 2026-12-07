@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from harness import clock
 from harness.travel import bank as _bank
 from harness.travel import options as _opts
 from harness.travel import schedule as _sched
@@ -140,7 +141,7 @@ def trip_banks(svc: TravelService, scope: str = "visit", today: date | None = No
     most-recent; each with its dates, status, countdown, a cover photo and what it carries
     (bank counts, schedule days). Entries with nothing yet stay listed — the picker says so."""
 
-    today = today or date.today()
+    today = today or clock.today()
     vault_root = svc.reader._root.parent
     trips = [t for t in svc.reader.scan_trips() if t.kind == scope]
     live = sorted((t for t in trips if is_live(t.status)), key=lambda t: t.sort_date)
@@ -203,7 +204,7 @@ def planning_calendar(svc: TravelService, today: date | None = None) -> _bank.Pl
     """The Planning tab's "on the calendar" band: one card per live trip or visit, soonest
     first, each with its cover, window, countdown and whether its folder carries an open
     decision. Undated live items and parked ideas go to `someday` — never counted down."""
-    today = today or date.today()
+    today = today or clock.today()
     vault_root = svc.reader._root.parent
     trips = svc.reader.scan_trips()
     live = sorted((t for t in trips if is_live(t.status)), key=lambda t: t.sort_date)

@@ -14,6 +14,7 @@ from enum import StrEnum
 
 import typer
 
+from harness import clock
 from harness.errors import HarnessError, UsageError
 from harness.finance.cli.common import console
 from harness.finance.config.settings import get_settings
@@ -94,7 +95,7 @@ def ledger_note(
 
     The yaml takes the new value; the sentence about it goes here, not into a comment."""
     try:
-        when = (_dt.datetime.strptime(at, "%Y-%m-%d %H:%M") if at else _dt.datetime.now()).astimezone()
+        when = (_dt.datetime.strptime(at, "%Y-%m-%d %H:%M") if at else clock.now()).astimezone()
     except ValueError as e:
         raise UsageError("--at must look like 2026-10-30 08:02") from e
     row = SyncRow(
@@ -126,7 +127,7 @@ def ledger_grade(
         raise UsageError("no fund: pass --fund, or set fund_proxy.fund in portfolio.yaml")
     if nav_before <= 0:
         raise UsageError("--nav-before must be positive")
-    when = _day(on, "--date") or _dt.date.today()
+    when = _day(on, "--date") or clock.today()
     if day is None:
         last = next((r for r in ledger.rows(kinds=("grades",), symbol=fund) if getattr(r, "day", None)), None)
         day = (getattr(last, "day", 0) or 0) + 1

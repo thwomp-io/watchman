@@ -47,10 +47,10 @@
     "severity": "info",
     "producer": "finance.wire",
     "ago_min": 50,
-    "title": "Costco October comparable sales up 6.4% ex-gas",
+    "title": "Costco July comparable sales up 6.4% ex-gas",
     "payload": {
       "publisher": "Company release",
-      "summary": "October net sales up 8.2%. US comparable sales +6.1% ex-gas; e-commerce +12%."
+      "summary": "July net sales up 8.2%. US comparable sales +6.1% ex-gas; e-commerce +12%."
     }
   },
   {

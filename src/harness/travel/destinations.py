@@ -19,6 +19,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.corpus import load_doc, split_sections
 from harness.travel.ranking.weights import WeightConfig
 from harness.travel.reports import read_sidecar
@@ -348,7 +349,7 @@ def index(
 ) -> dict[str, Any]:
     """Every destination as a picker entry. Researched ones first (most reports first), then by name;
     the default is the first entry."""
-    today = today or date.today()
+    today = today or clock.today()
     entries = [
         read_destination(n, vault_root, weights, today, full=False) for n in destination_notes(travel_root)
     ]
@@ -372,7 +373,7 @@ def dossier(
     note = next((n for n in destination_notes(travel_root) if n.stem == slug), None)
     if note is None:
         return None
-    return read_destination(note, vault_root, weights, today or date.today(), full=True)
+    return read_destination(note, vault_root, weights, today or clock.today(), full=True)
 
 
 # --- the console contracts: what the picker and the dossier widget read ---------------------------
@@ -534,7 +535,7 @@ def fare_matrix(
     in that window's report, or the cheapest with stops when no nonstop was returned (`nonstop: false`),
     with the first-class fare when one was pulled, the snapshot's age, and the report it came from.
     Routes from the home airport come first. Past windows are left out; an empty cell means no report."""
-    today = today or date.today()
+    today = today or clock.today()
     home = weights.flight.home_airport
     rows: dict[tuple[str, str], dict[str, Any]] = {}
     windows: dict[str, dict[str, Any]] = {}
@@ -655,7 +656,7 @@ class Pricer:
     starts within a day of the asked one. No report, no number: `fare` or `lodging` is None."""
 
     def __init__(self, travel_root: Path, vault_root: Path, weights: WeightConfig, today: date | None = None):
-        self._args = (vault_root, weights, today or date.today())
+        self._args = (vault_root, weights, today or clock.today())
         self._notes = {n.stem: n for n in destination_notes(travel_root)}
         self._names: dict[str, str] = {}
         self._cache: dict[str, dict[str, Any] | None] = {}

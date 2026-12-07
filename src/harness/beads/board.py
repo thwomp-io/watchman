@@ -14,6 +14,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.beads.tickets import load_issues
 
 
@@ -172,8 +173,8 @@ def build_tree(
 def build_board(
     jsonl_path: Path, *, today: date | None = None, ready_limit: int = 15, tickets_rel: str = "",
 ) -> BeadsBoard:
-    today = today or date.today()
-    as_of = datetime.now().isoformat(timespec="seconds")
+    today = today or clock.today()
+    as_of = clock.now().isoformat(timespec="seconds")
     if not jsonl_path.exists():
         return BeadsBoard(
             as_of=as_of, source=str(jsonl_path),
@@ -181,7 +182,9 @@ def build_board(
         )
 
     mtime = datetime.fromtimestamp(jsonl_path.stat().st_mtime)
-    age_min = max(0, int((datetime.now() - mtime).total_seconds() // 60))
+    # under a pinned clock (a sample pack) the file's modification time is when it was checked out,
+    # which says nothing about the snapshot: the export reads as current
+    age_min = 0 if clock.pinned() else max(0, int((clock.real_now() - mtime).total_seconds() // 60))
     exported_ago = (
         f"{age_min}m ago" if age_min < 120 else
         f"{age_min // 60}h ago" if age_min < 2880 else f"{age_min // 1440}d ago"

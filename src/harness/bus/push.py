@@ -31,11 +31,12 @@ import json
 import logging
 import os
 import sqlite3
-from datetime import UTC, datetime
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from harness import clock
 from harness.bus.models import EventDraft, PushReport, PushSubscription
 
 logger = logging.getLogger(__name__)
@@ -133,7 +134,7 @@ def _vapid_claims(endpoint: str) -> dict[str, str]:
 
 
 def _utc_now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return clock.now(UTC).isoformat(timespec="seconds")
 
 
 def save_subscription(

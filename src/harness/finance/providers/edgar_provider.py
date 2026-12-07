@@ -28,9 +28,12 @@ Two honesty constraints, both surfaced (never hidden):
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 from typing import Any
 
+from harness import clock
 from harness._http import get_with_retry
+from harness.cache import read_json
 from harness.errors import ProviderError
 from harness.finance.models import ConceptSeries, FundamentalFact, Fundamentals
 
@@ -300,10 +303,48 @@ def _age_days(end: str | None) -> int:
     if not end:
         return 10**6
     try:
-        return (date.today() - date.fromisoformat(end)).days
+        return (clock.today() - date.fromisoformat(end)).days
     except ValueError:
         return 10**6
 
 
+FIXTURE = "fundamentals.json"
+SAMPLE_FIGURES_NOTE = ("Sample data: the reported figures come from the pack's made-up "
+                       "fundamentals file, not from filings.")
+
+
+class StaticEdgarProvider(EdgarProvider):
+    """Reported financials from a file instead of the network: the offline answer a sample pack
+    carries (`finance/fundamentals.json`).
+
+    The file maps a filer (`CIK0000320193`) to a document in the shape of the `companyfacts`
+    endpoint: `entityName` and `facts.<taxonomy>.<tag>.units.<unit>` rows. Only the fetch is
+    replaced, so tag fallbacks, period classification, the trailing-twelve-month assembly and the
+    debt constructions all run as they do on a live filer. A filer or a tag the file does not hold
+    reads as not reported; nothing is requested."""
+
+    name = "edgar (pack fixture)"
+
+    def __init__(self, path: Path, recent: int = 6) -> None:
+        super().__init__(recent=recent)
+        self._path = Path(path)
+        self._docs: dict[str, Any] | None = None
+
+    def _raw_get(self, url: str) -> dict[str, Any] | None:
+        if self._docs is None:
+            self._docs = read_json(self._path, {})
+        if "/companyfacts/" not in url:
+            return None  # the per-tag endpoint: the file's document is the whole answer
+        doc = self._docs.get(url.rsplit("/", 1)[-1].removesuffix(".json"))
+        return doc if isinstance(doc, dict) else None
+
+
 def build_edgar_provider(recent: int = 6) -> EdgarProvider:
+    """The fundamentals source: the active pack's `finance/fundamentals.json` when it carries one,
+    else SEC EDGAR."""
+    from harness.finance.config.settings import get_settings
+
+    fixture = get_settings().pack_file("finance", FIXTURE)
+    if fixture is not None and fixture.is_file():
+        return StaticEdgarProvider(fixture, recent=recent)
     return EdgarProvider(recent=recent)

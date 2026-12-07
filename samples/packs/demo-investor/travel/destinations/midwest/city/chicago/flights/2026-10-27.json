@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-19",
+ "origins": [
+  "MSP"
+ ],
+ "dest_iata": "ORD",
+ "depart": "2026-10-27",
+ "return": "2026-10-30",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "MSP",
+ "fares": [
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 223,
+   "stops": 1,
+   "duration_min": 253,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-10-27 10:00",
+   "arrive_time": "2026-10-27 14:13"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 260,
+   "stops": 0,
+   "duration_min": 94,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-10-27 15:15",
+   "arrive_time": "2026-10-27 16:34"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "first",
+   "price": 671,
+   "stops": 0,
+   "duration_min": 111,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-10-27 06:00",
+   "arrive_time": "2026-10-27 07:51"
+  }
+ ]
+}

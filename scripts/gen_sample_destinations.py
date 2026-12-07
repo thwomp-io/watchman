@@ -1,6 +1,6 @@
 """Generate each sample pack's destination research: pages, fare and lodging reports, food banks.
 
-    python3 scripts/gen_sample_destinations.py --today 2026-11-26   # rewrite every pack's destinations
+    python3 scripts/gen_sample_destinations.py            # rewrite every pack's destinations
     python3 scripts/gen_sample_destinations.py --check              # exit 1 if a pack differs
 
 The Destinations tab reads a destination's folder: its page, `flights/` and `lodging/` reports with
@@ -15,10 +15,10 @@ reports for the trip's window; the others carry their own, as a hand-written ban
 Each pack also gets `travel/reference/seasonal.json` (made-up seasonal and free events, one left on last
 year's dates to show the verify note).
 
-Report dates are relative to `--today` (travel windows about six and eleven weeks out, researched a few
-days before), and the run records that date in `destinations/_generated.json`. `--check` regenerates
-against the recorded date. Re-run with a new `--today` before a release so the demo's windows are
-upcoming and its snapshots read as fresh.
+Report dates are relative to the pack's `as_of` date in `pack.yaml` (travel windows about eight and thirteen
+weeks out, researched a few days before). The pack pins the clock to that moment when it is loaded, so
+the windows stay upcoming and the snapshots stay fresh on any day the demo runs. `--check` fails when
+the committed files differ from a fresh run, which is what happens when `as_of` moves without a regen.
 
 The reports are rendered by the engine's own writers, so the pages and sidecars here are exactly what
 `hn travel flights --report` and `hn travel hotels --report` produce.
@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import shutil
 import sys
 import tempfile
@@ -400,12 +401,11 @@ def build(pack: Path, today: date, out: Path) -> None:
         (folder / f"{slug}.md").write_text(page(name, blurb, shape, season, access))
         researched = today - timedelta(days=2 + i % 4)
         if i < 5 and hours:  # the last destination stays a page with no research, as a real corpus has
-            for weeks in (6, 11):
-                flights(
-                    rng, hub, home, iata, today + timedelta(weeks=weeks, days=i), researched, hours, out, slug
-                )
+            for weeks in WINDOWS:
+                depart = weekend(today, weeks) + timedelta(days=i)
+                flights(rng, hub, home, iata, depart, researched, hours, out, slug)
         if i < 5:  # a drive-to place has no fares, so it gets a lodging report at least
-            lodging(rng, name, today + timedelta(weeks=6, days=i), researched, out, slug)
+            lodging(rng, name, weekend(today, WINDOWS[0]) + timedelta(days=i), researched, out, slug)
         if i < 3:
             (folder / "food").mkdir(exist_ok=True)
             (folder / "food" / f"{researched.isoformat()}-food-bank.md").write_text(
@@ -431,12 +431,24 @@ WHY = [
 TAGS = [["warm", "new"], ["outdoors"], ["food", "city"], ["warm", "spa"], ["warm", "resort"], ["new", "city"]]
 
 
+# Weeks out for the two fare windows. The first is also the option-bank trip's window, and at eight
+# weeks it falls clear of every pack's hand-written trips.
+WINDOWS = (8, 13)
+
+
+def weekend(today: date, weeks: int) -> date:
+    """The first Saturday on or after `weeks` weeks out: travel windows start on a weekend whatever
+    weekday the pack's moment falls on."""
+    day = today + timedelta(weeks=weeks)
+    return day + timedelta(days=(5 - day.weekday()) % 7)
+
+
 def option_bank(pack: Path, weights: dict, today: date, out: Path) -> None:
     """A trip still being decided, priced for the window the first destination's reports cover."""
     flight = weights.get("flight") or {}
     home = str(flight.get("home_airport") or flight.get("comparison_airport") or "")
     nudge = weights.get("destination_nudge") or {}
-    start = today + timedelta(weeks=6)
+    start = weekend(today, WINDOWS[0])
     end = start + timedelta(days=3)
     researched = (today - timedelta(days=2)).isoformat()
     options = []
@@ -528,10 +540,17 @@ def tree(root: Path) -> dict[str, bytes]:
     return out
 
 
+def pack_moment(pack: Path) -> str | None:
+    """The date in the pack's `as_of` (pack.yaml): the day its clock is pinned to, so the day every
+    report here must be relative to."""
+    m = re.search(r'^as_of:\s*"?(\d{4}-\d{2}-\d{2})', (pack / "pack.yaml").read_text(), re.M)
+    return m.group(1) if m else None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument(
-        "--today", help="the date reports are relative to, YYYY-MM-DD (default: each pack's recorded date)"
+        "--today", help="the date reports are relative to, YYYY-MM-DD (default: the pack's as_of date)"
     )
     ap.add_argument("--check", action="store_true", help="verify the committed files against a fresh run")
     args = ap.parse_args()
@@ -539,7 +558,7 @@ def main() -> int:
     for pack in sorted(p for p in PACKS.iterdir() if (p / "travel" / "weights.yaml").is_file()):
         stamp = pack / "travel" / "destinations" / "_generated.json"
         recorded = json.loads(stamp.read_text())["today"] if stamp.is_file() else None
-        today = date.fromisoformat(args.today or recorded or date.today().isoformat())
+        today = date.fromisoformat(args.today or pack_moment(pack) or recorded or date.today().isoformat())
         with tempfile.TemporaryDirectory() as tmp:
             build(pack, today, Path(tmp))
             fresh = tree(Path(tmp))

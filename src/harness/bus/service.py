@@ -13,10 +13,11 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from harness import clock
 from harness.bus.models import BusStats, Event, EventDraft, PublishResult, PushSubscription
 from harness.bus.store import connect, default_db_path
 
@@ -24,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 
 def _utc_now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return clock.now(UTC).isoformat(timespec="seconds")
 
 
 def _row_to_event(row: sqlite3.Row) -> Event:
@@ -46,7 +47,7 @@ class BusService:
 
     def publish(self, draft: EventDraft) -> PublishResult:
         """Durable publish; bus-side dedup via UNIQUE(idempotency_key) → published | duplicate."""
-        key = draft.resolved_key(date.today().isoformat())
+        key = draft.resolved_key(clock.today().isoformat())
         cur = self._conn.execute(
             "INSERT INTO events (created_at, producer, lane, kind, subject, title, body, "
             "payload_json, severity, idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?) "
@@ -221,7 +222,7 @@ class BusService:
         `dry_run` counts without deleting. Why a policy verb and not just `--before`: without a
         policy the store grows unbounded; a rule the launchd timer applies runs unattended, and the
         counts make the run auditable."""
-        stamp = (now or datetime.now(UTC)).astimezone(UTC)
+        stamp = (now or clock.now(UTC)).astimezone(UTC)
 
         def bound(days: int) -> str:
             return (stamp - timedelta(days=days)).isoformat(timespec="seconds")

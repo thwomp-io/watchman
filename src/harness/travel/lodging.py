@@ -11,6 +11,7 @@ import re
 from datetime import date
 from pathlib import Path
 
+from harness import clock
 from harness.travel.media import dest_dir_parts, store_image
 from harness.travel.models import HotelOffer, HotelSearch, ImageCandidate
 
@@ -64,7 +65,7 @@ def write_lodging_report(
     `researched_on` (default today) stamps the snapshot's capture date — essential for trend value.
     Returns the report path. Non-destructive: raises FileExistsError if that window's report exists
     and `force` is False."""
-    stamped = researched_on or date.today()
+    stamped = researched_on or clock.today()
     folder_parts = dest_dir_parts(dest, vault_root)
     lodging_dir = vault_root.joinpath(*folder_parts, "lodging")
     win = search.check_in.isoformat()

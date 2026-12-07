@@ -1,0 +1,251 @@
+{
+ "note": "Made-up sample conditions. The days carry no dates: they are laid out from today.",
+ "place": {
+  "name": "Scottsdale",
+  "admin1": "Arizona",
+  "country_code": "US",
+  "latitude": 33.4942,
+  "longitude": -111.9261,
+  "timezone": "America/Phoenix"
+ },
+ "daily": [
+  {
+   "weather_code": 0,
+   "temp_max": 104,
+   "temp_min": 82,
+   "feels_max": 104,
+   "feels_min": 82,
+   "precip_prob": 5,
+   "precip_sum": 0.0,
+   "precip_hours": 0,
+   "snowfall_sum": 0,
+   "uv_index_max": 10,
+   "wind_gusts_max": 12,
+   "sunrise": "06:00",
+   "sunset": "19:05",
+   "us_aqi_max": 64,
+   "pm2_5_max": 15.4
+  },
+  {
+   "weather_code": 0,
+   "temp_max": 108,
+   "temp_min": 84,
+   "feels_max": 108,
+   "feels_min": 84,
+   "precip_prob": 5,
+   "precip_sum": 0.0,
+   "precip_hours": 0,
+   "snowfall_sum": 0,
+   "uv_index_max": 11,
+   "wind_gusts_max": 9,
+   "sunrise": "06:00",
+   "sunset": "19:05",
+   "us_aqi_max": 70,
+   "pm2_5_max": 16.8
+  },
+  {
+   "weather_code": 2,
+   "temp_max": 105,
+   "temp_min": 83,
+   "feels_max": 105,
+   "feels_min": 83,
+   "precip_prob": 5,
+   "precip_sum": 0.0,
+   "precip_hours": 0,
+   "snowfall_sum": 0,
+   "uv_index_max": 10,
+   "wind_gusts_max": 14,
+   "sunrise": "06:00",
+   "sunset": "19:05",
+   "us_aqi_max": 55,
+   "pm2_5_max": 13.2
+  },
+  {
+   "weather_code": 95,
+   "temp_max": 98,
+   "temp_min": 81,
+   "feels_max": 98,
+   "feels_min": 81,
+   "precip_prob": 70,
+   "precip_sum": 0.06,
+   "precip_hours": 1,
+   "snowfall_sum": 0,
+   "uv_index_max": 7,
+   "wind_gusts_max": 20,
+   "sunrise": "06:00",
+   "sunset": "19:05",
+   "us_aqi_max": 49,
+   "pm2_5_max": 11.8
+  }
+ ],
+ "hourly": [
+  {
+   "temp": 85,
+   "feels": 85,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 6
+  },
+  {
+   "temp": 83,
+   "feels": 83,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 6
+  },
+  {
+   "temp": 82,
+   "feels": 82,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 6
+  },
+  {
+   "temp": 82,
+   "feels": 82,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 5
+  },
+  {
+   "temp": 82,
+   "feels": 82,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 6
+  },
+  {
+   "temp": 83,
+   "feels": 83,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 6
+  },
+  {
+   "temp": 85,
+   "feels": 85,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 6
+  },
+  {
+   "temp": 88,
+   "feels": 88,
+   "precip_prob": 5,
+   "uv": 2.2,
+   "gusts": 7
+  },
+  {
+   "temp": 90,
+   "feels": 90,
+   "precip_prob": 5,
+   "uv": 4.3,
+   "gusts": 8
+  },
+  {
+   "temp": 93,
+   "feels": 93,
+   "precip_prob": 5,
+   "uv": 6.2,
+   "gusts": 9
+  },
+  {
+   "temp": 96,
+   "feels": 96,
+   "precip_prob": 5,
+   "uv": 7.8,
+   "gusts": 10
+  },
+  {
+   "temp": 98,
+   "feels": 98,
+   "precip_prob": 5,
+   "uv": 9.0,
+   "gusts": 10
+  },
+  {
+   "temp": 101,
+   "feels": 101,
+   "precip_prob": 5,
+   "uv": 9.7,
+   "gusts": 11
+  },
+  {
+   "temp": 103,
+   "feels": 103,
+   "precip_prob": 5,
+   "uv": 10.0,
+   "gusts": 12
+  },
+  {
+   "temp": 104,
+   "feels": 104,
+   "precip_prob": 5,
+   "uv": 9.7,
+   "gusts": 12
+  },
+  {
+   "temp": 104,
+   "feels": 104,
+   "precip_prob": 5,
+   "uv": 9.0,
+   "gusts": 12
+  },
+  {
+   "temp": 104,
+   "feels": 104,
+   "precip_prob": 5,
+   "uv": 7.8,
+   "gusts": 12
+  },
+  {
+   "temp": 103,
+   "feels": 103,
+   "precip_prob": 5,
+   "uv": 6.2,
+   "gusts": 12
+  },
+  {
+   "temp": 101,
+   "feels": 101,
+   "precip_prob": 5,
+   "uv": 4.3,
+   "gusts": 11
+  },
+  {
+   "temp": 98,
+   "feels": 98,
+   "precip_prob": 5,
+   "uv": 2.2,
+   "gusts": 10
+  },
+  {
+   "temp": 96,
+   "feels": 96,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 10
+  },
+  {
+   "temp": 93,
+   "feels": 93,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 9
+  },
+  {
+   "temp": 90,
+   "feels": 90,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 8
+  },
+  {
+   "temp": 88,
+   "feels": 88,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 7
+  }
+ ]
+}

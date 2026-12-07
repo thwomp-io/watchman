@@ -15,6 +15,7 @@ import typer
 from rich.markup import escape
 from rich.table import Table
 
+from harness import clock
 from harness.errors import HarnessError, UsageError
 from harness.finance.cli.common import console, finance_service, signed
 from harness.finance.config.settings import get_settings
@@ -75,6 +76,10 @@ def market(
         return
 
     from harness.finance.models import MarketMover, MarketQuote
+
+    if ov.price_basis:  # the session is over: say what the rows are before any number is read
+        console.print(f"[bold]{ov.price_basis}[/bold] [dim]· official closes, each against the close "
+                      "before it (extended-hours prints are not in these rows)[/dim]")
 
     def _grp(title: str, rows: list[MarketQuote], *, by_move: bool = False) -> Table:
         t = Table(title=title)
@@ -282,7 +287,7 @@ def bars(
     if sessions > 0:
         # enough calendar days to hold N sessions (weekends and holidays leave about 69%), then trim
         days = int(sessions * 1.5) + 15
-    start = (_dt.date.today() - _dt.timedelta(days=days)).isoformat()
+    start = (clock.today() - _dt.timedelta(days=days)).isoformat()
     bar_list = finance_service(feed).history(sym, start=start)
     if sessions > 0:
         bar_list = bar_list[-sessions:]
@@ -439,6 +444,10 @@ def gauges(
     feed: str = typer.Option(
         "iex", "--feed", help="Stock feed for spot/bars (options are always indicative)"
     ),
+    event: str = typer.Option(
+        "", "--event",
+        help="An event date (YYYY-MM-DD): add what the chain prices through the first expiry after it",
+    ),
     as_json: bool = typer.Option(False, "--json", help="Flat scalars — dashboard-tile ready"),
 ) -> None:
     """Options-positioning gauges — put/call ratio + IV30 vs HV30 with the spread read.
@@ -449,7 +458,11 @@ def gauges(
     label. SENTIMENT THERMOMETERS, never advice — heavy puts can be fear or longs buying insurance;
     the interpretation is yours. Short interest is NOT here (broker card / FINRA is the source).
     """
-    rep = finance_service(feed).gauges(symbol.upper())
+    try:
+        when = _dt.date.fromisoformat(event) if event else None
+    except ValueError as exc:
+        raise HarnessError(f"--event {event!r}: a date as YYYY-MM-DD") from exc
+    rep = finance_service(feed).gauges(symbol.upper(), when)
     if as_json:
         console.print_json(rep.model_dump_json())
         return
@@ -495,6 +508,19 @@ def gauges(
             gloss,
         )
     console.print(t)
+    em = rep.event_move
+    if em is not None:
+        # one labeled line: what is priced, from which contracts, and how soft the quote is
+        console.print(
+            f"[bold]Priced through {em.expiry}[/bold] (event {em.event}, {em.days_to_expiry}d): "
+            f"[bold]±{em.implied_pct:.1f}%[/bold] · the {em.strike:g} straddle = {em.call_mid:.2f} call + "
+            f"{em.put_mid:.2f} put = {em.straddle:.2f} · quotes {em.width:.2f} wide ({em.width_pct:.0f}% "
+            "of the straddle)"
+        )
+        for n in em.notes:
+            console.print(f"[dim]  • {n}[/dim]")
+        console.print("[dim]  • what the market has priced, to judge a reaction against. Not a forecast, "
+                      "not a trade idea.[/dim]")
     for n in rep.notes:
         console.print(f"[dim]  • {n}[/dim]")
 
@@ -503,11 +529,15 @@ def calendar(
     days: int = typer.Option(14, "--days", help="Days ahead, today included (Nasdaq publishes ~2 weeks)"),
     show_all: bool = typer.Option(False, "--all", help="Every US release + auction, not just the high tier"),
     refresh: bool = typer.Option(False, "--refresh", help="Ignore the cache"),
+    start: str = typer.Option(
+        "", "--from", help="Begin the window on this day (YYYY-MM-DD) instead of today"),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
     """The macro release calendar from primary sources — economic releases (with actual /
     consensus / previous once printed, Nasdaq), FOMC decisions + estimated minutes (the Fed's own
-    calendar), coupon auctions (TreasuryDirect), market holidays and early closes (SIFMA, NYSE).
+    calendar), coupon auctions (TreasuryDirect), market holidays and early closes (SIFMA, NYSE),
+    and the days Tokyo, Seoul, Hong Kong, London, Frankfurt or Paris is closed or keeps different
+    hours (the market-data provider's exchange calendar; needs its key).
     A printed number is read from its agency where one is reachable (BLS, BEA, Census) and shown
     with the agency's name; a figure the agency left out reads 'not published'.
     High tier by default: CPI, PPI, payrolls, PCE, GDP,
@@ -522,10 +552,13 @@ def calendar(
     if as_json:
         from harness.finance.reads import calendar_payload
 
-        console.print_json(json.dumps(calendar_payload(days, show_all=show_all, refresh=refresh)))
+        console.print_json(json.dumps(
+            calendar_payload(days, show_all=show_all, refresh=refresh, start=start or None)))
         return
-    cal = build_calendar(days, refresh=refresh)
-    events = [e for e in cal.events if show_all or e.tier == "high" or e.source == "treasury"]
+    from harness.finance.reads import calendar_shown, calendar_start
+
+    cal = build_calendar(days, today=calendar_start(start or None), refresh=refresh)
+    events = [e for e in cal.events if calendar_shown(e, show_all)]
     console.print(f"[bold]calendar · {cal.start} + {days}d · {len(events)} events"
                   f"{'' if show_all else ' (high tier + auctions; --all for every release)'}[/bold]")
     current = ""
@@ -559,8 +592,9 @@ def _fmt_spread(curve: Any, name: str) -> str:
 def global_markets(
     section: list[str] = typer.Option(
         None, "--section", "-s",
-        help="Rails to show (futures/rates/asia/europe/oil/metals/fx); default all. The `rates` "
-        "rail also carries the Treasury cash curve (2-yr level, 2s10s/3m10s/5s30s).",
+        help="Rails to show (futures/rates/asia/europe/oil/metals/fx/crypto); default all. The `rates` "
+        "rail also carries the Treasury cash curve (2-yr level, 2s10s/3m10s/5s30s); `crypto` is the "
+        "one that trades on a weekend (24h and 7d change; needs the market-data key).",
     ),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
@@ -585,11 +619,18 @@ def global_markets(
 
         console.print_json(json.dumps(global_payload(secs)))
         return
-    bad = [s for s in (secs or []) if s not in GLOBAL_RAILS]
+    from harness.finance.crypto import CRYPTO_SECTION, fetch_rows
+
+    valid = [*GLOBAL_RAILS, CRYPTO_SECTION]
+    bad = [s for s in (secs or []) if s not in valid]
     if bad:
-        raise HarnessError(f"unknown section(s): {', '.join(bad)} (valid: {', '.join(GLOBAL_RAILS)})")
-    resolved = resolve_rails(secs)
-    rails = resolved.rails
+        raise HarnessError(f"unknown section(s): {', '.join(bad)} (valid: {', '.join(valid)})")
+    crypto_rows, crypto_note = fetch_rows() if secs is None or CRYPTO_SECTION in secs else ([], "")
+    rail_secs = [s for s in secs if s != CRYPTO_SECTION] if secs is not None else None
+    crypto_only = secs is not None and not rail_secs
+    resolved = resolve_rails(rail_secs) if not crypto_only else None
+    rails = resolved.rails if resolved is not None else {}
+    secs = rail_secs
 
     # The cash curve rides with the rates rail (default read includes it). Best-effort: a
     # Treasury outage is a note on the payload, never a failed overnight read.
@@ -657,7 +698,74 @@ def global_markets(
                     console.print(f"[dim]  {curve.note}[/dim]")
             elif curve_note:
                 console.print(f"[yellow]  {curve_note}[/yellow]")
-    for note in resolved.notes:
+            from harness.finance.fed_path import fed_path
+
+            path = fed_path()
+            if path.meetings:
+                now_rate = f" · rate now {path.rate_now:.2f}%" if path.rate_now is not None else ""
+                as_of = path.as_of or "as of n/a"
+                pt = Table(title=f"FED PATH · priced by fed funds futures ({as_of}){now_rate}")
+                pt.add_column("Meeting")
+                pt.add_column("Priced")
+                pt.add_column("Move (bp)", justify="right")
+                pt.add_column("Rate after", justify="right")
+                pt.add_column("Contracts")
+                for mv in path.meetings:
+                    color = "red" if mv.move_bp > 0 else "green" if mv.move_bp < 0 else "dim"
+                    pt.add_row(
+                        f"{_dt.date.fromisoformat(mv.decision_date):%a %b %d}", mv.label,
+                        f"[{color}]{mv.move_bp:+.1f}[/{color}]", f"{mv.rate_after:.2f}%",
+                        f"[dim]{', '.join(mv.contracts)}[/dim]",
+                    )
+                console.print(pt)
+                console.print(f"[dim]  {path.method}; check the rate now against the target range[/dim]")
+            for n in path.notes:
+                console.print(f"[dim]  {escape(n)}[/dim]")
+    if crypto_rows:
+        # a crypto "day" has no close, so the windows are measured from the clock
+        t = Table(title="CRYPTO · around the clock")
+        t.add_column("")
+        t.add_column("Price", justify="right")
+        t.add_column("24h %", justify="right")
+        t.add_column("7d %", justify="right")
+        t.add_column("As of", justify="right")
+
+        def _signed(v: float | None) -> str:
+            if v is None:
+                return "—"
+            color = "green" if v > 0 else "red" if v < 0 else "dim"
+            return f"[{color}]{v:+.2f}%[/{color}]"
+
+        for r in crypto_rows:
+            when = r.as_of[11:16] + "Z" + (" STALE" if r.stale else "") if r.as_of else "—"
+            price = f"{r.price:,.2f}" if r.price is not None else "—"
+            day, week = _signed(r.change_24h_pct), _signed(r.change_7d_pct)
+            t.add_row(r.name, price, day, week, f"[dim]{when}[/dim]")
+        console.print(t)
+        console.print(f"[dim]  {crypto_rows[0].source}; references are hourly closes on the same venue[/dim]")
+    if crypto_note:
+        console.print(f"[dim]{escape(crypto_note)}[/dim]")
+    if resolved is not None and resolved.venues:
+        from harness.finance.venue_calendar import UNCOVERED
+
+        # what the exchange calendar says, beside what the rows infer: a holiday a reader would
+        # otherwise assume open, an early close, the overnight session
+        t = Table(title="SESSIONS · exchange calendar")
+        t.add_column("")
+        t.add_column("Now")
+        t.add_column("Next")
+        any_flags = any(v["flags"] for v in resolved.venues)
+        if any_flags:
+            t.add_column("Calendar")
+        for v in resolved.venues:
+            cells = [v["name"], v["phase_label"], f"[dim]{v['next_label']}[/dim]"]
+            if any_flags:
+                cells.append(f"[yellow]{escape('; '.join(v['flags']))}[/yellow]")
+            t.add_row(*cells)
+        console.print(t)
+        console.print(f"[dim]  not covered by the exchange calendar: {', '.join(UNCOVERED)} "
+                      f"(those rows use venue hours and the feed's own clock)[/dim]")
+    for note in resolved.notes if resolved is not None else []:
         # roll days, alias fallbacks and continuity gaps — the lines a take must not skip
         color = "yellow" if note.startswith(("CONTINUITY", "continuity")) or "ROLL" in note else "dim"
         console.print(f"[{color}]{escape(note)}[/{color}]")
@@ -743,7 +851,7 @@ def moves(
     try:
         grp = _parse_groups(groups) if groups else None
         lo = _dt.date.fromisoformat(start)
-        hi = _dt.date.fromisoformat(end) if end else _dt.date.today()
+        hi = _dt.date.fromisoformat(end) if end else clock.today()
         table = finance_service(feed).moves([s.upper() for s in symbols], lo, hi, groups=grp)
     except (ProviderError, ValueError) as e:
         raise HarnessError(str(e)) from e

@@ -22,10 +22,11 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date
 from pathlib import Path
 from typing import Any
 
+from harness import clock
 from harness.career.providers.levels import ATTRIBUTION, BASE, fetch_levels_page, parse_money
 from harness.errors import ProviderError
 
@@ -166,7 +167,7 @@ def newest_available_year(
 ) -> tuple[int, str]:
     """(year, text) for the newest year whose report serves as markdown, probing downward from
     this year; a named refusal when none does."""
-    y = (today or date.today()).year
+    y = (today or clock.today()).year
     tried = []
     for year in range(y, y - span - 1, -1):
         try:
@@ -295,7 +296,7 @@ def build_report(
         "us": us,
         "metro": met,
         "urls": {"report": report_url(year), "us": family_url(family), "metro": family_url(family, metro)},
-        "fetched_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+        "fetched_at": clock.now(UTC).replace(microsecond=0).isoformat(),
         "attribution": ATTRIBUTION,
         "from_cache": False,
     }

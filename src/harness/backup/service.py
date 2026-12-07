@@ -37,6 +37,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.bus.store import harness_state_dir
 from harness.paths import TOOL_DIRS, which_tool
 from harness.settings import BaseToolkitSettings, overlay_get
@@ -210,7 +211,7 @@ def tar_dir(src: Path, dest: Path, exclude: list[str]) -> tuple[int, list[str]]:
 def build_snapshot(cfg: BackupConfig, work: Path, now: datetime | None = None) -> Manifest:
     """Populate `work` with repos/ sqlite/ dirs/ + the manifest. Missing sources are warnings, not
     failures — one absent optional dir must never cost the whole snapshot."""
-    when = now or datetime.now().astimezone()
+    when = now or clock.real_now().astimezone()
     manifest = Manifest(created=when.isoformat(timespec="seconds"), host=platform.node())
     for sub in ("repos", "sqlite", "dirs"):
         (work / sub).mkdir(parents=True, exist_ok=True)
@@ -393,7 +394,7 @@ def run_backup(
 ) -> BackupResult:
     """The whole job: build → seal → land → prune → log (+ bus). A failure is logged + published
     as an ALERT (when notify) and re-raised, so launchd's exit code and the Inbox both say so."""
-    when = now or datetime.now().astimezone()
+    when = now or clock.real_now().astimezone()
     stamp = stamp_for(when)
     t0 = time.monotonic()
     try:
@@ -499,7 +500,7 @@ def inspect_snapshot(snap: Path, now: datetime) -> SnapshotInfo:
 
 
 def status(cfg: BackupConfig, now: datetime | None = None, age_bin: str = "age") -> BackupStatus:
-    when = now or datetime.now().astimezone()
+    when = now or clock.real_now().astimezone()
     checks: list[Check] = []
     checks.append(Check(name="age installed", ok=which_tool(age_bin) is not None, fix="brew install age"))
     checks.append(

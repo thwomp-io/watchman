@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, date, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from harness import clock
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection
@@ -88,10 +90,10 @@ class FinanceService:
         from harness.finance.sessions import ET, OPEN, session_close, us_session
 
         state, current = us_session(now)
-        clock = (now or datetime.now(UTC)).astimezone(ET)
-        target = day or (clock.date() if state == "pre-open" else current)
-        complete = target < clock.date() or (target == clock.date() and state == "closed")
-        if target == clock.date() and state == "pre-open":
+        wall = (now or clock.now(UTC)).astimezone(ET)
+        target = day or (wall.date() if state == "pre-open" else current)
+        complete = target < wall.date() or (target == wall.date() and state == "closed")
+        if target == wall.date() and state == "pre-open":
             return [SessionShape(symbol=s.upper(), session=target.isoformat(), state="not open",
                                  bar=f"{minutes}Min", feed=self._feed,
                                  notes=[f"the {target.isoformat()} session hasn't opened (09:30 ET)"])
@@ -141,14 +143,44 @@ class FinanceService:
             return {}
 
     # ---- bird's-eye market overview ----
-    def market(self) -> MarketOverview:
+    def market(self, now: datetime | None = None) -> MarketOverview:
         """Point-in-time market-regime read: indices + breadth + sector rotation + semis + mega-cap
         dispersion. ONE snapshots call covers the whole basket; `build_overview` does the pure
         deterministic compute. The interpretive 'take' is a separate agent artifact, never computed
-        here (the dashboard reads finance/market/take.md, not a live model call)."""
-        from harness.finance.market import all_symbols, build_overview
+        here (the dashboard reads finance/market/take.md, not a live model call).
 
-        return build_overview(self.quote(all_symbols()))
+        Outside the regular session every row is that session's official close against the close
+        before it, as `positions` does: the latest trade is then an after-hours, overnight or
+        pre-market print, and a day % built on it is not the day's move. `price_basis` and the first
+        note say which session; a symbol with no official close keeps its latest trade and is named."""
+        from harness.finance.market import all_symbols, build_overview
+        from harness.finance.sessions import us_session
+
+        symbols = all_symbols()
+        quotes = self.quote(symbols)
+        state, session = us_session(now)
+        if state == "live":
+            return build_overview(quotes)
+        closes = self.session_closes(symbols, session)
+        kept: list[str] = []
+        for q in quotes:
+            closed = closes.get(q.symbol.upper())
+            if closed is None:
+                if q.available:
+                    kept.append(q.symbol)
+                continue
+            q.price, q.prev_close, q.available = closed.close, closed.prior_close, True
+        overview = build_overview(quotes)
+        overview.price_basis = f"close {session.isoformat()}"
+        sources = " + ".join(sorted({c.source for c in closes.values()})) or "none available"
+        overview.notes.insert(0, (
+            f"The regular session is over: every row is the {session.isoformat()} official close "
+            f"({sources}) against the close before it, not an extended-hours print."))
+        if kept:
+            overview.notes.insert(1, (
+                f"No official close for {', '.join(kept)}: those rows are the latest trade, which may "
+                "be an extended-hours print."))
+        return overview
 
     # ---- the latest FOMC decision (federalreserve.gov RSS, keyless) ----
     def fed(self) -> FomcDecision:
@@ -314,7 +346,11 @@ class FinanceService:
             )
 
         from harness.finance.multiples import compute_multiples
-        from harness.finance.providers.edgar_provider import EdgarProvider
+        from harness.finance.providers.edgar_provider import (
+            SAMPLE_FIGURES_NOTE,
+            StaticEdgarProvider,
+            build_edgar_provider,
+        )
 
         lookup = self.resolve_cik(symbol, cik=cik)
         if not lookup.found or lookup.cik is None:
@@ -330,21 +366,24 @@ class FinanceService:
             else Quote(symbol=symbol.upper(), available=False, note="no quote returned")
         )
         # YTD facts ride along for the cumulative-quarter TTM, so keep a deeper window
-        provider = EdgarProvider(recent=max(recent, 16))
+        provider = build_edgar_provider(recent=max(recent, 16))
         # Splits since the share count's date (the filing can predate a split while the price is
         # post-split). Best effort: a provider without the endpoint or a failed call = no adjustment.
         splits: list[tuple[str, float]] = []
         market = self._provider()
         if hasattr(market, "get_splits"):
-            from datetime import date, timedelta
+            from datetime import timedelta
 
             try:
-                splits = market.get_splits(symbol, (date.today() - timedelta(days=400)).isoformat())
+                splits = market.get_splits(symbol, (clock.today() - timedelta(days=400)).isoformat())
             except Exception:  # noqa: BLE001 — an adjustment source, never a failed read
                 splits = []
-        return compute_multiples(
+        result = compute_multiples(
             provider, symbol.upper(), lookup.cik, quote, entity_name=lookup.title, splits=splits
         )
+        if isinstance(provider, StaticEdgarProvider):
+            result.notes.insert(0, SAMPLE_FIGURES_NOTE)
+        return result
 
     # ---- side-by-side comparison of a pick-set ----
     def compare(self, symbols: list[str], *, recent: int = 8) -> CompareReport:
@@ -355,6 +394,7 @@ class FinanceService:
         agent-written doc — never computed here (no model in the loop)."""
         from harness.finance.compare import build_compare
         from harness.finance.config.settings import get_settings
+        from harness.finance.providers.edgar_provider import SAMPLE_FIGURES_NOTE
         from harness.finance.research import resolve_research_dir
 
         syms = [s.upper() for s in symbols]
@@ -377,9 +417,18 @@ class FinanceService:
             d = resolve_research_dir(sym, tracker, held)
             if d.is_dir():
                 research_dirs[sym] = str(d.relative_to(tracker))
-        return build_compare(syms, quotes, mults, screens, mult_errors, research_dirs)
+        report = build_compare(syms, quotes, mults, screens, mult_errors, research_dirs)
+        if any(SAMPLE_FIGURES_NOTE in m.notes for m in mults.values()):
+            report.notes.insert(0, SAMPLE_FIGURES_NOTE)
+        return report
 
     # ---- history (chart-able bars) ----
+    def corporate_actions(
+        self, symbols: list[str], start: date, end: date
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Dividends, splits and name changes for the symbols (see the provider)."""
+        return self._provider().get_corporate_actions(symbols, start, end)
+
     def history(
         self, symbol: str, *, start: str, end: str | None = None, timeframe: str = "1Day"
     ) -> list[Bar]:
@@ -481,7 +530,7 @@ class FinanceService:
 
         from harness.finance.correlate import build_correlation
 
-        start = (date.today() - timedelta(days=days)).isoformat()
+        start = (clock.today() - timedelta(days=days)).isoformat()
         # fetch the UNION of matrix symbols + factor members — the basket needs its own bars even
         # when no basket name is a matrix symbol (the old code only fetched matrix
         # symbols, so a disjoint --factor silently produced no factor block at any N)
@@ -514,7 +563,7 @@ class FinanceService:
         return rep
 
     # ---- gauges (options positioning: put/call + IV30 vs HV30) ----
-    def gauges(self, symbol: str) -> OptionGauges:
+    def gauges(self, symbol: str, event: date | None = None) -> OptionGauges:
         """Options-positioning gauges for one underlying: gather the option-chain snapshots, the
         spot quote, and ~3 months of daily closes, then the pure `build_gauges` math.
 
@@ -536,7 +585,7 @@ class FinanceService:
         sym = symbol.upper()
         snapshots = provider.fetch_option_chain_snapshots(sym)
         quote = provider.get_quotes([sym])[0]
-        start = (date.today() - timedelta(days=70)).isoformat()  # ≥31 trading closes for HV30
+        start = (clock.today() - timedelta(days=70)).isoformat()  # ≥31 trading closes for HV30
         closes = [b.c for b in provider.get_bars(sym, start=start)]
         oi: dict[str, int] | None = None
         oi_as_of: str | None = None
@@ -545,7 +594,7 @@ class FinanceService:
             oi, oi_as_of = provider.fetch_option_open_interest(sym)
         except Exception as e:  # noqa: BLE001 — OI is a bonus layer; its outage never sinks the verb
             oi, oi_error = None, str(e)
-        return build_gauges(
+        rep = build_gauges(
             sym,
             snapshots,
             spot=quote.price,
@@ -554,6 +603,13 @@ class FinanceService:
             oi_as_of=oi_as_of,
             oi_error=oi_error,
         )
+        if event is not None:
+            from harness.finance.gauges import event_move
+
+            rep.event_move = event_move(snapshots, quote.price, event)
+            if rep.event_move is None:
+                rep.notes.append(f"no two-sided straddle on an expiry on or after {event}")
+        return rep
 
     # ---- positions: the full asset table — live quotes + last-known NAV + static balances ----
     def positions(self, now: datetime | None = None) -> PortfolioSnapshot:
@@ -652,7 +708,9 @@ class FinanceService:
             out.append(r.value)
         return out
 
-    def wire(self, *, source: str | None = None, limit: int = 8) -> WireDigest:
+    def wire(
+        self, *, source: str | None = None, limit: int = 8, since: datetime | None = None
+    ) -> WireDigest:
         """Broad-market news wire — the `feeds.yaml` source feeds aggregated NEWEST-FIRST across
         sources (the `wire` verb / `finance_wire` MCP tool). The 'what's the market narrative today?'
         layer for a `market take`.
@@ -686,6 +744,13 @@ class FinanceService:
         # newest-first. `published` is "YYYY-MM-DD HH:MM" (UTC-ish) → lexical sort == chronological;
         # unparseable/blank dates sort last (treated as "" → oldest), never dropped.
         digest.items.sort(key=lambda it: it.published or "", reverse=True)
+        if since is not None:  # a second read: only what is newer (an undated item is kept)
+            from harness.finance.wire_window import wire_stamp
+
+            cut = wire_stamp(since)
+            kept = [it for it in digest.items if not it.published or it.published > cut]
+            digest.since, digest.skipped_older = cut, len(digest.items) - len(kept)
+            digest.items = kept
         if source and not feeds:
             digest.notes.append(f"no feed name matches source '{source}'")
         return digest
@@ -706,7 +771,7 @@ class FinanceService:
         )
 
         sym = symbol.upper()
-        end = date.today()
+        end = clock.today()
         start = end - timedelta(days=months * 30)
         bars = self.history(sym, start=start.isoformat(), timeframe="1Day")
 
@@ -782,7 +847,6 @@ class FinanceService:
         unwind sell-planning dashboard. Composes per-lot live gain/loss + harvestability, the vest
         calendar, the wash-sale windows, and the holding's price + bars + support levels into one JSON.
         `symbol` defaults to the concentrated (lotted) holding from config. Read-only."""
-        from datetime import date as _date
         from datetime import timedelta
 
         from harness.finance.levels import support_levels
@@ -817,7 +881,7 @@ class FinanceService:
             else None
         )
 
-        start = (_date.today() - timedelta(days=days)).isoformat()
+        start = (clock.today() - timedelta(days=days)).isoformat()
         bars = self.history(sym, start=start)
         levels = support_levels(bars) if bars else []
 
@@ -857,7 +921,7 @@ class FinanceService:
             wash_sale=wash_sale_status(seed.vest_dates),
             support_levels=levels,
             bars=bars,
-            today=_date.today(),
+            today=clock.today(),
             progress=progress,
         )
         return report

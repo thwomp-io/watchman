@@ -8,6 +8,7 @@ scorecards:
     print_date: 2026-07-30
     grade: GOOD
     price_reaction: 3.2
+    implied_move: 4.5
     held: true
     headline: "GOOD — cloud growth steady, retail margin up again; the guide bracketed consensus instead of beating it"
     key_facts:
@@ -20,6 +21,7 @@ scorecards:
     print_date: 2026-06-03
     grade: OK
     price_reaction: -4.5
+    implied_move: 5.5
     held: true
     headline: "OK — net new recurring revenue in-line, the guide in-line; at this multiple in-line sells off, and the employer position sold off"
     key_facts:
@@ -32,6 +34,7 @@ scorecards:
     print_date: 2026-05-28
     grade: GREAT
     price_reaction: 5.9
+    implied_move: 6.6
     held: true
     headline: "GREAT — data-center revenue above the high end with a guide that stepped up again; supply, not demand, is still the constraint"
     key_facts:
@@ -45,6 +48,7 @@ scorecards:
     print_date: 2026-06-12
     grade: GREAT
     price_reaction: 7.7
+    implied_move: 8.1
     held: false
     headline: "GREAT — custom-silicon revenue guide raised for the third quarter running; the watchlist name earned a research card, not a chase"
     key_facts:

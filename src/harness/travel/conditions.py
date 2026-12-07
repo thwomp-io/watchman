@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.bus.models import EventDraft, Severity
 from harness.travel.models import (
     AirQualityReport,
@@ -426,7 +427,7 @@ def conditions_pulse(svc: TravelService, *, today: date | None = None) -> Condit
     within ``arm_days`` of its start — thresholds from weights.yaml ``conditions:``. quiet=True ->
     a standing run ends silently. Detection only; the agent narrates. `today` is injectable for tests."""
     cfg = svc.weights.conditions
-    day0 = today or date.today()
+    day0 = today or clock.today()
     end = day0 + timedelta(days=max(0, cfg.horizon_days))
 
     weather = svc.get_weather(cfg.home, day0, end)  # ProviderError propagates (home must resolve)

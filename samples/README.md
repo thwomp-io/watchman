@@ -45,6 +45,21 @@ samples/packs/<persona>/
 A pack needs a directory only for the lanes it covers. The bundled ones cover all of them, because a
 lane a pack omits would fall back to a real corpus on the machine, and the demo must never do that.
 
+## The pack's moment
+
+- Each bundled pack states the moment its made-up data describes: `as_of` in `pack.yaml`, an ISO
+  instant with an offset (`2026-08-24T12:30:00-04:00`).
+- Loading the pack pins the clock to that moment (`--pack`, `WEIGHTS_PACK`, or the console's persona
+  switch). Every verb and the console read "today" as that day: open orders have not expired, the next
+  trip is still ahead, "days until" does not drift, and a screenshot taken next year matches one taken
+  today. The console's header says `SAMPLE DATA · AS OF …` in place of the time.
+- A pinned clock asks no live source for what only the present can answer. Upcoming print dates are
+  estimated from the pack's own scored prints, and conditions come from `travel/weather.json`.
+- All four packs share one moment (a test checks it), so a persona switch never jumps the date.
+- Your own pack may state `as_of` too. A pack without one runs on the real clock.
+- To move the moment: change `as_of`, re-run the generators below, and re-date what was written by hand
+  (the conditions report, the Inbox wording, the plans). `HARNESS_NOW` pins the clock for one command.
+
 ## The sample market data
 
 - Both files are generated: `scripts/gen_demo_quotes.py` writes the quotes, and
@@ -55,16 +70,41 @@ lane a pack omits would fall back to a real corpus on the machine, and the demo 
 - The year contains three kinds of bad day (a chip index, long bonds and a software index each falling
   hard), which is what the Projections tab's Defensive view scores a roster against.
 
+## The sample dividends
+
+- `finance/corporate-actions.json` in each pack holds a few made-up dividends in the market-data
+  provider's own shape, dated around the pack's `as_of`. `hn finance dividends` reads it offline.
+
 ## The sample destinations
 
-- `travel/destinations/` in each pack is generated: `python3 scripts/gen_sample_destinations.py --today
-  YYYY-MM-DD` writes a page, fare and lodging reports with their JSON sidecars, and a food bank for the
-  destinations the pack's travel weights name (`--check` verifies the committed files, and a test runs it).
+- `travel/destinations/` in each pack is generated: `python3 scripts/gen_sample_destinations.py` writes a
+  page, fare and lodging reports with their JSON sidecars, and a food bank for the destinations the
+  pack's travel weights name (`--check` verifies the committed files, and a test runs it).
 - The places are real. Every fare, hotel, restaurant and rating is made up, and hotels say `(sample)`.
-- Report dates are relative to `--today`, which the run records in `destinations/_generated.json`.
-  Re-run it before a release, so the demo's travel windows are upcoming and its snapshots read as recent.
+- Report dates are relative to the pack's `as_of` date: travel windows on the weekends about eight and
+  thirteen weeks out, researched a few days before. `--check` fails when `as_of` moves without a regen.
 - One destination per pack is left as a page with no research, which is what an unresearched place
   looks like on the Destinations tab.
+
+## The sample fundamentals
+
+- `finance/fundamentals.json` in each pack is generated: `python3 scripts/gen_sample_fundamentals.py`
+  (`--check` verifies the committed files, and a test runs it). It holds made-up reported figures for
+  the companies on that pack's own Compare tab, in the shape of the public filings data: three quarters
+  and a fiscal year for 2025, two quarters of 2026 and a balance sheet dated 2026-06-30.
+- A pack with this file reads valuation multiples from it and makes no request to the filings host. The
+  Compare table's first note says the figures are sample data.
+- A fund on a Compare tab files no reports and has no entry (its multiples read `—`). A new company on
+  a pack's Compare tab needs a row in the script's `FILERS` table; the script stops and says so.
+
+## The sample conditions
+
+- `travel/weather.json` in each pack is generated: `python3 scripts/gen_sample_weather.py` (`--check`
+  verifies the committed files, and a test runs it). It holds one place and four made-up days with no
+  dates, laid on the calendar from today, plus the hours of the first day.
+- The four days are the ones the pack's written conditions report describes, and each pack's
+  `conditions.thresholds` are set so the engine raises the flags that report lists (a test checks it).
+- A pack with this file reads weather and air quality from it and makes no forecast request.
 
 ## Your own pack
 

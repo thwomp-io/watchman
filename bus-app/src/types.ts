@@ -92,6 +92,9 @@ export interface AppConfig {
   writes?: string[];
   /** Served only: true under `hn console demo` (sample packs, nothing real reachable). */
   demo?: boolean;
+  /** The moment a loaded sample pack describes (an ISO instant): the console's "now". Null or
+   * absent on the real clock. */
+  pinned_now?: string | null;
 }
 
 export type SurfaceState =

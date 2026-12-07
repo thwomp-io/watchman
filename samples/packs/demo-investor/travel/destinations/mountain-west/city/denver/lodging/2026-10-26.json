@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-08-20",
+ "location": "Denver, Colorado",
+ "check_in": "2026-10-26",
+ "check_out": "2026-10-29",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Lantern House (sample)",
+   "hotel_class": 4,
+   "rating": 4.8,
+   "reviews": 1465,
+   "price_per_night": 194,
+   "total": 582,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Meridian Hotel (sample)",
+   "hotel_class": 4,
+   "rating": 4.7,
+   "reviews": 2668,
+   "price_per_night": 381,
+   "total": 1143,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Tidewater Hotel (sample)",
+   "hotel_class": 4,
+   "rating": 4.8,
+   "reviews": 1424,
+   "price_per_night": 545,
+   "total": 1635,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Alder Resort (sample)",
+   "hotel_class": 5,
+   "rating": 4.4,
+   "reviews": 2431,
+   "price_per_night": 737,
+   "total": 2211,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Juniper Hotel (sample)",
+   "hotel_class": 5,
+   "rating": 4.6,
+   "reviews": 768,
+   "price_per_night": 1236,
+   "total": 3708,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

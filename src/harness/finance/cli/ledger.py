@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
-from datetime import date
 from typing import TYPE_CHECKING, cast
 
 import typer
 from rich.markup import escape
 from rich.table import Table
 
+from harness import clock
 from harness.errors import HarnessError, UsageError
 from harness.finance.cli.common import console, finance_service, money_short, signed
 from harness.finance.config.settings import get_settings
@@ -154,7 +154,7 @@ def _after_hours(as_json: bool) -> None:
         return
     title = f"After hours vs the {ah.session} close — thin-print estimate (extended hours, not a forecast)"
     table = Table(title=title)
-    for col in ("Symbol", "Shares", "Close", "Last", "Time (ET)", "Move $", "Move %"):
+    for col in ("Symbol", "Shares", "Close", "Last", "Time (ET)", "Session", "Move $", "Move %"):
         table.add_column(col)
     for r in ah.rows:
         when = _dt.datetime.fromisoformat(r.t.replace("Z", "+00:00")).astimezone(ET) if r.t else None
@@ -164,6 +164,7 @@ def _after_hours(as_json: bool) -> None:
             f"{r.close:,.2f}" if r.close is not None else "—",
             f"{r.price:,.2f}" if r.price is not None else f"[dim]{r.note}[/dim]",
             f"{when:%a %H:%M}" if when else "",
+            f"{r.phase}; {r.note}" if r.phase and r.note else r.phase,
             signed(r.move, money=True) if r.move is not None else "[dim]excluded[/dim]",
             signed(r.move_pct) if r.move_pct is not None else "",
         )
@@ -207,7 +208,7 @@ def log_fill(
         raise UsageError(f"log-fill writes only the tracker-resident ledger ({path}); the active seed is "
               f"{settings.portfolio_path} (a weight pack or the packaged default): nothing written")
     try:
-        when = (_dt.datetime.strptime(at, "%Y-%m-%d %H:%M") if at else _dt.datetime.now()).astimezone()
+        when = (_dt.datetime.strptime(at, "%Y-%m-%d %H:%M") if at else clock.now()).astimezone()
     except ValueError as e:
         raise UsageError("--at must look like 2026-10-30 08:02") from e
     fill = Fill(symbol=symbol, qty=qty, price=price, screen=screen, when=when, account=account,
@@ -388,7 +389,6 @@ def fund_holdings(
     the filing is law (~1 quarter stale by design). With --write-yaml, regenerates the corpus
     reference file preserving enrichment and prints the roster DIFF vs the prior filing — the
     manager's rotation, itemized. Run quarterly to refresh the fund roster."""
-    from datetime import date as _date
 
     from harness.finance import nport
     from harness.settings import overlay_get
@@ -416,7 +416,7 @@ def fund_holdings(
                 (r.get("name", ""), float(r.get("pct", 0) or 0)) for r in nport.read_reference_rows(existing)
             ]
             diff = nport.diff_rosters(old_rows, [(h.name, h.pct) for h in filing.holdings])
-        new_text, stats = nport.merge_reference_yaml(existing, filing, fetched=_date.today().isoformat())
+        new_text, stats = nport.merge_reference_yaml(existing, filing, fetched=clock.today().isoformat())
         path.write_text(new_text)
 
     if as_json:
@@ -690,7 +690,7 @@ def _log_networth(total: float, basis: str = "live") -> None:
     """Upsert today's net-worth total into finance/networth-history.json (the `line` viz data shape).
     Non-destructive: replaces today's point if present, else appends; keeps the series date-sorted."""
     path = get_settings().tracker_path / "finance" / "networth-history.json"
-    today = date.today().isoformat()
+    today = clock.today().isoformat()
     if path.exists():
         data = json.loads(path.read_text())
     else:

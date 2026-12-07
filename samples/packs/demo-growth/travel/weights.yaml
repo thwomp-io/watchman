@@ -21,6 +21,10 @@ flight:
 conditions:
   home: "Denver, CO"
   horizon_days: 3
+  # This persona's own comfort lines: a summer high is ordinary here, so only an unusual day flags.
+  thresholds:
+    heat_high_f: 90
+    uv: 11
 
 # Example event-interest tiering: the only leagues worth building a trip AROUND (everything else is
 # perk-tier — surfaced, never the anchor). Edit to taste.

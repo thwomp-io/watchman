@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-19",
+ "origins": [
+  "PHX"
+ ],
+ "dest_iata": "LIH",
+ "depart": "2026-10-27",
+ "return": "2026-10-30",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "PHX",
+ "fares": [
+  {
+   "origin": "PHX",
+   "cabin": "economy",
+   "price": 466,
+   "stops": 1,
+   "duration_min": 571,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-10-27 11:45",
+   "arrive_time": "2026-10-27 20:31"
+  },
+  {
+   "origin": "PHX",
+   "cabin": "economy",
+   "price": 522,
+   "stops": 0,
+   "duration_min": 372,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-10-27 09:30",
+   "arrive_time": "2026-10-27 15:12"
+  },
+  {
+   "origin": "PHX",
+   "cabin": "first",
+   "price": 1253,
+   "stops": 0,
+   "duration_min": 414,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-10-27 16:30",
+   "arrive_time": "2026-10-27 22:54"
+  }
+ ]
+}

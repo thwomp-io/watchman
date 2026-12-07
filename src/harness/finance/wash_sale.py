@@ -11,6 +11,8 @@ from datetime import date, timedelta
 
 from pydantic import BaseModel
 
+from harness import clock
+
 WASH_DAYS = 30
 
 
@@ -32,7 +34,7 @@ def wash_sale_status(vest_dates: list[str], today: date | None = None) -> WashSa
     A window is clean when no vest lands within 30 days of it. (Harvesting more shares than the
     vest replaces still works inside a poisoned window; that path isn't modeled here.)
     """
-    today = today or date.today()
+    today = today or clock.today()
     vests = sorted(date.fromisoformat(v) for v in vest_dates)
     margin = timedelta(days=WASH_DAYS)
     poisoned = [(v - margin, v + margin, v) for v in vests]

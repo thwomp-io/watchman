@@ -24,6 +24,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.paths import cache_file
 from harness.travel.providers.base import ProviderError
 from harness.travel.providers.food_provider import SerpApiLocalFoodProvider
@@ -151,9 +152,9 @@ class PlacesService:
         raw, cached = self.results.search(self._search_params(query, anchor), refresh=refresh)
         out.anchor, out.from_cache = anchor, cached
         out.spent = self.results.search_count + self.anchors.search_count - before
-        places = [place_from(r, anchor, today or date.today()) for r in raw.get("local_results") or []]
+        places = [place_from(r, anchor, today or clock.today()) for r in raw.get("local_results") or []]
         if isinstance(raw.get("place_results"), dict):  # a query Google answers with one place page
-            places = [place_from(raw["place_results"], anchor, today or date.today())]
+            places = [place_from(raw["place_results"], anchor, today or clock.today())]
         if by_distance:
             places.sort(key=lambda p: p.distance_km if p.distance_km is not None else math.inf)
         out.places = places[: max(1, limit)]
@@ -187,14 +188,14 @@ class PlacesService:
         lookup, only with `spend`. (None, 0) = not cached and not spent."""
         rec = self.cached_place(place_id)
         if rec is not None:
-            return place_from(rec, None, today or date.today()), 0
+            return place_from(rec, None, today or clock.today()), 0
         if not spend:
             return None, 0
         raw, cached = self.results.search({"engine": "google_maps", "place_id": place_id, "hl": "en"})
         page = raw.get("place_results")
         if not isinstance(page, dict):
             raise ProviderError(f"no place page for {place_id}")
-        return place_from(page, None, today or date.today()), 0 if cached else 1
+        return place_from(page, None, today or clock.today()), 0 if cached else 1
 
 
 # ---- parsing (pure) ----

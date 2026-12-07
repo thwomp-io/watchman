@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-22",
+ "origins": [
+  "MSP"
+ ],
+ "dest_iata": "KOA",
+ "depart": "2026-10-24",
+ "return": "2026-10-27",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "MSP",
+ "fares": [
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 611,
+   "stops": 1,
+   "duration_min": 674,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-24 08:45",
+   "arrive_time": "2026-10-24 19:14"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "economy",
+   "price": 653,
+   "stops": 0,
+   "duration_min": 549,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-24 07:00",
+   "arrive_time": "2026-10-24 16:09"
+  },
+  {
+   "origin": "MSP",
+   "cabin": "first",
+   "price": 1527,
+   "stops": 0,
+   "duration_min": 530,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-24 07:15",
+   "arrive_time": "2026-10-24 15:50"
+  }
+ ]
+}

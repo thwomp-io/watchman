@@ -18,6 +18,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from harness import clock
 from harness.career.posting import FormField, FormSchema, load_form, load_posting_frontmatter
 from harness.errors import ProviderError
 from harness.yamlio import load_yaml
@@ -271,7 +272,7 @@ def assemble(
     checks = ["required-coverage", "option-validity", "files-resolve", "identity-fill"]
     if form.ai_policy.present:
         checks.append("ai-policy-provenance")
-    stamp = (now or datetime.now()).replace(microsecond=0).isoformat()
+    stamp = (now or clock.now()).replace(microsecond=0).isoformat()
     return Packet(
         slug=folder.name,
         company=str(fm.get("company") or ""),

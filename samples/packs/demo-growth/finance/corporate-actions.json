@@ -1,0 +1,45 @@
+{
+ "note": "Made-up sample dividends, in the market-data provider's corporate-actions shape. Dates sit around the pack's as_of.",
+ "cash_dividends": [
+  {
+   "symbol": "QQQ",
+   "ex_date": "2026-06-22",
+   "record_date": "2026-06-22",
+   "payable_date": "2026-07-31",
+   "process_date": "2026-07-31",
+   "rate": 0.68,
+   "special": false,
+   "foreign": false
+  },
+  {
+   "symbol": "NVDA",
+   "ex_date": "2026-09-09",
+   "record_date": "2026-09-09",
+   "payable_date": "2026-09-30",
+   "process_date": "2026-09-30",
+   "rate": 0.01,
+   "special": false,
+   "foreign": false
+  },
+  {
+   "symbol": "SMH",
+   "ex_date": "2026-09-21",
+   "record_date": "2026-09-21",
+   "payable_date": "2026-09-25",
+   "process_date": "2026-09-25",
+   "rate": 0.52,
+   "special": false,
+   "foreign": false
+  },
+  {
+   "symbol": "QQQ",
+   "ex_date": "2026-09-21",
+   "record_date": "2026-09-21",
+   "payable_date": "2026-10-30",
+   "process_date": "2026-10-30",
+   "rate": 0.71,
+   "special": false,
+   "foreign": false
+  }
+ ]
+}

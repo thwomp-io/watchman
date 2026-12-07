@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
+from harness import clock
 from harness.travel.models import AirQualityReport, SeismicReport, WeatherForecast
 from harness.travel.providers import (
     get_air_quality_provider,
@@ -14,6 +15,7 @@ from harness.travel.providers import (
 from harness.travel.providers.air_quality_provider import aqi_category
 from harness.travel.providers.base import ProviderError
 from harness.travel.providers.geocoding import geocode, geocode_label
+from harness.travel.providers.static_weather_provider import StaticWeatherProvider
 
 if TYPE_CHECKING:
     from harness.travel.service import TravelService
@@ -57,12 +59,12 @@ def get_air_quality(svc: TravelService, city: str,
 ) -> AirQualityReport:
     """Daily air-quality (US AQI / PM2.5 max) for `city` over a window — the wildfire-smoke sense.
     Keyless (Open-Meteo). Raises ProviderError if the city can't be resolved."""
-    loc = geocode(city)
+    provider = get_air_quality_provider(provider_name)
+    # a pack's weather fixture names its own place; the live source needs the geocoder
+    loc = provider.geocode(city) if isinstance(provider, StaticWeatherProvider) else geocode(city)
     if loc is None:
         raise ProviderError(f"no location match for {city!r}")
-    days, tz, current = get_air_quality_provider(provider_name).daily_air_quality(
-        loc.latitude, loc.longitude, start_date, end_date
-    )
+    days, tz, current = provider.daily_air_quality(loc.latitude, loc.longitude, start_date, end_date)
 
     return AirQualityReport(
         location=geocode_label(loc),
@@ -89,7 +91,7 @@ def get_earthquakes(svc: TravelService, city: str,
     loc = geocode(city)
     if loc is None:
         raise ProviderError(f"no location match for {city!r}")
-    since = date.today() - timedelta(days=days_back)
+    since = clock.today() - timedelta(days=days_back)
     quakes = get_earthquake_provider(provider_name).recent_quakes(
         loc.latitude, loc.longitude,
         radius_km=radius_km, since=since, min_magnitude=min_magnitude, limit=limit,

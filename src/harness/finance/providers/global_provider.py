@@ -19,9 +19,11 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from harness import clock
 from harness._http import get_with_retry
 from harness.errors import ProviderError
 from harness.finance.providers.futures_calendar import FUTURES_ROOTS, roll_check
+from harness.finance.venue_calendar import SYMBOL_MARKET, VenueCalendar
 
 _CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
 _PACE_SECONDS = 0.15  # self-pacing between per-symbol calls (good-citizen posture: pace, don't burst)
@@ -205,9 +207,13 @@ class GlobalQuote:
 
 
 
-def _quote_one(client: httpx.Client, symbol: str) -> GlobalQuote | None:
-    """One v8 chart-meta quote. None on any per-symbol failure — the rail omits the card."""
+def _quote_one(
+    client: httpx.Client, symbol: str, calendars: dict[str, VenueCalendar] | None = None,
+) -> GlobalQuote | None:
+    """One v8 chart-meta quote. None on any per-symbol failure — the rail omits the card.
+    `calendars` (by market) lets the exchange calendar decide a covered row's trading day."""
     venue = VENUES.get(symbol)
+    cal = (calendars or {}).get(SYMBOL_MARKET.get(symbol, ""))
     try:
         resp = get_with_retry(
             _CHART_URL.format(symbol=symbol), client=client, headers=_HDRS,
@@ -222,7 +228,8 @@ def _quote_one(client: httpx.Client, symbol: str) -> GlobalQuote | None:
         # A second call per cash index, every time: the 1d meta's previous close cannot be trusted
         # alone (see `reconcile_prev`), and nothing in the 1d response says when it is wrong.
         history = _history_bars(client, symbol)
-        return label_venue(symbol, meta, _daily_bars(result), now_epoch=time.time(), history=history)
+        return label_venue(symbol, meta, _daily_bars(result), now_epoch=time.time(), history=history,
+                           cal=cal)
     # At range=1d Yahoo now omits previousClose; chartPreviousClose is then the prior bar's close.
     # For a DATED contract that is its own prior settle (verified live against the 5d bars); for
     # a continuous `=F` alias it can be the previous month's close — why futures never quote the
@@ -245,7 +252,8 @@ def _quote_one(client: httpx.Client, symbol: str) -> GlobalQuote | None:
         session_note=note,
     )
     now_epoch = time.time()
-    return label_reopen(label_session(q, meta, now_epoch=now_epoch), meta, now_epoch=now_epoch)
+    q = label_bond_day(label_session(q, meta, now_epoch=now_epoch), cal, now_epoch=now_epoch)
+    return label_reopen(label_globex(q, meta, now_epoch=now_epoch), meta, now_epoch=now_epoch)
 
 
 # No index or future moves 2x in a session; a prior close outside this band is a feed artifact.
@@ -355,9 +363,28 @@ def _daily_bars(result: dict[str, Any]) -> list[tuple[int, float | None]]:
     return [(int(t), None if c is None else float(c)) for t, c in zip(ts, closes, strict=False)]
 
 
+def _shift_hhmm(hhmm: str, by: timedelta) -> str:
+    moved = datetime.combine(date(2000, 1, 3), datetime.strptime(hhmm, "%H:%M").time()) + by
+    return f"{moved:%H:%M}"
+
+
+def venue_hours(symbol: str, day: date, cal: VenueCalendar | None) -> tuple[str, str] | None:
+    """A cash index's regular hours on `day` (local HH:MM), or None when the exchange calendar says
+    the venue has no session that day. The table's own hours stand; the calendar only moves them by
+    how far that day departs from the calendar's usual ones (an early close, a late open). Without a
+    calendar that reaches `day` the table's hours are returned as they are."""
+    _, open_s, close_s = VENUES[symbol]
+    if cal is None or not cal.covers(day):
+        return open_s, close_s
+    if cal.session(day) is None:
+        return None
+    late, early = cal.shifts(day)
+    return _shift_hhmm(open_s, late), _shift_hhmm(close_s, -early)
+
+
 def label_venue(
     symbol: str, meta: dict[str, Any], bars: list[tuple[int, float | None]], *, now_epoch: float,
-    history: list[tuple[int, float | None]] | None = None,
+    history: list[tuple[int, float | None]] | None = None, cal: VenueCalendar | None = None,
 ) -> GlobalQuote:
     """A cash-index row from its venue clock + the range=1d bar (pure; `now` injected).
 
@@ -371,12 +398,19 @@ def label_venue(
     - In hours with no print yet (the first minutes, or an exchange holiday) the row says so.
     - The previous close is the meta's checked against `history` (the 5d bars) by `reconcile_prev`:
       a stale or broken one is replaced by the last real close before the session, a disputed one
-      is named in the note; with no usable value at all the move is n/a and the row says so."""
+      is named in the note; with no usable value at all the move is n/a and the row says so.
+    - With an exchange calendar (`cal`) that reaches today: a holiday is never in hours and the row
+      says the venue is closed; an early close or a late open moves the hours for that day."""
     tz_name, open_s, close_s = VENUES[symbol]
     tz = ZoneInfo(tz_name)
     now = datetime.fromtimestamp(now_epoch, tz)
     today = now.date()
-    in_hours = now.weekday() < 5 and open_s <= f"{now:%H:%M}" <= close_s
+    hours = venue_hours(symbol, today, cal)
+    vouched = cal is not None and cal.covers(today)  # the calendar, not the table, knows today
+    holiday = hours is None and today.weekday() < 5
+    if hours is not None:
+        open_s, close_s = hours
+    in_hours = hours is not None and now.weekday() < 5 and open_s <= f"{now:%H:%M}" <= close_s
     price = meta.get("regularMarketPrice")
     mt = meta.get("regularMarketTime")
     raw_prev = meta.get("previousClose") or meta.get("chartPreviousClose")
@@ -403,7 +437,8 @@ def label_venue(
         if bar_close is not None:
             price = bar_close if bar_day < today or not in_hours else price
         if mt_day != session:  # the stamp ran ahead of the value: stamp it at that session's close
-            close_t = datetime.strptime(close_s, "%H:%M").time()
+            session_close = (venue_hours(symbol, session, cal) or VENUES[symbol][1:])[1]
+            close_t = datetime.strptime(session_close, "%H:%M").time()
             mt = int(datetime.combine(session, close_t, tz).timestamp())
     note = ""
     if not newer_print:  # a newer print already measures against the bar's own close
@@ -421,9 +456,14 @@ def label_venue(
         change, change_pct = price - prev, (price / prev - 1.0) * 100.0
     live = in_hours and session == today
     if in_hours and session < today:
+        why = "the first minutes" if vouched else "first minutes, or a holiday"
         note = (note + " · " if note else "") + (
             f"{symbol}: the venue is in session ({open_s}-{close_s} {tz_name}) but has not printed "
-            f"today — the row is {session:%a %m-%d}'s close (first minutes, or a holiday)")
+            f"today — the row is {session:%a %m-%d}'s close ({why})")
+    elif holiday and cal is not None:
+        note = (note + " · " if note else "") + (
+            f"{symbol}: {cal.name} is closed today (exchange holiday) — the row is "
+            f"{session:%a %m-%d}'s close")
     return replace(
         q, price=price, change=change, change_pct=change_pct, market_time=mt,
         session_date=session.isoformat(), live=live,
@@ -452,6 +492,70 @@ def label_session(q: GlobalQuote, meta: dict[str, Any], *, now_epoch: float) -> 
     return replace(q, session_date=when.date().isoformat(), live=live, session_label=label)
 
 
+BOND_HOLIDAY_LABEL = "closed (bond holiday)"
+
+
+def label_bond_day(q: GlobalQuote, cal: VenueCalendar | None, *, now_epoch: float) -> GlobalQuote:
+    """A cash Treasury yield row on a day the bond market's calendar changes (pure; `now` injected).
+
+    The yield indices keep ticking on a bond holiday while equities trade, and the feed calls that a
+    regular session. On a holiday a row stamped today is not live and says the prints are
+    indicative; after an early close a live row becomes that day's close. `cal` is the bond
+    market's calendar, or None for any other row (returned as it is)."""
+    if cal is None:
+        return q
+    now = datetime.fromtimestamp(now_epoch, cal.tz)
+    today = now.date()
+    if not cal.covers(today) or q.session_date != today.isoformat():
+        return q
+    if cal.is_holiday(today):
+        note = (f"{q.symbol}: the bond market is closed today (holiday) — today's prints are "
+                f"indicative, not a cash session")
+        return replace(q, live=False, session_label=BOND_HOLIDAY_LABEL,
+                       session_note=(q.session_note + " · " if q.session_note else "") + note)
+    early = cal.early_close(today)
+    if early is not None and q.live and now >= early:
+        note = f"{q.symbol}: the bond market closed early today ({early:%H:%M} {cal.clock_label})"
+        return replace(q, live=False, session_label=f"{today:%a %m-%d} close",
+                       session_note=(q.session_note + " · " if q.session_note else "") + note)
+    return q
+
+
+# A future's print this recent, inside the exchange's trading week, is a market that is trading.
+_GLOBEX_FRESH_S = 20 * 60
+
+
+def globex_open(et: datetime) -> bool:
+    """Is the electronic futures session running at this Eastern time, by the weekly clock alone:
+    Sunday 18:00 through Friday 17:00, with an hour's break each day at 17:00. A holiday's halts are
+    not in it, which is why `label_globex` also wants a fresh print."""
+    minutes = et.hour * 60 + et.minute
+    if et.weekday() == 5:
+        return False
+    if et.weekday() == 6:
+        return minutes >= 18 * 60
+    if et.weekday() == 4:
+        return minutes < 17 * 60
+    return not 17 * 60 <= minutes < 18 * 60
+
+
+def label_globex(q: GlobalQuote, meta: dict[str, Any], *, now_epoch: float) -> GlobalQuote:
+    """A future the feed calls closed while it is printing is live (pure; `now` injected).
+
+    The feed's trading period for a future is the calendar day, midnight to midnight Eastern
+    (verified 2026-12-06), and around a US holiday it can stay on an earlier day's bounds while
+    the contract trades: the row then reads CLOSED with a print minutes old. No published calendar
+    for the futures exchanges is available here, so the rule is the weekly clock plus the print's
+    age: inside the trading week, a print from the last twenty minutes means the market is open.
+    This only ever adds LIVE; a row the feed already calls live is left alone."""
+    if meta.get("instrumentType") != "FUTURE" or q.live or q.market_time is None:
+        return q
+    age = now_epoch - q.market_time
+    if not globex_open(datetime.fromtimestamp(now_epoch, _ET)) or not 0 <= age <= _GLOBEX_FRESH_S:
+        return q
+    return replace(q, live=True, session_label="live")
+
+
 _REOPEN_WINDOW_MIN = 60  # how long after the 18:00 ET open an untouched settle is read as no print
 
 
@@ -474,14 +578,17 @@ def label_reopen(q: GlobalQuote, meta: dict[str, Any], *, now_epoch: float) -> G
     return replace(q, live=False, session_label=NO_PRINT_LABEL, session_note=note)
 
 
-def fetch_global_quotes(symbols: list[str]) -> dict[str, GlobalQuote]:
-    """Quote `symbols` via crumb-free v8 chart meta, self-paced. Failures are simply absent."""
+def fetch_global_quotes(
+    symbols: list[str], calendars: dict[str, VenueCalendar] | None = None,
+) -> dict[str, GlobalQuote]:
+    """Quote `symbols` via crumb-free v8 chart meta, self-paced. Failures are simply absent.
+    `calendars` are the exchange calendars by market, for the rows one of them covers."""
     out: dict[str, GlobalQuote] = {}
     with httpx.Client(timeout=30.0, follow_redirects=True) as client:
         for i, sym in enumerate(symbols):
             if i:
                 time.sleep(_PACE_SECONDS)
-            q = _quote_one(client, sym)
+            q = _quote_one(client, sym, calendars)
             if q is not None:
                 out[sym] = q
     if not out:
@@ -530,7 +637,7 @@ def fetch_daily_history(symbols: list[str], *, start: date | None = None,
     be days old), so the bars decide."""
     if start is not None:
         lo = int(datetime.combine(start, datetime.min.time(), tzinfo=UTC).timestamp())
-        hi = int(datetime.combine((end or date.today()) + timedelta(days=1), datetime.min.time(),
+        hi = int(datetime.combine((end or clock.today()) + timedelta(days=1), datetime.min.time(),
                                   tzinfo=UTC).timestamp())
         params: dict[str, str | int] = {"interval": "1d", "period1": lo, "period2": hi}
     else:
@@ -558,7 +665,7 @@ _ET = ZoneInfo("America/New_York")
 def trade_date(now: datetime | None = None) -> date:
     """The futures TRADE date: Globex sessions open at 18:00 ET for the next day's date, so an
     evening read belongs to tomorrow's session (a Sunday-night read is Monday's)."""
-    now = now or datetime.now(UTC)
+    now = now or clock.now(UTC)
     return (now.astimezone(_ET) + timedelta(hours=6)).date()
 
 
@@ -568,6 +675,8 @@ class RailsResult:
 
     rails: dict[str, list[GlobalQuote]]
     notes: list[str] = field(default_factory=list)
+    # one row per market the exchange calendar covers (phase, when it ends, the next open, flags)
+    venues: list[dict[str, Any]] = field(default_factory=list)
 
 
 def resolve_rails(
@@ -587,13 +696,18 @@ def resolve_rails(
     flat = list(dict.fromkeys(sym for rail in wanted.values() for sym, _ in rail))
     resolved = {sym: roll_check(sym, td) for sym in flat if sym in FUTURES_ROOTS}
     dated = {sym: pair[0].symbol for sym, pair in resolved.items() if pair[0] is not None}
-    quotes = fetch_global_quotes([dated.get(s, s) for s in flat])
-    notes: list[str] = []
+    from harness.finance import venue_calendar as vc
+
+    table_markets = vc.markets_for(sections)
+    markets = list(dict.fromkeys([*table_markets, *(SYMBOL_MARKET[s] for s in flat if s in SYMBOL_MARKET)]))
+    calendars, cal_notes = vc.load(markets) if markets else ({}, [])
+    quotes = fetch_global_quotes([dated.get(s, s) for s in flat], calendars)
+    notes: list[str] = list(cal_notes)
     # A dated contract Yahoo does not serve: quote the continuous alias instead (labeled as such)
     missing_dated = [s for s, d in dated.items() if d not in quotes]
     if missing_dated:
         try:
-            quotes.update(fetch_global_quotes(missing_dated))
+            quotes.update(fetch_global_quotes(missing_dated, calendars))
         except ProviderError:
             pass
     by_sym: dict[str, GlobalQuote] = {}
@@ -639,7 +753,8 @@ def resolve_rails(
     notes.extend(off_session_notes(out))
     if "oil" in wanted:
         notes.extend(oil_continuity_notes(out["oil"], now=now))
-    return RailsResult(out, notes)
+    venues = vc.venue_rows(calendars, table_markets, now or clock.now(UTC))
+    return RailsResult(out, notes, venues)
 
 
 def fetch_global_rails(sections: list[str] | None = None) -> dict[str, list[GlobalQuote]]:
@@ -687,7 +802,7 @@ def continuity_gaps(
 
 
 def oil_continuity_notes(cards: list[GlobalQuote], *, now: datetime | None = None) -> list[str]:
-    now = now or datetime.now(UTC)
+    now = now or clock.now(UTC)
     if not _us_session_open(now):
         return []
     try:

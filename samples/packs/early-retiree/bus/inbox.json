@@ -2,12 +2,12 @@
   {
     "lane": "finance",
     "kind": "tax_deadline",
-    "subject": "q4-estimate",
+    "subject": "q3-estimate",
     "severity": "alert",
     "producer": "finance.calendar",
     "ago_min": 30,
-    "title": "Q4 estimated tax payment due in 9 days",
-    "body": "Federal estimate due Jan 15. Last year's safe-harbor amount is on the plan."
+    "title": "Q3 estimated tax payment due in 22 days",
+    "body": "Federal estimate due Sep 15. Last year's safe-harbor amount is on the plan."
   },
   {
     "lane": "finance",

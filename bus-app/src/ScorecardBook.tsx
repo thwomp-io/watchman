@@ -19,6 +19,7 @@ export interface Scorecard {
   headline: string;
   card_doc: string;
   price_reaction: number | null;
+  implied_move?: number | null; // what the options priced before the print, in percent
   held: boolean;
   key_facts: string[];
   take_doc: string | null;
@@ -89,6 +90,12 @@ export default function ScorecardBook({ data }: { data: ScorecardData }) {
                 >
                   {c.price_reaction >= 0 ? "+" : ""}
                   {c.price_reaction.toFixed(1)}%
+                </span>
+              )}
+              {/* the move the options had priced, to read the reaction against */}
+              {c.price_reaction != null && c.implied_move != null && c.implied_move > 0 && (
+                <span className="scorecard-date" title="The at-the-money straddle before the print, as a percent of the price">
+                  ±{c.implied_move.toFixed(1)}% priced
                 </span>
               )}
             </div>

@@ -3,7 +3,8 @@
 - **Nasdaq economic events** (`api.nasdaq.com/api/calendar/economicevents?date=`) — every US
   release for a day with `actual` / `consensus` / `previous` once printed; published about two
   weeks ahead. The same host (and the same endpoint-required browser UA) as the earnings-date
-  provider. The `gmt` field is Eastern time in practice (MBA 07:00, EIA crude 10:30).
+  provider. The `gmt` field is Eastern time in practice (MBA 07:00, EIA crude 10:30), rendered at
+  the offset of the day the request is made; `event_time` moves it to the event's own.
 - **The Fed's FOMC calendar page** (`federalreserve.gov/monetarypolicy/fomccalendars.htm`) — every
   meeting of the year (month + day range, `*` = a Summary of Economic Projections meeting). Covers
   what Nasdaq's two-week window cannot.
@@ -19,10 +20,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 
+from harness import clock
 from harness._http import get_with_retry
 from harness.errors import ProviderError
 from harness.finance.providers import nasdaq_provider
@@ -68,6 +71,26 @@ def _clean(v: object) -> str | None:
     return s or None
 
 
+_ET = ZoneInfo("America/New_York")
+
+
+def event_time(shown: str | None, day: date, asked_at: datetime) -> str | None:
+    """A release's Eastern time on its own day, from the time the source shows (pure).
+
+    The source renders every time at the Eastern offset in force when the request is made, not the
+    event's own: asked in November, an 08:30 release on an October day still on daylight time reads
+    07:30. For about two weeks either side of a clock change the far-side days were an hour off.
+    The shown time is moved by the difference between the two offsets; text that is not HH:MM
+    ("All Day") is returned as it is."""
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", shown or "")
+    if not m:
+        return shown
+    at = datetime.combine(day, time(int(m.group(1)) % 24, int(m.group(2))))
+    there = datetime.combine(day, time(12), tzinfo=_ET).utcoffset() or timedelta(0)
+    here = asked_at.astimezone(_ET).utcoffset() or timedelta(0)
+    return f"{at + (there - here):%H:%M}"
+
+
 def fetch_econ_day(day: date) -> list[EconRow]:
     """One day's US economic releases from Nasdaq (actual/consensus/previous when present).
 
@@ -85,11 +108,13 @@ def fetch_econ_day(day: date) -> list[EconRow]:
     data = body.get("data") if isinstance(body, dict) else None
     rows = (data or {}).get("rows") or []
     out = []
+    asked_at = clock.real_now(_ET)  # the source's rendering follows the real moment of the request
     for r in rows:
         if r.get("country") != "United States" or not _clean(r.get("eventName")):
             continue
         out.append(EconRow(
-            day=day.isoformat(), time_et=_clean(r.get("gmt")), name=str(_clean(r.get("eventName"))),
+            day=day.isoformat(), time_et=event_time(_clean(r.get("gmt")), day, asked_at),
+            name=str(_clean(r.get("eventName"))),
             actual=_clean(r.get("actual")), consensus=_clean(r.get("consensus")),
             previous=_clean(r.get("previous")),
         ))

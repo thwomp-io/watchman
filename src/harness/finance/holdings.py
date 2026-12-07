@@ -32,6 +32,7 @@ from __future__ import annotations
 import datetime as _dt
 from typing import Any
 
+from harness import clock
 from harness.finance.projections import (
     STALE_AFTER_DAYS,
     ProjectionParams,
@@ -49,7 +50,7 @@ def build_holdings_contract(
     positions verb already computes (symbol, name, shares, avg_cost, cost_basis, price,
     market_value, valuation); instrument rows only — cash sweeps / static account balances are
     the caller's to exclude. Pure function — tests supply fixtures."""
-    today = today or _dt.date.today()
+    today = today or clock.today()
     by_symbol = {p.symbol: p for p in params}
     invested_total = sum(
         float(pos.get("market_value") or 0.0) for pos in positions

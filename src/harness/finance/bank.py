@@ -32,6 +32,7 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.cache import StateFile
 from harness.errors import ProviderError
 from harness.finance.models import Bar
@@ -133,7 +134,7 @@ def refresh_ranges(
     """Fetch a year of daily closes for every symbol that is due, oldest fetch first, at most
     `limit`, and the splits of all of those in one request. A symbol with no bars (not on the feed)
     is left out and stays due. Returns counts: `checked`, `failed`, `waiting`."""
-    now = now or _dt.datetime.now(_dt.UTC)
+    now = now or clock.now(_dt.UTC)
     wanted = sorted({s.upper() for s in symbols})
 
     def is_due(sym: str) -> bool:
@@ -208,7 +209,7 @@ def latest_results(
     rows: Sequence[Mapping[str, str]], today: _dt.date | None = None,
 ) -> tuple[ResultsFiling | None, str]:
     """The newest results filing among `rows` (newest first), or None and the reason. Pure."""
-    today = today or _dt.date.today()
+    today = today or clock.today()
     if not rows:
         return None, "the filer has no recent filings on EDGAR"
     forms = {r["form"] for r in rows}
@@ -261,7 +262,7 @@ def refresh(
     """Look up every symbol that is due (never looked at, or last looked at over `ttl_hours` ago),
     oldest look first, at most `limit` of them. A failed fetch keeps what was known and leaves the
     symbol due. Returns counts: `checked`, `failed`, `waiting` (due but past the limit)."""
-    now = now or _dt.datetime.now(_dt.UTC)
+    now = now or clock.now(_dt.UTC)
     wanted = sorted({s.upper() for s in symbols})
     due = sorted((s for s in wanted if _due(state.names.get(s), now, ttl_hours)),
                  key=lambda s: (state.names[s].checked if s in state.names else "", s))

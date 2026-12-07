@@ -17,10 +17,10 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import date
 from pathlib import Path
 from typing import Any
 
+from harness import clock
 from harness.travel.bank import VisitBank
 from harness.travel.bank_photos import place_query, read_sidecar, write_sidecar
 
@@ -171,7 +171,7 @@ def enrich(
     cache = provider.cached_details()
     known = provider.known_places()
     run = EnrichRun(visit=bank.visit)
-    today = date.today().isoformat()
+    today = clock.today().isoformat()
     for item in bank.items:
         res = EnrichItem(id=item.id, label=item.label)
         run.items.append(res)

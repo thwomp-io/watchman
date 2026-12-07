@@ -8,6 +8,7 @@ scorecards:
     print_date: 2026-07-29
     grade: OK
     price_reaction: -0.6
+    implied_move: 2.5
     held: true
     headline: "OK — organic growth low-single-digit, pricing carried volume flat; the dividend is what this position is for and the dividend is fine"
     key_facts:
@@ -20,6 +21,7 @@ scorecards:
     print_date: 2026-07-22
     grade: BAD
     price_reaction: -6.1
+    implied_move: 6.8
     held: true
     headline: "BAD — software growth decelerated and consulting stayed soft; the career-accumulated position's next tranche moves up the calendar"
     key_facts:
@@ -32,6 +34,7 @@ scorecards:
     print_date: 2026-07-15
     grade: GOOD
     price_reaction: 1.8
+    implied_move: 3.3
     held: true
     headline: "GOOD — pharma growth carried the medtech softness; guide raised modestly, litigation reserves unchanged"
     key_facts:
@@ -44,6 +47,7 @@ scorecards:
     print_date: 2026-07-14
     grade: GREAT
     price_reaction: 2.4
+    implied_move: 3.8
     held: true
     headline: "GREAT — net interest income guide raised again, credit costs benign, the buyback stepped up; the income sleeve's best print of the quarter"
     key_facts:

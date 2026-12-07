@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.travel.destinations import Pricer, lodging_band
 from harness.travel.models import Trip
 
@@ -356,7 +357,7 @@ def _lanes(raw: Any) -> dict[str, str]:
 def build_option_bank(
     trip: Trip, vault_root: Path, pricer: Pricer, weights: WeightConfig, today: date | None = None
 ) -> OptionBank:
-    today = today or date.today()
+    today = today or clock.today()
     folder = (vault_root / trip.doc).parent
     nights = (trip.end - trip.start).days if trip.start and trip.end and trip.end > trip.start else None
     travelers = max(1, len(trip.travelers))

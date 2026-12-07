@@ -23,6 +23,7 @@ from harness.travel.providers.base import (
 from harness.travel.providers.open_meteo_provider import build_open_meteo_provider
 from harness.travel.providers.serpapi_hotels_provider import build_serpapi_hotel_provider
 from harness.travel.providers.serpapi_provider import build_serpapi_provider
+from harness.travel.providers.static_weather_provider import StaticWeatherProvider
 from harness.travel.providers.ticketmaster_provider import build_ticketmaster_provider
 from harness.travel.providers.trip_prep_provider import TripPrepProvider, build_trip_prep_provider
 from harness.travel.providers.usgs_provider import build_usgs_provider
@@ -78,10 +79,20 @@ def get_hotel_provider(
     raise ProviderError(f"unknown hotel provider: {name!r}")
 
 
+def _weather_fixture(settings: Settings | None) -> StaticWeatherProvider | None:
+    """The active pack's weather fixture as a provider, or None when there is no pack or no file."""
+    path = (settings or get_settings()).pack_file("travel", "weather.json")
+    return StaticWeatherProvider(path) if path is not None and path.is_file() else None
+
+
 def get_weather_provider(
     name: str = "open-meteo", *, settings: Settings | None = None
 ) -> WeatherProvider:
     # open-meteo = keyless + free (default). NWS-alerts / climate-normals slot in later.
+    # A pack that carries travel/weather.json reads that fixture instead (offline, see the module).
+    fixture = _weather_fixture(settings)
+    if fixture is not None:
+        return fixture
     if name == "open-meteo":
         return build_open_meteo_provider()
     raise ProviderError(f"unknown weather provider: {name!r}")
@@ -91,6 +102,9 @@ def get_air_quality_provider(
     name: str = "open-meteo-aq", *, settings: Settings | None = None
 ) -> AirQualityProvider:
     # open-meteo-aq = keyless + free (default). The wildfire-smoke / AQI sense.
+    fixture = _weather_fixture(settings)
+    if fixture is not None:
+        return fixture
     if name == "open-meteo-aq":
         return build_air_quality_provider()
     raise ProviderError(f"unknown air-quality provider: {name!r}")

@@ -22,6 +22,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness._http import get_with_retry
 from harness.errors import ProviderError
 from harness.finance.models import Bar, Filing, NewsItem
@@ -159,7 +160,7 @@ def write_research_report(
     bundle: ResearchBundle, bars: list[Bar], tracker_path: Path, held_symbols: set[str] | None = None
 ) -> Path:
     """Persist the catch-up artifact + its price chart; returns the report path."""
-    today = date.today().isoformat()
+    today = clock.today().isoformat()
     out_dir = resolve_research_dir(bundle.symbol, tracker_path, held_symbols or set())
     out_dir.mkdir(parents=True, exist_ok=True)
 

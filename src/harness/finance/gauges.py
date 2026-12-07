@@ -22,7 +22,8 @@ import statistics
 from dataclasses import dataclass
 from datetime import date
 
-from harness.finance.models import OptionGauges
+from harness import clock
+from harness.finance.models import EventMove, OptionGauges
 
 _TRADING_DAYS = 252
 _IV_DTE_MIN, _IV_DTE_MAX = 20, 45  # the "30-day" expiry window (days to expiry)
@@ -110,7 +111,7 @@ def build_gauges(
     design — the trading-API roster can be unreachable, in which case the put/call ratio is
     volume-only and says so (`oi_error` carries the reason into the notes).
     """
-    today = today or date.today()
+    today = today or clock.today()
     sym = symbol.upper()
     n_calls = n_puts = call_vol = put_vol = 0
     call_oi = put_oi = 0
@@ -209,3 +210,60 @@ def build_gauges(
         spread_read=_spread_read(spread) if spread is not None else None,
         notes=notes,
     )
+
+
+def _two_sided(snap: object) -> tuple[float, float] | None:
+    """(mid, spread) from a snapshot's latest quote, or None when either side is missing."""
+    quote = snap.get("latestQuote") if isinstance(snap, dict) else None
+    if not isinstance(quote, dict):
+        return None
+    try:
+        bid, ask = float(quote["bp"]), float(quote["ap"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if bid <= 0 or ask <= 0 or ask < bid:
+        return None
+    return (bid + ask) / 2, ask - bid
+
+
+def event_move(
+    snapshots: dict[str, object], spot: float | None, event: date, today: date | None = None
+) -> EventMove | None:
+    """The at-the-money straddle for the first expiry on or after `event`, as a percent of spot.
+
+    Of the two strikes nearest the price (with a two-sided quote on both the call and the put), the
+    one with the tighter combined spread is used: on an indicative feed adjacent strikes can differ
+    several-fold in width, and the tighter quote is the better measurement. None when there is no
+    spot, no expiry on or after the event, or no strike quoted on both sides."""
+    today = today or clock.today()
+    if not spot:
+        return None
+    by_expiry: dict[date, dict[float, dict[bool, tuple[float, float]]]] = {}
+    for occ, snap in snapshots.items():
+        parsed = parse_occ_symbol(occ)
+        sides = _two_sided(snap)
+        if parsed is None or sides is None or parsed.expiry < event:
+            continue
+        by_expiry.setdefault(parsed.expiry, {}).setdefault(parsed.strike, {})[parsed.is_call] = sides
+    for expiry in sorted(by_expiry):
+        both = {k: v for k, v in by_expiry[expiry].items() if True in v and False in v}
+        if not both:
+            continue
+        nearest = sorted(both, key=lambda k: abs(k - spot))[:2]
+        strike = min(nearest, key=lambda k: both[k][True][1] + both[k][False][1])
+        (call_mid, call_w), (put_mid, put_w) = both[strike][True], both[strike][False]
+        straddle, width = call_mid + put_mid, call_w + put_w
+        other = next((k for k in nearest if k != strike), None)
+        notes = [f"the window runs from {today} to the {expiry} expiry and prices everything in it, "
+                 "not this event alone"]
+        if width / straddle > 0.10:
+            notes.append("the quotes are wide for this straddle: read the figure as rough")
+        return EventMove(
+            event=event.isoformat(), expiry=expiry.isoformat(), days_to_expiry=(expiry - today).days,
+            strike=strike, call_mid=round(call_mid, 2), put_mid=round(put_mid, 2),
+            straddle=round(straddle, 2), implied_pct=round(straddle / spot * 100, 1),
+            width=round(width, 2), width_pct=round(width / straddle * 100, 1), other_strike=other,
+            notes=notes,
+        )
+    return None
+

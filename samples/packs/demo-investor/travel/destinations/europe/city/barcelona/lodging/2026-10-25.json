@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-08-21",
+ "location": "Barcelona, Spain",
+ "check_in": "2026-10-25",
+ "check_out": "2026-10-28",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Juniper Suites (sample)",
+   "hotel_class": 4,
+   "rating": 4.9,
+   "reviews": 1414,
+   "price_per_night": 203,
+   "total": 609,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Meridian Lodge (sample)",
+   "hotel_class": 4,
+   "rating": 4.3,
+   "reviews": 1829,
+   "price_per_night": 397,
+   "total": 1191,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Granite Hotel (sample)",
+   "hotel_class": 4,
+   "rating": 4.8,
+   "reviews": 1624,
+   "price_per_night": 531,
+   "total": 1593,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Cypress Lodge (sample)",
+   "hotel_class": 5,
+   "rating": 4.2,
+   "reviews": 4185,
+   "price_per_night": 767,
+   "total": 2301,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Marigold House (sample)",
+   "hotel_class": 5,
+   "rating": 4.6,
+   "reviews": 2222,
+   "price_per_night": 1178,
+   "total": 3534,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

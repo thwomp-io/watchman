@@ -740,7 +740,7 @@ select {
 .navhist-btn:not(:disabled):hover { color: var(--amber); border-color: rgba(var(--amber-rgb), 0.4); }
 .navhist-btn:disabled { opacity: 0.3; cursor: default; }
 
-.clock { color: var(--ink-dim); letter-spacing: 0.12em; font-size: 11px;
+.clock { color: var(--ink-dim); letter-spacing: 0.12em; font-size: 11px; white-space: nowrap;
          font-variant-numeric: tabular-nums; }
 
 /* inbox signal → deep-link jump */

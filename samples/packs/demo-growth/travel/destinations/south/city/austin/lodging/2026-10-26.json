@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-08-20",
+ "location": "Austin, Texas",
+ "check_in": "2026-10-26",
+ "check_out": "2026-10-29",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Marigold Suites (sample)",
+   "hotel_class": 4,
+   "rating": 4.5,
+   "reviews": 3215,
+   "price_per_night": 178,
+   "total": 534,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Meridian Hotel (sample)",
+   "hotel_class": 4,
+   "rating": 4.8,
+   "reviews": 1305,
+   "price_per_night": 385,
+   "total": 1155,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Harbor Hotel (sample)",
+   "hotel_class": 4,
+   "rating": 4.8,
+   "reviews": 4090,
+   "price_per_night": 484,
+   "total": 1452,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Granite Lodge (sample)",
+   "hotel_class": 5,
+   "rating": 4.3,
+   "reviews": 4108,
+   "price_per_night": 818,
+   "total": 2454,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Saguaro Inn (sample)",
+   "hotel_class": 5,
+   "rating": 4.6,
+   "reviews": 1305,
+   "price_per_night": 1198,
+   "total": 3594,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

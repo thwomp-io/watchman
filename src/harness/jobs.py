@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING
 
 import click
 
+from harness import clock
 from harness.errors import HarnessError
 
 if TYPE_CHECKING:
@@ -56,7 +57,7 @@ def log_line(job: Job, text: str, *, now: datetime | None = None) -> None:
         path = job.log_path
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a") as fh:
-            fh.write(f"{(now or datetime.now()).strftime('%Y-%m-%d %H:%M')} {text}\n")
+            fh.write(f"{(now or clock.real_now()).strftime('%Y-%m-%d %H:%M')} {text}\n")
     except OSError:
         pass
 
@@ -84,7 +85,7 @@ def report_failure(
     day: date | None = None,
 ) -> None:
     """The run could not do its work: one log line and one bus event for the day. Never raises."""
-    day = day or date.today()
+    day = day or clock.today()
     log_line(job, f"{FAILED}{reason[:300]}")
     try:
         from harness.bus.models import EventDraft

@@ -33,6 +33,7 @@ class Scorecard:
     headline: str
     card_doc: str
     price_reaction: float | None = None
+    implied_move: float | None = None  # what the options priced before the print, in percent
     held: bool = False
     key_facts: list[str] = field(default_factory=list)
     take_doc: str | None = None
@@ -46,6 +47,12 @@ class Scorecard:
             "headline": self.headline,
             "card_doc": self.card_doc,
             "price_reaction": self.price_reaction,
+            "implied_move": self.implied_move,
+            # the reaction measured against what was priced (1.0 = exactly the priced move)
+            "reaction_vs_implied": (
+                round(abs(self.price_reaction) / self.implied_move, 2)
+                if self.price_reaction is not None and self.implied_move else None
+            ),
             "held": self.held,
             "key_facts": list(self.key_facts),
             "take_doc": self.take_doc,
@@ -95,10 +102,22 @@ def _parse_entry(raw: dict[str, Any], idx: int) -> Scorecard:
         # the two must exist (a scorecard with no doc at all has no record to point at).
         card_doc=str(raw.get("card_doc") or raw.get("take_doc") or need("card_doc")),
         price_reaction=float(reaction) if reaction is not None else None,
+        implied_move=_implied(raw, idx),
         held=bool(raw.get("held", False)),
         key_facts=[str(f) for f in facts],
         take_doc=str(raw["take_doc"]) if raw.get("take_doc") else None,
     )
+
+
+def _implied(raw: dict[str, Any], idx: int) -> float | None:
+    value = raw.get("implied_move")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+        raise ScorecardError(
+            f"scorecards[{idx}] ({raw.get('symbol', '?')}): implied_move must be a positive number or null"
+        )
+    return float(value)
 
 
 def load_scorecards(path: Path) -> list[Scorecard]:
@@ -124,3 +143,27 @@ def to_contract(cards: list[Scorecard]) -> dict[str, Any]:
         "scorecards": [c.to_dict() for c in cards],
         "summary": {"total": len(cards), "by_grade": by_grade},
     }
+
+
+QUARTER = _dt.timedelta(weeks=13)
+
+
+def next_print_from_cards(path: Path | None, symbol: str, today: _dt.date) -> _dt.date | None:
+    """The symbol's next print, estimated from its newest scored print by stepping a quarter at a
+    time until the date is not behind `today`. None when the registry has no card for the symbol.
+
+    This is the offline estimate a pinned clock uses: a live earnings calendar answers for the real
+    present, which is the wrong day for a pack whose clock is pinned to its own moment."""
+    if path is None or not path.is_file():
+        return None
+    try:
+        dates = [c.print_date for c in load_scorecards(path) if c.symbol == symbol]
+    except ScorecardError:
+        return None
+    if not dates:
+        return None
+    nxt = max(dates)
+    while nxt < today:
+        nxt += QUARTER
+    return nxt
+

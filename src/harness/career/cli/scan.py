@@ -4,12 +4,12 @@ view, and the local shortlist."""
 from __future__ import annotations
 
 import json
-from datetime import date
 from pathlib import Path
 
 import typer
 from rich.table import Table
 
+from harness import clock
 from harness.career.cli.common import console
 from harness.career.config import get_settings, role_hunt_root
 from harness.career.service import CareerService
@@ -48,7 +48,7 @@ def openings(
     scans = svc.scan(companies=company or None, grep=grep, unfiltered=unfiltered)
     # every opening carries new/first_seen vs the persisted scans before today; --new narrows the
     # PRINTED view only — the --write report + twin always hold the whole scan
-    svc.annotate_new(scans, date.today().isoformat())
+    svc.annotate_new(scans, clock.today().isoformat())
     shown = scans
     if new_only:
         shown = [s.model_copy(update={"matched": [o for o in s.matched if o.new]}) for s in scans]
@@ -87,20 +87,20 @@ def openings(
     if write:
         # Pack-aware output: role_hunt_root resolves to <pack>/career when a weight pack is active
         # (else corpus/role-hunt), so `openings --write --pack X` writes into the pack, not the real corpus.
-        out = role_hunt_root(get_settings()) / "discoveries" / f"{date.today().isoformat()}-openings.md"
+        out = role_hunt_root(get_settings()) / "discoveries" / f"{clock.today().isoformat()}-openings.md"
         out.parent.mkdir(parents=True, exist_ok=True)
-        md = CareerService.to_markdown(scans, f"Openings scan — {date.today().isoformat()}")
+        md = CareerService.to_markdown(scans, f"Openings scan — {clock.today().isoformat()}")
         # lock-step visual: the matrix renders from the SAME scan in the SAME call (doc + diagram
         # cannot drift); embedded at the top of the report.
         data = CareerService.openings_matrix_data(
-            scans, f"Openings — company × role shape · {date.today().isoformat()}"
+            scans, f"Openings — company × role shape · {clock.today().isoformat()}"
         )
         if data is not None:
             try:
                 svg = render_diagram(
                     "matrix",
                     data,
-                    out.parent / "visuals" / f"{date.today().isoformat()}-openings-matrix.svg",
+                    out.parent / "visuals" / f"{clock.today().isoformat()}-openings-matrix.svg",
                 )
                 # Logical role-hunt-relative wikilink (the bus-app maps it back to <pack>/career when a
                 # pack is active) — relative_to(tracker_path) would error for a pack-output svg.

@@ -11,6 +11,10 @@ flight:
 conditions:
   home: "Scottsdale, AZ"
   horizon_days: 3
+  # This persona's own comfort lines: a summer high is ordinary here, so only an unusual day flags.
+  thresholds:
+    heat_high_f: 106
+    uv: 12
 lodging:
   # the nightly range this persona is comfortable in: lodging rows are labeled against it
   band_per_night: [300, 800]

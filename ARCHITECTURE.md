@@ -108,6 +108,13 @@ every start, and serves nothing while a check fails. `docs/POCKET.md` has the th
 | The bus | one SQLite file in the state directory | |
 | Caches | JSON files in the cache directory, all through `harness/cache.py` (plain JSON, a validated state file, or a response cache keyed by request) | Losing one costs a refetch, never a failed run |
 
+**One clock.** Every verb and the console's door read the day and time from `harness/clock.py`; the
+console reads its own from `bus-app/src/clock.ts`. Normally that is the machine's clock. A sample pack
+states the moment its made-up data describes (`as_of` in `pack.yaml`), and loading the pack pins the
+clock there, so the demo shows the same day whenever it runs. A lint rule refuses a direct
+`date.today()` or `datetime.now()`; measuring real elapsed time is `clock.real_now()`. Under a pin
+the engine asks no live source for what only the present can answer.
+
 ## Standing agents
 
 A scheduled job is a deterministic verb with a `--json` contract. Side effects sit behind `--notify`;

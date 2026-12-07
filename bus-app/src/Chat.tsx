@@ -13,6 +13,7 @@ import type { PocketEntry, PocketQueued, PocketStatus } from "./generated/contra
 import {
   type ChatItem, derivePill, fmtDuration, fmtTokens, groupEntries, resetIn, type Step,
 } from "./chatModel";
+import { clockMs } from "./clock";
 
 const FAST_MS = 800;   // while a reply is in flight
 const IDLE_MS = 4000;
@@ -106,7 +107,7 @@ export default function Chat() {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [cardOpen, setCardOpen] = useState(false);
-  const [nowMs, setNowMs] = useState(Date.now());
+  const [nowMs, setNowMs] = useState(clockMs());
   const seqRef = useRef(0);
   const logRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
@@ -150,7 +151,7 @@ export default function Chat() {
     void loop();
     const onVis = () => { if (!document.hidden) void poll(); };
     document.addEventListener("visibilitychange", onVis);
-    const tick = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    const tick = window.setInterval(() => setNowMs(clockMs()), 30_000);
     return () => { alive = false; clearTimeout(timer); clearInterval(tick); document.removeEventListener("visibilitychange", onVis); };
   }, [poll]);
 

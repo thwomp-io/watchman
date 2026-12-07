@@ -3,12 +3,12 @@
 acme-cloud:
   by: agent
   source: companies/acme-cloud.md (fictional)
-  as_of: 2026-09-08
+  as_of: 2026-08-20
   modifiers: [builds_own_tools, ai_forward_org, warm_path]
 thin-co:
   by: agent
   source: companies/thin-co.md (fictional)
-  as_of: 2026-09-08
+  as_of: 2026-08-20
   modifiers: [ai_forward_org, illiquid_equity]
 delta-games:
   by: user

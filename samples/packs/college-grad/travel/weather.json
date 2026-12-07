@@ -1,0 +1,251 @@
+{
+ "note": "Made-up sample conditions. The days carry no dates: they are laid out from today.",
+ "place": {
+  "name": "Austin",
+  "admin1": "Texas",
+  "country_code": "US",
+  "latitude": 30.2672,
+  "longitude": -97.7431,
+  "timezone": "America/Chicago"
+ },
+ "daily": [
+  {
+   "weather_code": 1,
+   "temp_max": 97,
+   "temp_min": 76,
+   "feels_max": 97,
+   "feels_min": 76,
+   "precip_prob": 5,
+   "precip_sum": 0.0,
+   "precip_hours": 0,
+   "snowfall_sum": 0,
+   "uv_index_max": 9,
+   "wind_gusts_max": 11,
+   "sunrise": "06:55",
+   "sunset": "20:00",
+   "us_aqi_max": 52,
+   "pm2_5_max": 12.5
+  },
+  {
+   "weather_code": 0,
+   "temp_max": 101,
+   "temp_min": 78,
+   "feels_max": 101,
+   "feels_min": 78,
+   "precip_prob": 5,
+   "precip_sum": 0.0,
+   "precip_hours": 0,
+   "snowfall_sum": 0,
+   "uv_index_max": 10,
+   "wind_gusts_max": 8,
+   "sunrise": "06:55",
+   "sunset": "20:00",
+   "us_aqi_max": 57,
+   "pm2_5_max": 13.7
+  },
+  {
+   "weather_code": 2,
+   "temp_max": 98,
+   "temp_min": 77,
+   "feels_max": 98,
+   "feels_min": 77,
+   "precip_prob": 5,
+   "precip_sum": 0.0,
+   "precip_hours": 0,
+   "snowfall_sum": 0,
+   "uv_index_max": 9,
+   "wind_gusts_max": 13,
+   "sunrise": "06:55",
+   "sunset": "20:00",
+   "us_aqi_max": 48,
+   "pm2_5_max": 11.5
+  },
+  {
+   "weather_code": 95,
+   "temp_max": 91,
+   "temp_min": 75,
+   "feels_max": 91,
+   "feels_min": 75,
+   "precip_prob": 70,
+   "precip_sum": 0.18,
+   "precip_hours": 3,
+   "snowfall_sum": 0,
+   "uv_index_max": 6,
+   "wind_gusts_max": 19,
+   "sunrise": "06:55",
+   "sunset": "20:00",
+   "us_aqi_max": 36,
+   "pm2_5_max": 8.6
+  }
+ ],
+ "hourly": [
+  {
+   "temp": 79,
+   "feels": 79,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 6
+  },
+  {
+   "temp": 77,
+   "feels": 77,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 5
+  },
+  {
+   "temp": 76,
+   "feels": 76,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 5
+  },
+  {
+   "temp": 76,
+   "feels": 76,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 5
+  },
+  {
+   "temp": 76,
+   "feels": 76,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 5
+  },
+  {
+   "temp": 77,
+   "feels": 77,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 5
+  },
+  {
+   "temp": 79,
+   "feels": 79,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 6
+  },
+  {
+   "temp": 81,
+   "feels": 81,
+   "precip_prob": 5,
+   "uv": 2.0,
+   "gusts": 6
+  },
+  {
+   "temp": 84,
+   "feels": 84,
+   "precip_prob": 5,
+   "uv": 3.9,
+   "gusts": 7
+  },
+  {
+   "temp": 86,
+   "feels": 86,
+   "precip_prob": 5,
+   "uv": 5.6,
+   "gusts": 8
+  },
+  {
+   "temp": 89,
+   "feels": 89,
+   "precip_prob": 5,
+   "uv": 7.0,
+   "gusts": 9
+  },
+  {
+   "temp": 92,
+   "feels": 92,
+   "precip_prob": 5,
+   "uv": 8.1,
+   "gusts": 9
+  },
+  {
+   "temp": 94,
+   "feels": 94,
+   "precip_prob": 5,
+   "uv": 8.8,
+   "gusts": 10
+  },
+  {
+   "temp": 96,
+   "feels": 96,
+   "precip_prob": 5,
+   "uv": 9.0,
+   "gusts": 11
+  },
+  {
+   "temp": 97,
+   "feels": 97,
+   "precip_prob": 5,
+   "uv": 8.8,
+   "gusts": 11
+  },
+  {
+   "temp": 97,
+   "feels": 97,
+   "precip_prob": 5,
+   "uv": 8.1,
+   "gusts": 11
+  },
+  {
+   "temp": 97,
+   "feels": 97,
+   "precip_prob": 5,
+   "uv": 7.0,
+   "gusts": 11
+  },
+  {
+   "temp": 96,
+   "feels": 96,
+   "precip_prob": 5,
+   "uv": 5.6,
+   "gusts": 11
+  },
+  {
+   "temp": 94,
+   "feels": 94,
+   "precip_prob": 5,
+   "uv": 3.9,
+   "gusts": 10
+  },
+  {
+   "temp": 92,
+   "feels": 92,
+   "precip_prob": 5,
+   "uv": 2.0,
+   "gusts": 9
+  },
+  {
+   "temp": 89,
+   "feels": 89,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 9
+  },
+  {
+   "temp": 86,
+   "feels": 86,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 8
+  },
+  {
+   "temp": 84,
+   "feels": 84,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 7
+  },
+  {
+   "temp": 81,
+   "feels": 81,
+   "precip_prob": 5,
+   "uv": 0.0,
+   "gusts": 6
+  }
+ ]
+}

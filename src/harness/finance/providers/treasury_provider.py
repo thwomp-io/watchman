@@ -33,6 +33,7 @@ from datetime import date, datetime
 import httpx
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness._http import describe_http_error, get_with_retry
 from harness.cache import read_json, write_json
 from harness.errors import ProviderError
@@ -200,7 +201,7 @@ def build_curve(days: list[CurveDay], today: date | None = None) -> YieldCurve:
         if k in levels
     ]
     note = ""
-    today = today or date.today()
+    today = today or clock.today()
     if latest.day < today:
         note = f"EOD curve as of {latest.day.isoformat()} (Treasury posts after the close)"
     return YieldCurve(

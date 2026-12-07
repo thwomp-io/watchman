@@ -2,11 +2,13 @@
 
 One dated schedule from primary sources (see providers/calendar_provider.py): the economic
 releases (with the numbers once printed), FOMC decisions (+ the minutes, estimated three weeks on
-until the release date is published), coupon auctions, and the days a market is closed or closes
-early. A printed release's number is taken from the agency that publishes it where one is
-reachable (calendar_actuals.py); the schedule source's own number stands until then. Tiered:
-`high` = the releases that move the tape (CPI, payrolls, PCE, GDP, the Fed…); everything else is
-`normal` and shows with `--all`.
+until the release date is published), coupon auctions, the days a US market is closed or closes
+early, and (from the market-data provider's exchange calendar, see venue_calendar.py) the days
+Tokyo, Seoul, Hong Kong, London, Frankfurt or Paris is closed or keeps different hours. A printed
+release's number is taken from the agency that publishes it where one is reachable
+(calendar_actuals.py); the schedule source's own number stands until then. Tiered: `high` = the
+releases that move the tape (CPI, payrolls, PCE, GDP, the Fed…); everything else is `normal` and
+shows with `--all`.
 
 Machine-sourced rows never touch the hand-kept `macro_events` ledger: the gates board and pulse
 MERGE them, skipping a calendar row when a ledger row on the same date already names the same
@@ -29,6 +31,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from harness import clock
 from harness.cache import read_json, write_json
 from harness.errors import ProviderError
 from harness.paths import cache_file
@@ -136,6 +139,33 @@ def _fresh(entry: dict[str, Any] | None, ttl: float, now: float) -> bool:
     return bool(entry) and now - float(entry.get("fetched", 0)) < ttl  # type: ignore[union-attr]
 
 
+def _refresh_fed(cache: dict[str, Any], client: httpx.Client, now: float, *, offline: bool) -> bool:
+    """Bring the cached FOMC meeting list up to date (weekly); True when the cache changed. A failed
+    fetch raises and leaves the cached list as it was."""
+    from harness.finance.providers import calendar_provider as cp
+
+    if offline or _fresh(cache.get("fed"), _TTL_FED, now):
+        return False
+    cache["fed"] = {"fetched": now, "meetings": [asdict(m) for m in cp.fetch_fomc_meetings(client)]}
+    return True
+
+
+def fomc_decision_dates(*, offline: bool = False) -> list[date]:
+    """Every FOMC decision date the Fed's calendar lists (past years included), oldest first. Read
+    from the calendar's cache and refreshed weekly; with a cached list a failed refresh is silent,
+    and with none it raises ProviderError."""
+    cache = _load()
+    try:
+        with httpx.Client(timeout=20.0, follow_redirects=True) as client:
+            if _refresh_fed(cache, client, time.time(), offline=offline):
+                _save(cache)
+    except ProviderError:
+        if not cache.get("fed"):
+            raise
+    meetings = (cache.get("fed") or {}).get("meetings", [])
+    return sorted(date.fromisoformat(m["decision_date"]) for m in meetings)
+
+
 # ————— assembly —————
 
 
@@ -148,7 +178,7 @@ def build_calendar(
     from harness.finance import calendar_actuals as ca
     from harness.finance.providers import calendar_provider as cp
 
-    today = today or date.today()
+    today = today or clock.today()
     now = time.time()
     cache = {} if refresh else _load()
     cache.setdefault("days", {})
@@ -178,14 +208,11 @@ def build_calendar(
                     previous=r.get("previous"),
                 ))
         # FOMC decisions from the Fed's own page (beyond Nasdaq's window) + estimated minutes
+        try:
+            dirty |= _refresh_fed(cache, client, now, offline=offline)
+        except ProviderError as e:
+            cal.notes.append(str(e))
         fed = cache.get("fed")
-        if not offline and not _fresh(fed, _TTL_FED, now):
-            try:
-                fed = cache["fed"] = {"fetched": now,
-                                      "meetings": [asdict(m) for m in cp.fetch_fomc_meetings(client)]}
-                dirty = True
-            except ProviderError as e:
-                cal.notes.append(str(e))
         end = today + timedelta(days=days - 1)
         have = {(e.date, e.family) for e in cal.events if e.family}
         for m in (fed or {}).get("meetings", []):
@@ -222,6 +249,13 @@ def build_calendar(
                 hol = cache["holidays"] = {"fetched": now, "rows": market_days}
                 dirty = True
         cal.events += ca.holiday_events((hol or {}).get("rows", []), today, end)
+        # the days a venue outside the US is closed or keeps different hours (the exchange calendar)
+        from harness.finance import venue_calendar as vc
+
+        venue_cals, venue_notes = vc.load(list(vc.EVENT_MARKETS), today=today, refresh=refresh,
+                                          offline=offline)
+        cal.notes += venue_notes
+        cal.events += vc.venue_events(venue_cals, today, end)
         for a in (td or {}).get("auctions", []):
             if today.isoformat() <= a["day"] <= end.isoformat():
                 amt = f" ${a['amount_bn']:g}B" if a.get("amount_bn") else ""
@@ -231,7 +265,7 @@ def build_calendar(
                     name=f"{a['term']} {a['kind']} auction{amt}{reopen}", time_et=a.get("close_et"),
                 ))
         # today's printed releases, from the agencies that publish them
-        now_et = now_et or clock_for(today, datetime.now(_ET))
+        now_et = now_et or clock_for(today, clock.now(_ET))
         dirty |= ca.apply_actuals(cal.events, cache, today=today, now_et=now_et, now=now, client=client,
                                   offline=offline, notes=cal.notes)
     if dirty:

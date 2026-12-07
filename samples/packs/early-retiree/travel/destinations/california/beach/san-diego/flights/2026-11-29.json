@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-21",
+ "origins": [
+  "PHX"
+ ],
+ "dest_iata": "SAN",
+ "depart": "2026-11-29",
+ "return": "2026-12-02",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "PHX",
+ "fares": [
+  {
+   "origin": "PHX",
+   "cabin": "economy",
+   "price": 213,
+   "stops": 1,
+   "duration_min": 211,
+   "airline": "Skyward",
+   "aircraft": "A320",
+   "depart_time": "2026-11-29 10:00",
+   "arrive_time": "2026-11-29 13:31"
+  },
+  {
+   "origin": "PHX",
+   "cabin": "economy",
+   "price": 246,
+   "stops": 0,
+   "duration_min": 88,
+   "airline": "Skyward",
+   "aircraft": "A320",
+   "depart_time": "2026-11-29 12:15",
+   "arrive_time": "2026-11-29 13:28"
+  },
+  {
+   "origin": "PHX",
+   "cabin": "first",
+   "price": 580,
+   "stops": 0,
+   "duration_min": 98,
+   "airline": "Skyward",
+   "aircraft": "A320",
+   "depart_time": "2026-11-29 11:30",
+   "arrive_time": "2026-11-29 12:38"
+  }
+ ]
+}

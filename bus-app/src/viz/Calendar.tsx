@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { linkHost } from "../JsonView";
 import { useNav } from "../nav";
+import { todayIso } from "../clock";
 
 interface CalItem {
   label: string; kind: string; segment?: string; tier?: string;
@@ -133,7 +134,7 @@ export default function Calendar({ data }: { data: CalData }) {
     return out;
   }, [data]);
 
-  const today = iso(new Date());
+  const today = todayIso();
   const inWindow = (d: string) => d >= data.from && d <= data.to;
 
   if (!months.length) {
@@ -198,7 +199,7 @@ export default function Calendar({ data }: { data: CalData }) {
   // cells (a 27" monitor's calendar), month nav + TODAY. Shares the popup/tooltip/palette. ──
   if (data.variant === "big") {
     const todayIdx = Math.max(0, months.findIndex(
-      (m) => m.year === new Date().getFullYear() && m.month === new Date().getMonth(),
+      (m) => `${m.year}-${String(m.month + 1).padStart(2, "0")}` === todayIso().slice(0, 7),
     ));
     const idx = monthIdx >= 0 ? monthIdx : todayIdx;
     const m = months[Math.min(idx, months.length - 1)];

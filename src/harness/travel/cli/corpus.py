@@ -9,6 +9,7 @@ from pathlib import Path
 import typer
 from rich.table import Table
 
+from harness import clock
 from harness.errors import HarnessError, UsageError
 from harness.travel.cli.common import console, travel_service
 from harness.travel.config.settings import get_settings
@@ -290,7 +291,7 @@ def seasonal(
     shown day in the next `--days`, home ones and destination ones. A run of days shows on its opening
     day and each Saturday; a recurring event with last year's dates is carried over and marked to verify.
     The calendars and the destination dossiers read the same file."""
-    from datetime import date, timedelta
+    from datetime import timedelta
 
     from harness.travel.seasonal import for_window, read_seasonal
 
@@ -303,7 +304,7 @@ def seasonal(
         if problems:
             raise typer.Exit(1)
         return
-    today = date.today()
+    today = clock.today()
     shown = for_window(events, today, today + timedelta(days=days))
     if as_json:
         console.print_json(json.dumps([d.model_dump(mode="json") for d in shown]))

@@ -4,8 +4,10 @@ proxy and the full-book day G/L. Functions of the service (quotes + the portfoli
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
+
+from harness import clock
 
 if TYPE_CHECKING:
 
@@ -24,10 +26,12 @@ from harness.finance.models import (
     ProxyEstimate,
 )
 from harness.finance.providers.base import ProviderError
-from harness.finance.sessions import us_session
+from harness.finance.sessions import overnight_started, us_session
 
 if TYPE_CHECKING:
     from harness.finance.service import FinanceService
+
+NO_OVERNIGHT_PRINT = "no overnight print"
 
 def positions(svc: FinanceService, now: datetime | None = None) -> PortfolioSnapshot:
     """The portfolio priced now. During the regular session a quoted holding is priced at its latest
@@ -218,7 +222,7 @@ def concentration_treemap(svc: FinanceService) -> dict[str, object]:
     return {
         "title": "Net-worth concentration — where the money actually is",
         "subtitle": (
-            f"LIVE-derived {date.today().isoformat()} · "
+            f"LIVE-derived {clock.today().isoformat()} · "
             f"live ${snap.live_value:,.0f} + last-known ${snap.last_known_value:,.0f} + "
             f"static ${snap.static_value:,.0f} · net worth ${snap.net_worth:,.0f}"
         ),
@@ -241,7 +245,7 @@ def allocation_pie(svc: FinanceService) -> dict[str, object]:
     liquid_total = sum(p.market_value or 0.0 for p in liquid)
     current: dict[str, object] = {
         "label": "Current",
-        "caption": f"~${liquid_total / 1000:,.0f}k liquid ({date.today().isoformat()}) · derived live",
+        "caption": f"~${liquid_total / 1000:,.0f}k liquid ({clock.today().isoformat()}) · derived live",
         "slices": [{"label": p.symbol, "value": round(p.market_value or 0.0, 2)} for p in liquid],
     }
     pies: list[dict[str, object]] = [current]
@@ -420,6 +424,7 @@ def after_hours(svc: FinanceService, now: datetime | None = None) -> AfterHours:
     closes = svc.session_closes(symbols, session) if symbols else {}
     trades = svc.extended_trades(symbols, session) if symbols else {}
     out = AfterHours(session=session.isoformat())
+    overnight = overnight_started(now or clock.now(UTC))
     for h in live:
         sym = h.symbol.upper()
         row = AfterHoursRow(symbol=sym, account=h.account, shares=h.shares)
@@ -428,9 +433,12 @@ def after_hours(svc: FinanceService, now: datetime | None = None) -> AfterHours:
         if close is None:
             row.note = f"no {session.isoformat()} close"
         elif trade is None:
-            row.note = "no extended-hours trade"
+            row.note = NO_OVERNIGHT_PRINT if overnight else "no extended-hours trade"
         else:
-            row.price, row.t = trade.price, trade.t
+            row.price, row.t, row.phase = trade.price, trade.t, trade.phase
+            if overnight and trade.phase == "post-market":
+                # most names do not trade on a given night: the evening print is still the latest
+                row.note = NO_OVERNIGHT_PRINT
             row.move = (trade.price - close.close) * h.shares
             row.move_pct = (trade.price / close.close - 1.0) * 100.0
             out.total_move += row.move

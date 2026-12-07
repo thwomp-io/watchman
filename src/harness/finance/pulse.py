@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Protocol, Self
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.finance import calendar as macro_calendar
 from harness.finance import fed
 from harness.finance.models import Quote
@@ -110,7 +111,7 @@ def pulse(svc: FinanceService, *, mark_seen: bool = True) -> PulseReport:
     digest = svc.watch(mark_seen=mark_seen)
     seed = svc.reader.read_portfolio()
     th = Thresholds.from_config(seed.pulse_thresholds)
-    today = date.today()
+    today = clock.today()
 
     orders = open_orders(svc, seed)
     indexes = _quotes_or_empty(svc, seed.index_watch)
@@ -492,7 +493,7 @@ def vest_reconciliation_flags(
     - unscheduled_lot: the inverse, a recent lot with no calendar vest just before it. The calendar
       is missing a row.
     """
-    today = today or date.today()
+    today = today or clock.today()
 
     def _d(s: str) -> date | None:
         try:

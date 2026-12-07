@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-from datetime import date
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
+from harness import clock
 from harness.errors import HarnessError
 from harness.travel.cli.common import console
 from harness.travel.service import TravelService
@@ -55,7 +55,7 @@ def nudge(
             "`destination_nudge:` entries in the travel weights.yaml for real scoring[/yellow]"
         )
     result = svc.nudge(
-        date.today(), horizon_days=weeks * 7, top=top, live=live, include_taken=include_taken,
+        clock.today(), horizon_days=weeks * 7, top=top, live=live, include_taken=include_taken,
         lanes=list(lane) if lane else None,
     )
     nudges = result["nudges"]
@@ -119,15 +119,15 @@ def trips(
     pipeline to one mode. Parked ideas (status `idea`) are never in the horizon or its count; they
     come back under their own `someday` key."""
     svc = TravelService()
-    rows = svc.trip_pipeline(date.today(), include_past=all_trips)
-    someday = svc.trip_pipeline(date.today(), phase="someday")
+    rows = svc.trip_pipeline(clock.today(), include_past=all_trips)
+    someday = svc.trip_pipeline(clock.today(), phase="someday")
     # Optional kind filter: one shared pipeline read, narrowed to one mode
     if kind:
         rows = [r for r in rows if r.get("kind") == kind]
         someday = [r for r in someday if r.get("kind") == kind]
     if as_json:
         console.print_json(json.dumps({
-            "as_of": date.today().isoformat(), "count": len(rows), "trips": rows, "someday": someday,
+            "as_of": clock.today().isoformat(), "count": len(rows), "trips": rows, "someday": someday,
         }))
         return
     if not rows and not someday:

@@ -26,6 +26,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.career.providers.levels import (
     ATTRIBUTION,
     currency_code,
@@ -73,7 +74,7 @@ class CompLadder(BaseModel):
 
 
 def _now() -> str:
-    return datetime.now(UTC).replace(microsecond=0).isoformat()
+    return clock.now(UTC).replace(microsecond=0).isoformat()
 
 
 def comp_dir(role_hunt: Path) -> Path:
@@ -128,7 +129,7 @@ def _fresh(stamp: str, ttl_days: int) -> bool:
         return False
     if then.tzinfo is None:
         then = then.replace(tzinfo=UTC)
-    return (datetime.now(UTC) - then).days < ttl_days
+    return (clock.now(UTC) - then).days < ttl_days
 
 
 def resolve_slug(role_hunt: Path, company: str) -> str:

@@ -16,3 +16,6 @@ lanes:
   - travel
 # Mark exactly one bundled sample as the default a fresh clone loads with no configuration.
 default: true
+# The moment this made-up data describes. While the pack is loaded the clock is pinned here, so open
+# orders, upcoming trips and "days until" read the same on any day the pack is opened.
+as_of: "2026-08-24T12:30:00-04:00"

@@ -16,6 +16,7 @@ import DocPopup from "./DocPopup";
 import type { BankItem, VisitBank } from "./generated/contracts";
 import { FilterChips } from "./FilterChips";
 import { coarsePointer, tipPosition, type TipPos } from "./tips";
+import { clockNow } from "./clock";
 
 type Kind = BankItem["kind"];
 
@@ -46,7 +47,7 @@ const WEEKDAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // The hours line for a day ("Mon 11 AM–9 PM" → "11 AM–9 PM"), from the "Day …" lines enrichment
 // writes; null when the item has no weekly hours (authored free-text hours stay as written).
-export function hoursOn(hours: string[], day: Date = new Date()): string | null {
+export function hoursOn(hours: string[], day: Date = clockNow()): string | null {
   const abbr = WEEKDAY_ABBR[day.getDay()];
   const line = hours.find((h) => h.startsWith(`${abbr} `));
   return line ? line.slice(abbr.length + 1) : null;

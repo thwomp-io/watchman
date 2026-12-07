@@ -33,6 +33,7 @@ import typer
 import yaml
 from typer.core import TyperOption
 
+from harness import clock
 from harness._cli import ReportingGroup
 from harness.yamlio import load_yaml
 
@@ -55,6 +56,7 @@ def _activate_pack(ctx: Any, param: Any, value: Any) -> Any:
     if not pack.is_dir():
         raise typer.BadParameter(f"weight pack not found (not a directory): {pack}", param=param)
     os.environ["WEIGHTS_PACK"] = str(pack.resolve())
+    pin_clock(pack)
     # Lazy imports: these lanes' packages import this module, so importing them at module top would
     # risk an import cycle. At callback time (runtime) the cycle is long resolved.
     from harness.career.config import get_settings as career_settings
@@ -106,6 +108,35 @@ class PackGroup(ReportingGroup):
         if cmd is not None and not any(p.name == "pack" for p in cmd.params):
             cmd.params.append(_pack_option())
         return cmd
+
+
+# --- a pack's moment --------------------------------------------------------------------------------
+# A pack whose data is made up describes one moment: its orders are open as of that day, its next
+# trip is ahead of it. `as_of` in pack.yaml states that moment, and loading the pack pins the clock
+# to it (harness/clock.py), so the pack reads the same on any day it is opened.
+
+
+def pack_as_of(pack: Path) -> str | None:
+    """The pack's stated moment (`as_of` in pack.yaml, an ISO instant with an offset), or None. A
+    value that does not parse is a loud error: a mistyped moment must not fall back to today."""
+    try:
+        manifest = load_yaml((pack / "pack.yaml").read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return None
+    raw = manifest.get("as_of") if isinstance(manifest, dict) else None
+    if raw in (None, ""):
+        return None
+    try:
+        return clock.parse(str(raw)).isoformat()
+    except ValueError as exc:
+        raise ValueError(f"{pack / 'pack.yaml'}: as_of {raw!r} is not an ISO instant") from exc
+
+
+def pin_clock(pack: Path) -> None:
+    """Pin this process's clock to the pack's moment, unless the caller already pinned it."""
+    stamp = pack_as_of(pack)
+    if stamp and not os.environ.get(clock.ENV, "").strip():
+        os.environ[clock.ENV] = stamp
 
 
 # --- pack discovery (the CLI face of "what packs ship?") ------------------------------------------

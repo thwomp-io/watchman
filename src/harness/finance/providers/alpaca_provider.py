@@ -16,10 +16,11 @@ from typing import Any
 
 import httpx
 
+from harness import clock
 from harness._http import describe_http_error, get_with_retry
 from harness.finance.models import AuctionPrint, Bar, ExtendedTrade, Quote, SessionClose
 from harness.finance.providers.base import ProviderError
-from harness.finance.sessions import ET, session_close
+from harness.finance.sessions import ET, equity_trade_date, print_phase, session_close
 
 _DATA_BASE = "https://data.alpaca.markets"
 _TRADING_BASE = "https://paper-api.alpaca.markets"  # contracts roster (read-only metadata; no orders)
@@ -61,6 +62,10 @@ def delayed_end(end: str | None, now: datetime) -> str:
         given = given.replace(tzinfo=UTC)
     return stamp if given > cutoff else end
 
+
+# Trade conditions that report a price without being a trade at that moment: the listing market's
+# official close ("M") and official open ("Q"), and a corrected consolidated close ("9").
+_NOT_A_PRINT = frozenset({"M", "Q", "9"})
 
 _AUCTION_MAX_PAGES = 5  # 10,000 trades a page: the first minute after the close fits in one for most names
 
@@ -184,6 +189,32 @@ class AlpacaProvider:
                 params = {**params, "page_token": str(token)}
         return {sym: sorted(rows) for sym, rows in out.items()}
 
+    def get_corporate_actions(
+        self, symbols: list[str], start: date, end: date,
+        types: str = "cash_dividend,forward_split,reverse_split,name_change",
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Corporate actions for many symbols → {kind: [raw rows]} (kinds as the API names them:
+        `cash_dividends`, `forward_splits`, `reverse_splits`, `name_changes`). The window filters on
+        each row's process date, which for a dividend is its PAY date, and with no `end` the API
+        returns only a few days: pass both, and reach past the last ex-date wanted by the usual gap
+        to payment (verified 2026-12-06). One request per 100 symbols, plus one per further page."""
+        out: dict[str, list[dict[str, Any]]] = {}
+        wanted = sorted({s.upper() for s in symbols})
+        for i in range(0, len(wanted), 100):
+            params: dict[str, str | int] = {
+                "symbols": ",".join(wanted[i:i + 100]), "types": types, "limit": 1000,
+                "start": start.isoformat(), "end": end.isoformat(),
+            }
+            for _ in range(20):  # pages; a bound, not an expectation
+                raw = self._raw_get("/v1/corporate-actions", params)
+                for kind, rows in (raw.get("corporate_actions") or {}).items():
+                    out.setdefault(kind, []).extend(r for r in rows if isinstance(r, dict))
+                token = raw.get("next_page_token")
+                if not token:
+                    break
+                params = {**params, "page_token": str(token)}
+        return out
+
     def _ex_date_splits(self, suspects: dict[str, date]) -> dict[str, float]:
         """symbol -> new/old for a split whose ex-date is that symbol's given session: the one day a
         snapshot's prior close is still the pre-split price. One corporate-actions call for every suspect;
@@ -230,8 +261,12 @@ class AlpacaProvider:
             q = self._quote_from_snapshot(sym.upper(), snap)
             out.append(q)
             day = _bar_session((snap or {}).get("dailyBar") or {}) if isinstance(snap, dict) else None
+            if self._feed != "iex" and isinstance(snap, dict):
+                day = self._next_session_print(q, snap) or day
             if day is not None and self._split_suspect(q.price, q.prev_close):
                 suspects[q.symbol] = day
+        if self._feed == "iex":
+            self._reference_closes(out, snaps if isinstance(snaps, dict) else {})
         ratios = self._ex_date_splits(suspects)
         for q in out:
             if q.symbol in ratios and q.prev_close:
@@ -240,6 +275,90 @@ class AlpacaProvider:
                 why = f"prior close adjusted for a {_ratio_label(r)} split (ex-date {suspects[q.symbol]})"
                 q.note = f"{q.note} · {why}" if q.note else why
         return out
+
+    @staticmethod
+    def _next_session_print(q: Quote, snap: dict[str, Any]) -> date | None:
+        """Re-base a consolidated-tape quote whose latest print belongs to a later trade date than
+        the snapshot's daily bar, in place; returns that trade date, or None when nothing changed.
+
+        The consolidated daily bar does not roll during the overnight session (verified
+        2026-12-07), so from 20:00 ET the snapshot pairs a print for the NEXT trade date with a
+        `prevDailyBar` two sessions back, and the day move then spans the whole prior session as
+        well. The reference becomes the daily bar's own close (the last official one), the prior
+        session's open, high, low and volume are dropped, and the note names the print's phase.
+        A close re-report is not a print and is left alone."""
+        trade, daily = snap.get("latestTrade") or {}, snap.get("dailyBar") or {}
+        t, bar_day = trade.get("t"), _bar_session(daily)
+        if not (q.available and isinstance(t, str) and trade.get("p") is not None):
+            return None
+        if bar_day is None or daily.get("c") is None or _NOT_A_PRINT & set(trade.get("c") or []):
+            return None
+        stamp = datetime.fromisoformat(t.replace("Z", "+00:00"))
+        trade_date = equity_trade_date(stamp)
+        if trade_date <= bar_day:
+            return None
+        q.prev_close = float(daily["c"])
+        q.day_open = q.day_high = q.day_low = q.volume = None
+        q.note = f"{print_phase(stamp)} print for {trade_date}; measured from the {bar_day} close"
+        return trade_date
+
+    def _reference_closes(self, quotes: list[Quote], venue_snaps: dict[str, Any]) -> None:
+        """Set each quote's previous close from the consolidated daily bars, in place.
+
+        The real-time venue's own bars are a poor reference: it has a daily bar only for a day the
+        name traded THERE, so a thin fund's "previous close" can be two sessions old, and its close
+        is its own last regular trade, which for a thin name can be hours before the bell and well
+        off the official close (verified 2026-12-06). The consolidated tape's daily bar closes at
+        the official close, and a day-old close loses nothing to that feed's 15-minute delay. The
+        consolidated daily bar does not roll during the overnight session (verified 2026-12-07).
+
+        The reference is the consolidated close of the latest session before the one the quote is
+        in. Where the venue has not traded in a session the tape already shows, the price also
+        comes from the tape (15 minutes delayed) and the note says so. One request; on a failure
+        the venue's own values stand."""
+        want = [q.symbol for q in quotes if q.available]
+        if not want:
+            return
+        try:
+            tape = self._raw_get("/v2/stocks/snapshots", {"symbols": ",".join(want), "feed": "delayed_sip"})
+        except ProviderError:
+            return
+        tape = tape.get("snapshots", tape) if isinstance(tape, dict) else {}
+        for q in quotes:
+            mine, theirs = venue_snaps.get(q.symbol), tape.get(q.symbol)
+            if not (q.available and isinstance(mine, dict) and isinstance(theirs, dict)):
+                continue
+            daily, prev = theirs.get("dailyBar") or {}, theirs.get("prevDailyBar") or {}
+            closes = [(d, float(b["c"])) for b in (daily, prev)
+                      if (d := _bar_session(b)) is not None and b.get("c") is not None]
+            my_day = _bar_session(mine.get("dailyBar") or {})
+            tape_day = _bar_session(daily)
+            current = max((d for d in (my_day, tape_day) if d is not None), default=None)
+            if current is None:
+                continue
+            notes: list[str] = []
+            if my_day is not None and tape_day is not None and my_day < tape_day:
+                trade = theirs.get("latestTrade") or {}
+                real = trade.get("p") is not None and not _NOT_A_PRINT & set(trade.get("c") or [])
+                price, stamp = (trade.get("p"), trade.get("t")) if real else (daily.get("c"), daily.get("t"))
+                if price is not None:
+                    q.price, q.as_of = float(price), stamp
+                    q.day_open = float(daily["o"]) if daily.get("o") is not None else q.day_open
+                    q.day_high = float(daily["h"]) if daily.get("h") is not None else q.day_high
+                    q.day_low = float(daily["l"]) if daily.get("l") is not None else q.day_low
+                    notes.append("price from the consolidated tape, 15 min delayed (no trade on the "
+                                 f"real-time venue on {tape_day})")
+            before = [(d, c) for d, c in closes if d < current]
+            if not before:
+                continue
+            ref_day, ref = max(before)
+            venue_prev_day = _bar_session(mine.get("prevDailyBar") or {})
+            if venue_prev_day is not None and venue_prev_day < ref_day and not notes:
+                notes.append(f"prior close from the consolidated tape ({ref_day}); the real-time venue's "
+                             f"own previous bar was {venue_prev_day}")
+            q.prev_close = ref
+            if notes:
+                q.note = " · ".join([n for n in (q.note,) if n] + notes)
 
     def get_session_closes(self, symbols: list[str], session: date) -> dict[str, SessionClose]:
         """The official close of the regular `session`, from snapshot daily bars. `delayed_sip` first:
@@ -269,8 +388,14 @@ class AlpacaProvider:
         return out
 
     def get_extended_trades(self, symbols: list[str], session: date) -> dict[str, ExtendedTrade]:
-        """The latest `delayed_sip` trade per symbol when it printed after the session's close (16:00 ET,
-        13:00 on an early-close day; the consolidated tape: IEX alone sees a sliver of extended hours)."""
+        """The latest `delayed_sip` print per symbol when it came after the session's close (16:00 ET,
+        13:00 on an early-close day; the consolidated tape: IEX alone sees a sliver of extended hours).
+        Each is labeled with its phase (post-market, overnight, pre-market) and its trade date.
+
+        A snapshot's latest trade is not always a print: at 20:00 ET the listing market re-reports
+        its official close (condition "M"), stamped four hours after the bell at the closing price,
+        and it then reads as a flat extended-hours trade (verified 2026-12-06). Those re-reports are
+        skipped and the snapshot's last minute bar, which is built from real trades, stands in."""
         cutoff = datetime.combine(session, session_close(session), tzinfo=ET)
         snaps = self._raw_get(
             "/v2/stocks/snapshots", {"symbols": ",".join(s.upper() for s in symbols), "feed": "delayed_sip"}
@@ -279,11 +404,17 @@ class AlpacaProvider:
         for sym in (s.upper() for s in symbols):
             snap = snaps.get(sym)
             trade = (snap.get("latestTrade") or {}) if isinstance(snap, dict) else {}
-            t, p = trade.get("t"), trade.get("p")
+            t, p, source = trade.get("t"), trade.get("p"), "trade"
+            if _NOT_A_PRINT & set(trade.get("c") or []):
+                bar = (snap.get("minuteBar") or {}) if isinstance(snap, dict) else {}
+                t, p, source = bar.get("t"), bar.get("c"), "minute bar"
             if not isinstance(t, str) or p is None:
                 continue
-            if datetime.fromisoformat(t.replace("Z", "+00:00")) > cutoff:
-                out[sym] = ExtendedTrade(symbol=sym, price=float(p), t=t)
+            stamp = datetime.fromisoformat(t.replace("Z", "+00:00"))
+            if stamp > cutoff:
+                out[sym] = ExtendedTrade(
+                    symbol=sym, price=float(p), t=t, phase=print_phase(stamp),
+                    trade_date=equity_trade_date(stamp).isoformat(), source=source)
         return out
 
     def get_closing_auction(self, symbol: str, session: date) -> AuctionPrint | None:
@@ -361,7 +492,7 @@ class AlpacaProvider:
             "adjustment": "split",
         }
         if self._feed == "delayed_sip":
-            end = delayed_end(end, datetime.now(UTC))
+            end = delayed_end(end, clock.now(UTC))
         if end:
             params["end"] = end
         raw = self._raw_get(f"/v2/stocks/{symbol.upper()}/bars", params)
@@ -371,6 +502,35 @@ class AlpacaProvider:
         return [Bar.model_validate(b) for b in bars_raw if isinstance(b, dict)]
 
     # --- seam for tests: the trading API (contracts roster) mirrors _raw_get on its own base ---
+    def get_crypto_snapshots(self, pairs: list[str]) -> dict[str, dict[str, Any]]:
+        """Latest quote, trade and daily bars per pair (`BTC/USD`) → raw {pair: snapshot}. The crypto
+        market-data API answers around the clock, weekends included. It is the provider's own venue,
+        which trades thinly: read the QUOTE (bid and ask track the wider market within a few basis
+        points), not the last trade, which can be many minutes old (verified 2026-12-06)."""
+        raw = self._raw_get("/v1beta3/crypto/us/snapshots", {"symbols": ",".join(pairs)})
+        snaps = raw.get("snapshots")
+        return snaps if isinstance(snaps, dict) else {}
+
+    def get_crypto_hourly(self, pairs: list[str], start: datetime) -> dict[str, list[tuple[datetime, float]]]:
+        """Hourly closes per pair since `start`, oldest first → {pair: [(bar start, close)]}. An hour
+        with no trade on the venue has no bar. Pages until the window is exhausted."""
+        out: dict[str, list[tuple[datetime, float]]] = {p: [] for p in pairs}
+        params: dict[str, str | int] = {
+            "symbols": ",".join(pairs), "timeframe": "1Hour", "limit": 10000, "sort": "asc",
+            "start": start.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        for _ in range(20):  # a week of hours for a handful of pairs is one page; the cap is a backstop
+            raw = self._raw_get("/v1beta3/crypto/us/bars", params)
+            for pair, bars in (raw.get("bars") or {}).items():
+                for b in bars:
+                    stamp = datetime.fromisoformat(str(b["t"]).replace("Z", "+00:00"))
+                    out.setdefault(pair, []).append((stamp, float(b["c"])))
+            token = raw.get("next_page_token")
+            if not token:
+                break
+            params["page_token"] = str(token)
+        return out
+
     def _raw_get_trading(self, path: str, params: dict[str, str | int]) -> dict[str, Any]:
         try:
             resp = get_with_retry(f"{_TRADING_BASE}{path}", params=params, headers=self._headers())
@@ -379,6 +539,17 @@ class AlpacaProvider:
         self.request_count += 1
         data = resp.json()
         return data if isinstance(data, dict) else {}
+
+    def get_market_calendar(self, market: str, start: date, end: date) -> dict[str, Any]:
+        """One market's trading days between two dates → the raw response: `market` (with its
+        timezone) and `calendar`, one row per trading day with its core hours and, where the market
+        has them, pre, post, lunch and overnight windows.
+
+        Read-only reference data off the trading host (no account, order or position is touched). A
+        holiday is a missing date and a half-day is an earlier `core_end`; neither is flagged. A
+        market the provider does not publish is an HTTP 400 "invalid market" (verified 2026-12-06)."""
+        return self._raw_get_trading(
+            f"/v3/calendar/{market}", {"start": start.isoformat(), "end": end.isoformat()})
 
     def fetch_option_chain_snapshots(self, symbol: str) -> dict[str, Any]:
         """Full option-chain snapshots for one underlying → raw {OCC symbol: snapshot}.
@@ -406,7 +577,7 @@ class AlpacaProvider:
         explicit expiration window is load-bearing — without it the endpoint silently truncates to
         ~1 week of expiries. Contracts with no reported OI yet (fresh listings) are omitted, and OI
         itself is exchange-reported on a ~1-day lag (the returned date says so)."""
-        today = date.today()
+        today = clock.today()
         oi: dict[str, int] = {}
         as_of: str | None = None
         params: dict[str, str | int] = {

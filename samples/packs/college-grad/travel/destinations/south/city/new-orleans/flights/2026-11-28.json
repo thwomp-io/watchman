@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-22",
+ "origins": [
+  "AUS"
+ ],
+ "dest_iata": "MSY",
+ "depart": "2026-11-28",
+ "return": "2026-12-01",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "AUS",
+ "fares": [
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 218,
+   "stops": 1,
+   "duration_min": 297,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-11-28 14:30",
+   "arrive_time": "2026-11-28 18:57"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "economy",
+   "price": 245,
+   "stops": 0,
+   "duration_min": 86,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-11-28 15:15",
+   "arrive_time": "2026-11-28 16:26"
+  },
+  {
+   "origin": "AUS",
+   "cabin": "first",
+   "price": 597,
+   "stops": 0,
+   "duration_min": 110,
+   "airline": "Cascade Regional",
+   "aircraft": "E175",
+   "depart_time": "2026-11-28 12:45",
+   "arrive_time": "2026-11-28 13:50"
+  }
+ ]
+}

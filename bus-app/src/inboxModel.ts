@@ -4,6 +4,7 @@
 // band's "n filtered" footer). No React, no I/O — unit-tested on fixtures.
 
 import type { BusEvent } from "./types";
+import { clockMs } from "./clock";
 
 export type Band = "act" | "watch" | "wire" | "filings";
 const FILING_KINDS = new Set(["filing_drop", "print_landed", "filing"]);
@@ -63,7 +64,7 @@ export function publishedMs(stamp: string | undefined): number {
 }
 
 /** "now" · "12m" · "3h" · "2d" from epoch ms. */
-export function ageLabel(ms: number, now: number = Date.now()): string {
+export function ageLabel(ms: number, now: number = clockMs()): string {
   if (Number.isNaN(ms)) return "—";
   const mins = Math.round((now - ms) / 60_000);
   if (mins < 1) return "now";

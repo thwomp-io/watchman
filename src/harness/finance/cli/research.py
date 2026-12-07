@@ -18,6 +18,7 @@ from rich.table import Table
 from harness.errors import HarnessError, UsageError
 from harness.finance.cli.common import console, finance_service, money_short, signed, trend_money
 from harness.finance.config.settings import get_settings
+from harness.finance.sessions import tz_label
 
 if TYPE_CHECKING:
     pass
@@ -277,6 +278,58 @@ def news(
             console.print(f"  [dim]filings: {sn.filings_note}[/dim]")
 
 
+def text(
+    ref: list[str] = typer.Argument(
+        None, help="A citation (91 FR 74970), an FR document number (2026-23529), a bill (hr 1), a "
+        "public law (PL 119-21) or a govinfo.gov address"),
+    grep: str = typer.Option(None, "--grep", help="Print only the passages containing this text"),
+    agency: str = typer.Option(
+        None, "--agency", help="Instead of reading: list this agency's Federal Register documents "
+        "(bis, ferc, ustr, treasury, ofac, doe, sec, fcc, epa, nrc, commerce, or the Register's slug)"),
+    since: str = typer.Option(None, "--since", help="With --agency: from this date (default 30 days back)"),
+    until: str = typer.Option(None, "--until", help="With --agency: through this date"),
+    congress: int = typer.Option(0, "--congress", help="A bill's Congress (default: the sitting one)"),
+    version: str = typer.Option(
+        "", "--version", help="A bill's version, e.g. enr for the enrolled text (default: most recent)"),
+    max_chars: int = typer.Option(6000, "--max-chars", help="Characters of text to print (0 = all)"),
+    refresh: bool = typer.Option(False, "--refresh", help="Ignore the copy kept on disk"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Read an official text from the source: a Federal Register rule or notice, a bill, a public
+    law (the US Government Publishing Office, keyless). Passages are numbered and carry the page and
+    section they sit under, so a quote can be cited; `--grep` finds the passages that matter in a
+    long text. `--agency NAME --since DATE` lists what an agency has published. A bill is read by
+    number, not by its popular name."""
+    from harness.finance.reads import official_text_payload
+
+    payload = official_text_payload(
+        " ".join(ref or []), grep=grep or "", agency=agency or "", since=since or "", until=until or "",
+        congress=congress, version=version, max_chars=max_chars, refresh=refresh)
+    if as_json:
+        console.print_json(json.dumps(payload))
+        return
+    if "documents" in payload:
+        console.print(f"[bold]{escape(payload['agency'])} · Federal Register since {payload['since']} · "
+                      f"{len(payload['documents'])} documents[/bold]")
+        for d in payload["documents"]:
+            cite = f"{d.get('citation') or ''} · {d.get('type')}"
+            console.print(f"  {d.get('publication_date')}  [cyan]{d.get('document_number')}[/cyan]  "
+                          f"[dim]{cite}[/dim]  {escape(str(d.get('title')))}")
+        return
+    console.print(f"[bold]{escape(payload['label'])}[/bold]")
+    for line in payload["heading"]:
+        console.print(f"[dim]  {escape(line)}[/dim]")
+    console.print(f"[dim]  {payload['words']:,} words · {escape(payload['source_url'])}[/dim]")
+    rows = payload.get("matches", payload.get("passages", []))
+    if "matches" in payload:
+        console.print(f"[dim]  {len(rows)} passage(s) contain {escape(repr(payload['grep']))}[/dim]")
+    for p in rows:
+        where = " · ".join(x for x in (f"p.{p['page']}" if p["page"] else "", p["section"]) if x)
+        console.print(f"\n[cyan]¶{p['number']}[/cyan] [dim]{escape(where)}[/dim]\n{escape(p['text'])}")
+    if payload.get("truncated"):
+        console.print("\n[dim]… more follows: --max-chars 0 for all of it, or --grep TEXT[/dim]")
+
+
 @wire_app.command("read")
 def wire_read(
     url: str = typer.Argument(None, help="An article URL (a wire item's link)"),
@@ -391,6 +444,10 @@ def wire(
     ),
     limit: int = typer.Option(8, "--limit", help="Headlines per feed"),
     full: bool = typer.Option(False, "--full", help="Show each item's summary/excerpt under its headline"),
+    since: str = typer.Option(
+        "", "--since",
+        help="Only items newer than this: an ISO time (no offset = local time) or `last-take`",
+    ),
     as_json: bool = typer.Option(False, "--json", help="Raw JSON digest"),
 ) -> None:
     """Broad-market news WIRE — config/feeds.yaml headlines aggregated NEWEST-FIRST across sources.
@@ -405,13 +462,28 @@ def wire(
     """
     if ctx.invoked_subcommand is not None:
         return
-    d = finance_service().wire(source=source, limit=limit)
+    cut = None
+    if since:
+        from harness.finance.wire_window import parse_since
+
+        try:
+            cut = parse_since(since, get_settings().tracker_path)
+        except ValueError as exc:
+            raise UsageError(str(exc)) from exc
+    d = finance_service().wire(source=source, limit=limit, since=cut)
     if as_json:
         console.print_json(d.model_dump_json())
         return
     console.print(
-        f"[bold]wire · {len(d.items)} headlines · {len(d.sources_read)} feeds[/bold]"
+        f"[bold]wire · {len(d.items)} headlines · {len(d.sources_read)} feeds[/bold] "
+        f"[dim]· times are {d.timezone}[/dim]"
     )
+    if cut is not None:
+        local = cut.astimezone()
+        console.print(
+            f"[dim]  since {d.since} UTC ({local:%a %H:%M} {tz_label(local)}) · "
+            f"{d.skipped_older} older item(s) not shown[/dim]"
+        )
     for it in d.items:
         # ● marks a headline naming a held/watchlist name (the relevance tag).
         mark = "● " if it.holdings_hit else "  "
@@ -508,6 +580,8 @@ def scorecards(
     for c in cards:
         style = grade_style.get(c.grade, "")
         reaction = "—" if c.price_reaction is None else f"{c.price_reaction:+.1f}%"
+        if c.price_reaction is not None and c.implied_move:  # the move against what was priced
+            reaction += f" [dim](±{c.implied_move:.1f}% priced)[/dim]"
         held = " ·H" if c.held else ""
         table.add_row(
             f"{c.symbol}{held}", c.period, c.print_date.isoformat(),

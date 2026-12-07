@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-08-21",
+ "location": "Moab, Utah",
+ "check_in": "2026-10-25",
+ "check_out": "2026-10-28",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Marigold Suites (sample)",
+   "hotel_class": 4,
+   "rating": 4.2,
+   "reviews": 3897,
+   "price_per_night": 206,
+   "total": 618,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Lantern Lodge (sample)",
+   "hotel_class": 4,
+   "rating": 4.3,
+   "reviews": 3666,
+   "price_per_night": 392,
+   "total": 1176,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Granite Lodge (sample)",
+   "hotel_class": 4,
+   "rating": 4.3,
+   "reviews": 1128,
+   "price_per_night": 501,
+   "total": 1503,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Alder Suites (sample)",
+   "hotel_class": 5,
+   "rating": 4.5,
+   "reviews": 567,
+   "price_per_night": 723,
+   "total": 2169,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Tidewater Lodge (sample)",
+   "hotel_class": 5,
+   "rating": 4.5,
+   "reviews": 3523,
+   "price_per_night": 1158,
+   "total": 3474,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

@@ -44,8 +44,9 @@ FIXTURE_HTML = ROOT / "tests" / "career" / "fixtures" / "levels-leaderboard.html
 
 ATTRIBUTION = "Fictional sample data (demo pack) — not from levels.fyi"
 SOURCE = "sample-pack"
-FETCHED_AT = "2026-09-08T12:00:00+00:00"
-AS_OF = "2026-09-08"
+# A few days before the packs' `as_of`: a survey taken last week, not after "today".
+FETCHED_AT = "2026-08-20T12:00:00+00:00"
+AS_OF = "2026-08-20"
 
 # The persona's comp anchor (the number the item model measures a median against) — sized to the
 # persona's story, never a real figure. college-grad = a new-grad base; early-retiree = the last
@@ -148,12 +149,12 @@ ITEMS = """\
 acme-cloud:
   by: agent
   source: companies/acme-cloud.md (fictional)
-  as_of: 2026-09-08
+  as_of: 2026-08-20
   modifiers: [builds_own_tools, ai_forward_org, warm_path]
 thin-co:
   by: agent
   source: companies/thin-co.md (fictional)
-  as_of: 2026-09-08
+  as_of: 2026-08-20
   modifiers: [ai_forward_org, illiquid_equity]
 delta-games:
   by: user

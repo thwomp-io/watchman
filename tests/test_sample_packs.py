@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -353,3 +356,176 @@ def test_pack_destinations_fill_the_destinations_tab(pack: Path) -> None:
     assert {"in-band", "splurge"} <= bands
     labels = {r["label"] for r in full["food"][0]["rows"]} if full["food"] else set()
     assert labels >= {"institution", "solid", "verify"}
+
+
+def test_committed_weather_matches_a_fresh_generation() -> None:
+    script = PACKS.parent.parent / "scripts" / "gen_sample_weather.py"
+    cmd = [sys.executable, str(script), "--check"]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stderr
+
+
+@pytest.mark.parametrize("pack", sorted(p.name for p in PACKS.iterdir() if (p / "pack.yaml").is_file()))
+def test_a_packs_conditions_come_from_its_fixture_and_match_its_report(
+    pack: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under the pack's pinned clock the conditions read is offline, and the flags it raises are the
+    ones the pack's written report lists for the same morning."""
+    from harness import clock
+    from harness.packs import pin_clock
+    from harness.travel.config.settings import get_settings
+    from harness.travel.providers import get_weather_provider
+    from harness.travel.providers.static_weather_provider import StaticWeatherProvider
+    from harness.travel.service import TravelService
+
+    root = PACKS / pack
+    monkeypatch.setenv("WEIGHTS_PACK", str(root))
+    monkeypatch.setenv(clock.ENV, "")
+    pin_clock(root)
+    get_settings.cache_clear()
+    try:
+        assert isinstance(get_weather_provider(), StaticWeatherProvider)
+        rep = TravelService().conditions_pulse()
+    finally:
+        get_settings.cache_clear()
+    today = clock.today()
+    report = (root / "travel" / "conditions" / "reports" / f"{today.isoformat()}.md").read_text()
+    stated = int(re.search(r"^flags: (\d+)$", report, re.M).group(1))  # type: ignore[union-attr]
+    assert len(rep.flags) == stated, [f.kind for f in rep.flags]
+    assert rep.now is not None and rep.outdoor is not None
+    # the fixture's days start on the pack's moment, whatever the real date is
+    assert [d.date for d in TravelService().get_weather("anywhere", today, today).days] == [today.isoformat()]
+
+
+@pytest.mark.parametrize("pack", sorted(p.name for p in PACKS.iterdir() if (p / "pack.yaml").is_file()))
+def test_a_packs_conditions_all_score_from_its_fixture_closes(
+    pack: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Plans tab's Conditions table: every mock condition scores offline, some met and some not."""
+    from harness import clock
+    from harness.finance.config.settings import get_settings
+    from harness.finance.reads import conditions_payload
+    from harness.packs import pin_clock
+
+    root = PACKS / pack
+    monkeypatch.setenv("WEIGHTS_PACK", str(root))
+    monkeypatch.setenv("ALPACA_API_KEY_ID", "")
+    monkeypatch.setenv("ALPACA_API_SECRET_KEY", "")
+    monkeypatch.setenv(clock.ENV, "")
+    pin_clock(root)
+    get_settings.cache_clear()
+    try:
+        board = conditions_payload()
+    finally:
+        get_settings.cache_clear()
+    assert board["as_of"] == "2026-08-21"  # the pack's moment is a Monday midday: Friday is the last close
+    assert board["summary"]["unscored"] == 0 and board["summary"]["total"] >= 5
+    assert board["summary"]["met"] >= 2 and board["summary"]["not_met"] >= 2
+    assert {"state", "condition", "value", "line", "distance", "run", "since"} == set(board["rows"][0])
+    widgets = json.loads((root / "dashboards" / "plans.json").read_text())["widgets"]
+    table = next(w for w in widgets if w["id"] == "conditions")
+    assert table["value_path"] == "rows" and set(table["columns"]) == set(board["rows"][0])
+
+
+@pytest.mark.parametrize("pack", sorted(p.name for p in PACKS.iterdir() if (p / "pack.yaml").is_file()))
+def test_a_packs_exposure_group_is_all_held_and_feeds_its_table(
+    pack: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from harness import clock
+    from harness.finance.config.settings import get_settings
+    from harness.finance.reads import exposure_payload
+    from harness.packs import pin_clock
+
+    root = PACKS / pack
+    monkeypatch.setenv("WEIGHTS_PACK", str(root))
+    monkeypatch.setenv("ALPACA_API_KEY_ID", "")
+    monkeypatch.setenv("ALPACA_API_SECRET_KEY", "")
+    monkeypatch.setenv(clock.ENV, "")
+    pin_clock(root)
+    get_settings.cache_clear()
+    try:
+        board = exposure_payload()
+    finally:
+        get_settings.cache_clear()
+    (group,) = board["groups"]
+    assert all(m["value"] for m in group["members"]) and all(f["value"] for f in group["funds"])
+    assert 0 < group["direct_pct"] < group["total_pct"] < 100
+    widgets = json.loads((root / "dashboards" / "finance-holdings.json").read_text())["widgets"]
+    table = next(w for w in widgets if w["id"] == "exposure")
+    assert table["value_path"] == "rows" and set(table["columns"]) == set(board["rows"][0])
+
+
+def test_the_committed_pack_fundamentals_are_what_the_generator_writes() -> None:
+    import subprocess
+    import sys
+
+    script = PACKS.parent.parent / "scripts" / "gen_sample_fundamentals.py"
+    done = subprocess.run([sys.executable, str(script), "--check"], capture_output=True, text=True,
+                          check=False)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("pack", sorted(p.name for p in PACKS.iterdir() if (p / "pack.yaml").is_file()))
+def test_a_packs_compare_tab_reads_its_fundamentals_file_and_asks_nothing(
+    pack: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pack's own Compare tab carries its multiples offline: reported figures from the pack's
+    file, prices from its quotes, and no request to the filings host."""
+    from harness import clock
+    from harness.finance.config.settings import get_settings
+    from harness.finance.providers import edgar_provider
+    from harness.finance.service import FinanceService
+    from harness.packs import pin_clock
+
+    def no_network(*args: object, **kwargs: object) -> None:
+        raise AssertionError(f"a pack with a fundamentals file asked the network: {args}")
+
+    root = PACKS / pack
+    widgets = json.loads((root / "dashboards" / "compare.json").read_text())["widgets"]
+    table = next(w for w in widgets if w["kind"] == "table")
+    args = table["source"]["args"]
+    picks = [a for a in args[args.index("compare") + 1:] if not a.startswith("-")]
+    monkeypatch.setenv("WEIGHTS_PACK", str(root))
+    monkeypatch.setenv("TRACKER_PATH", str(root))
+    monkeypatch.setenv("ALPACA_API_KEY_ID", "")
+    monkeypatch.setenv("ALPACA_API_SECRET_KEY", "")
+    monkeypatch.setenv("FMP_API_KEY", "")
+    monkeypatch.setenv(clock.ENV, "")
+    monkeypatch.setattr(edgar_provider, "get_with_retry", no_network)
+    pin_clock(root)
+    get_settings.cache_clear()
+    try:
+        assert isinstance(edgar_provider.build_edgar_provider(), edgar_provider.StaticEdgarProvider)
+        report = FinanceService().compare(picks)
+    finally:
+        get_settings.cache_clear()
+    rows = {r.symbol: r for r in report.rows}
+    filers = [r for r in rows.values() if r.market_cap is not None]  # a fund on the tab files no reports
+    assert len(filers) >= 2 and all(r.price for r in rows.values())
+    assert all(isinstance(r.ps, float) and isinstance(r.pe, float) for r in filers), [r.note for r in filers]
+    # every filer but a bank has an operating line, so its EV/EBITDA is a number
+    assert all(isinstance(r.ev_ebitda, float) for r in filers if r.symbol != "JPM")
+    if "JPM" in rows:
+        assert rows["JPM"].ev_ebitda == "unavailable"
+    if "AAPL" in rows:
+        # Apple's made-up year: 410 of revenue and 100 of net income on 15.0 billion shares at 229.80
+        # (the ratios are reported to two decimals)
+        assert rows["AAPL"].market_cap == pytest.approx(229.8 * 15.0e9)
+        assert rows["AAPL"].ps == pytest.approx(229.8 * 15.0 / 410.0, abs=0.006)
+        assert rows["AAPL"].pe == pytest.approx(229.8 * 15.0 / 100.0, abs=0.006)
+        assert rows["AAPL"].ev_ebitda == pytest.approx((229.8 * 15.0 + 95.0 - 30.0) / 137.0, abs=0.006)
+    assert report.notes[0] == edgar_provider.SAMPLE_FIGURES_NOTE
+    assert set(table["columns"]) <= set(report.rows[0].model_dump())
+
+
+def test_a_filer_the_fundamentals_file_does_not_hold_reads_as_not_reported(tmp_path: Path) -> None:
+    from harness.finance.providers.edgar_provider import StaticEdgarProvider
+
+    provider = StaticEdgarProvider(PACKS / "demo-investor" / "finance" / "fundamentals.json", recent=16)
+    facts, entity, tag = provider.concept_facts("CIK0000320193"[3:], ("NetIncomeLoss",), include_ytd=True)
+    assert entity == "Apple Inc." and tag == "NetIncomeLoss"
+    assert [f.period_type for f in facts].count("quarter") == 5 and facts[0].end == "2026-06-30"
+    assert provider.concept_facts("0000000001", ("NetIncomeLoss",)) == ([], "", "")
+    assert provider.concept_facts("0000320193", ("GrossProfit",)) == ([], "", "")  # a tag it lacks
+    empty = StaticEdgarProvider(tmp_path / "missing.json")
+    assert empty.concept_facts("0000320193", ("NetIncomeLoss",)) == ([], "", "")

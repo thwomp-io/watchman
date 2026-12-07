@@ -15,6 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness import clock
 from harness.travel.media import dest_dir_parts
 from harness.travel.models import FlightItinerary, FlightQuery, FlightSearch
 from harness.travel.providers import get_flight_provider
@@ -304,7 +305,7 @@ def write_flights_report(
     stamps when the snapshot was taken — the datapoint's capture date, essential for trend value.
     Returns the report path. Non-destructive: raises FileExistsError if that window's report exists
     and `force` is False (re-checking the same window overwrites with force)."""
-    stamped = researched_on or date.today()
+    stamped = researched_on or clock.today()
     folder_parts = dest_dir_parts(dest, vault_root)
     flights_dir = vault_root.joinpath(*folder_parts, "flights")
     report = flights_dir / f"{search.depart.isoformat()}.md"

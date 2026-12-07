@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-08-20",
+ "location": "Santa Barbara, California",
+ "check_in": "2026-10-26",
+ "check_out": "2026-10-29",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Tidewater House (sample)",
+   "hotel_class": 4,
+   "rating": 4.8,
+   "reviews": 1780,
+   "price_per_night": 170,
+   "total": 510,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Saguaro Hotel (sample)",
+   "hotel_class": 4,
+   "rating": 4.5,
+   "reviews": 3484,
+   "price_per_night": 331,
+   "total": 993,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Marigold Lodge (sample)",
+   "hotel_class": 4,
+   "rating": 4.7,
+   "reviews": 2332,
+   "price_per_night": 524,
+   "total": 1572,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Juniper House (sample)",
+   "hotel_class": 5,
+   "rating": 4.7,
+   "reviews": 697,
+   "price_per_night": 785,
+   "total": 2355,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Lantern House (sample)",
+   "hotel_class": 5,
+   "rating": 4.6,
+   "reviews": 2995,
+   "price_per_night": 1230,
+   "total": 3690,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

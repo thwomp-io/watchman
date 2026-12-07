@@ -165,6 +165,10 @@ plays that persona's scripted CHAT, and lets you switch personas from the header
 sample packs are selectable, and a sample pack is sealed: its vault, spawns, bus and caches never
 reach a real corpus on the machine. Ctrl-C deletes the scratch root.
 
+Each sample pack states the moment its data describes (`as_of` in its `pack.yaml`), and the clock is
+pinned to that moment while the pack is loaded. The header shows `SAMPLE DATA · AS OF …` in place of the
+time, so the demo reads the same on any day it runs. See `samples/README.md`.
+
 ## Many consoles, one server
 
 `--ui` repeats. A bare directory mounts the default console at `/`; `name=DIR` entries mount variants

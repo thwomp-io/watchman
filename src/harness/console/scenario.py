@@ -16,10 +16,12 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from harness.packs import bundled_packs_dir
+from harness import clock
+from harness.packs import bundled_packs_dir, pack_as_of
 
 # Tracker-relative lane prefix → the pack's lane dir name (`role-hunt/` lives in a pack's `career/`).
 _PACK_LANES = (("finance/", "finance"), ("travel/", "travel"), ("role-hunt/", "career"))
@@ -79,6 +81,14 @@ def active_bundled_pack() -> Path | None:
     return pack if pack is not None and is_bundled(pack) else None
 
 
+def pinned_instant() -> datetime | None:
+    """The moment the active sample pack describes, or None: the console's clock while that pack is
+    loaded (the door registers this with `clock.use`, so a pack switch applies to the next call)."""
+    pack = active_bundled_pack()
+    stamp = pack_as_of(pack) if pack is not None else None
+    return clock.parse(stamp) if stamp else None
+
+
 def demo_seal_state_dir() -> Path:
     """Where state, cache and the bus live while a bundled pack is active."""
     from harness.bus.store import harness_state_dir
@@ -129,6 +139,9 @@ def spawn_env(env: dict[str, str]) -> dict[str, str]:
             "HARNESS_BUS_DB": str(seal / "bus.db"),
             "HARNESS_CACHE_DIR": str(seal / "cache"),
         })
+        stamp = pack_as_of(pack)
+        if stamp:
+            out[clock.ENV] = stamp
     return out
 
 

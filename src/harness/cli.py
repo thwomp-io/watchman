@@ -11,7 +11,9 @@ than doubled the start time. `hn --help` still lists them all, at the cost of im
 from __future__ import annotations
 
 import importlib
+import os
 import sys
+from pathlib import Path
 from typing import Any
 
 import typer
@@ -37,6 +39,7 @@ GROUPS: dict[str, str] = {
     "places": "harness.places.cli:app",  # local place search
     "calibration": "harness.calibration.cli:app",  # scored predictions
     "probe": "harness.probe.cli:app",  # availability and latency of the install's own HTTP services
+    "corpus": "harness.corpus_cli:app",  # dated corpus files stamped by the clock
 }
 
 
@@ -126,6 +129,11 @@ def version() -> None:
 
 def main() -> None:
     """The `hn` / `harness` entry point."""
+    weights = os.environ.get("WEIGHTS_PACK", "").strip()
+    if weights:  # a pack chosen by environment pins the clock as `--pack` does
+        from harness.packs import pin_clock
+
+        pin_clock(Path(weights).expanduser())
     run(app)
 
 

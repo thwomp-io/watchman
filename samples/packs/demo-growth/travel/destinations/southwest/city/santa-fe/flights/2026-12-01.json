@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-19",
+ "origins": [
+  "DEN"
+ ],
+ "dest_iata": "SAF",
+ "depart": "2026-12-01",
+ "return": "2026-12-04",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "DEN",
+ "fares": [
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 228,
+   "stops": 1,
+   "duration_min": 213,
+   "airline": "Skyward",
+   "aircraft": "A320",
+   "depart_time": "2026-12-01 11:00",
+   "arrive_time": "2026-12-01 14:33"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 271,
+   "stops": 0,
+   "duration_min": 105,
+   "airline": "Skyward",
+   "aircraft": "A320",
+   "depart_time": "2026-12-01 09:15",
+   "arrive_time": "2026-12-01 10:45"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "first",
+   "price": 675,
+   "stops": 0,
+   "duration_min": 76,
+   "airline": "Skyward",
+   "aircraft": "A320",
+   "depart_time": "2026-12-01 10:15",
+   "arrive_time": "2026-12-01 11:16"
+  }
+ ]
+}

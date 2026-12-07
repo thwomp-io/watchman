@@ -21,6 +21,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from harness import clock
+
 SENTINEL = "> GENERATED from the beads db"
 RENDERER_VERSION = 1  # bump to force a full re-render on format changes
 STAMP_NAME = ".tickets-stamp.json"
@@ -91,7 +93,7 @@ def load_issues(jsonl_path: Path) -> dict[str, dict[str, Any]]:
         if d.get("_type") == "issue" and d.get("id"):
             issues[d["id"]] = d
     if anchor is not None:
-        delta = (date.today() - anchor).days
+        delta = (clock.today() - anchor).days
         if delta:
             for d in issues.values():
                 for f in _DATE_FIELDS:

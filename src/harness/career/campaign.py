@@ -26,6 +26,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from harness import clock
 from harness.career.applications import Application, load_applications
 from harness.career.pool import pool_flags, screen_out
 from harness.career.service import slugify
@@ -180,7 +181,7 @@ def build_campaign(
 ) -> CampaignReport:
     from harness.settings import overlay_get
 
-    today = today or date.today()
+    today = today or clock.today()
     if stale_days is None:
         try:
             stale_days = int(str(overlay_get("career", "campaign", "stale_days", default=DEFAULT_STALE_DAYS)))

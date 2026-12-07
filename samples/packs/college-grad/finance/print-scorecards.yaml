@@ -8,6 +8,7 @@ scorecards:
     print_date: 2026-08-06
     grade: GOOD
     price_reaction: 8.3
+    implied_move: 8.5
     held: true
     headline: "GOOD — revenue growth held in the mid-20s and the guide inched up; the first-employer RSUs had their first green print"
     key_facts:
@@ -20,6 +21,7 @@ scorecards:
     print_date: 2026-05-28
     grade: GREAT
     price_reaction: 5.9
+    implied_move: 6.6
     held: true
     headline: "GREAT — the first individual pick's first print as a holder: data-center revenue above the range, guide up again"
     key_facts:

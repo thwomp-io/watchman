@@ -1,0 +1,67 @@
+{
+ "format": 1,
+ "kind": "lodging",
+ "source": "search",
+ "researched": "2026-08-22",
+ "location": "Las Vegas, Nevada",
+ "check_in": "2026-10-28",
+ "check_out": "2026-10-31",
+ "nights": 3,
+ "properties": [
+  {
+   "name": "Saguaro Inn (sample)",
+   "hotel_class": 4,
+   "rating": 4.5,
+   "reviews": 915,
+   "price_per_night": 170,
+   "total": 510,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Lantern Suites (sample)",
+   "hotel_class": 4,
+   "rating": 4.6,
+   "reviews": 3397,
+   "price_per_night": 358,
+   "total": 1074,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Meridian House (sample)",
+   "hotel_class": 4,
+   "rating": 4.9,
+   "reviews": 3768,
+   "price_per_night": 502,
+   "total": 1506,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Cypress Inn (sample)",
+   "hotel_class": 5,
+   "rating": 4.8,
+   "reviews": 775,
+   "price_per_night": 797,
+   "total": 2391,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  },
+  {
+   "name": "Harbor Inn (sample)",
+   "hotel_class": 5,
+   "rating": 4.7,
+   "reviews": 1217,
+   "price_per_night": 1226,
+   "total": 3678,
+   "deal": "",
+   "link": "https://example.invalid/stay",
+   "photo": null
+  }
+ ]
+}

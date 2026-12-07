@@ -5,34 +5,34 @@
       "name": "Downtown tree lighting",
       "place": "the town square",
       "home": true,
-      "start": "2026-12-25",
+      "start": "2026-09-13",
       "times": "5pm",
       "cost": "free",
       "url": "https://example.invalid/tree",
-      "verified": "2026-12-02",
+      "verified": "2026-08-21",
       "recurs": true
     },
     {
       "name": "Garden lights walk",
       "place": "the botanical garden",
       "home": true,
-      "start": "2026-12-10",
-      "end": "2027-01-14",
+      "start": "2026-08-29",
+      "end": "2026-10-03",
       "times": "nightly 5-9pm",
       "cost": "$12",
       "url": "https://example.invalid/lights",
-      "verified": "2026-12-02",
+      "verified": "2026-08-21",
       "recurs": true
     },
     {
       "name": "Winter makers market",
       "place": "the old armory",
       "home": true,
-      "start": "2025-12-21",
-      "end": "2025-12-22",
+      "start": "2025-09-09",
+      "end": "2025-09-10",
       "cost": "free",
       "url": "https://example.invalid/market",
-      "verified": "2025-11-20",
+      "verified": "2025-08-09",
       "recurs": true,
       "note": "last year's dates: check this year's"
     },
@@ -40,10 +40,10 @@
       "name": "Luminaria evening",
       "place": "the old town plaza",
       "destination": "sedona",
-      "start": "2027-01-17",
+      "start": "2026-10-06",
       "cost": "free",
       "url": "https://example.invalid/luminaria",
-      "verified": "2026-12-02"
+      "verified": "2026-08-21"
     }
   ]
 }

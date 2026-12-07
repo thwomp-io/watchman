@@ -1,0 +1,50 @@
+{
+ "format": 1,
+ "kind": "flights",
+ "source": "search",
+ "researched": "2026-08-19",
+ "origins": [
+  "DEN"
+ ],
+ "dest_iata": "SAF",
+ "depart": "2026-10-27",
+ "return": "2026-10-30",
+ "round_trip": true,
+ "home_airport": "",
+ "comparison_airport": "DEN",
+ "fares": [
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 215,
+   "stops": 1,
+   "duration_min": 240,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-27 09:30",
+   "arrive_time": "2026-10-27 13:00"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "economy",
+   "price": 271,
+   "stops": 0,
+   "duration_min": 73,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-27 06:15",
+   "arrive_time": "2026-10-27 07:13"
+  },
+  {
+   "origin": "DEN",
+   "cabin": "first",
+   "price": 573,
+   "stops": 0,
+   "duration_min": 107,
+   "airline": "Northline Air",
+   "aircraft": "737-800",
+   "depart_time": "2026-10-27 13:00",
+   "arrive_time": "2026-10-27 14:47"
+  }
+ ]
+}

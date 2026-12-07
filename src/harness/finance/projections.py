@@ -26,6 +26,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from harness import clock
 from harness.yamlio import load_yaml
 
 if TYPE_CHECKING:
@@ -307,7 +308,7 @@ def build_contract(
     the service layer supplies the lookups, tests supply fixtures."""
     from harness.finance.bank import overtaken_fields
 
-    today = today or _dt.date.today()
+    today = today or clock.today()
     filings = filings or {}
     ranges = ranges or {}
     out: list[dict[str, Any]] = []

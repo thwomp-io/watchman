@@ -55,6 +55,43 @@
       "layout": null
     },
     {
+      "id": "conditions",
+      "title": "Conditions — the lines the plan watches",
+      "kind": "table",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "conditions",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local30m",
+      "span": 4,
+      "value_path": "rows",
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [
+        "state",
+        "condition",
+        "value",
+        "line",
+        "distance",
+        "run",
+        "since"
+      ],
+      "rows": 1,
+      "layout": null
+    },
+    {
       "id": "allocation",
       "title": "Allocation — current → target",
       "kind": "viz",

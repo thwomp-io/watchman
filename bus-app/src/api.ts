@@ -7,6 +7,7 @@ import { shellInvoke, shellListen, transport, type Unlisten } from "./transport"
 import type {
   AppConfig, BusEvent, Dashboard, DirDoc, DistinctMeta, Surface, VaultDoc, VizEntry, WatchmenStatus,
 } from "./types";
+import { pinClock } from "./clock";
 
 const invoke = <T,>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
   transport().invoke<T>(cmd, args);
@@ -35,6 +36,10 @@ export const appVersion = (): Promise<string> => invoke("app_version");
 export const listPortfolioSymbols = (lane: string, id: string): Promise<string[]> =>
   invoke("list_portfolio_symbols", { lane, id });
 export const getConfig = (): Promise<AppConfig> => invoke("get_config");
+/** Set the console's clock from the server: pinned under a sample pack, the browser's otherwise.
+ * Called before the first render and after a pack switch. Never rejects. */
+export const syncClock = (): Promise<void> =>
+  getConfig().then((c) => pinClock(c.pinned_now), () => {});
 /** Desktop app only: point the shell at a remote served console (url + token), or clear it (null)
     to go back to its own local server. The shell reloads the window onto the new server. */
 export const setBusConfig = (url: string | null, token: string | null): Promise<void> =>

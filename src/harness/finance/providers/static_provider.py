@@ -25,6 +25,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+from harness import clock
 from harness.finance.models import AuctionPrint, Bar, ExtendedTrade, Quote, SessionClose
 from harness.finance.providers.base import ProviderError
 
@@ -117,13 +118,35 @@ class StaticQuoteProvider:
                             l=round(min(o, c) * 0.996, 4), c=c, v=1_000_000))
         return bars
 
+    def get_corporate_actions(
+        self, symbols: list[str], start: date, end: date, types: str = ""
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Corporate actions from the fixture beside the quotes (`corporate-actions.json`: the live
+        API's shape, `{kind: [rows]}`), kept to the symbols asked for. No fixture is no actions."""
+        path = self._path.parent / "corporate-actions.json"
+        if not path.is_file():
+            return {}
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            raise ProviderError(f"static corporate actions unreadable ({path}): {e}") from e
+        wanted = {s.upper() for s in symbols}
+        out: dict[str, list[dict[str, Any]]] = {}
+        for kind, rows in raw.items():
+            if not isinstance(rows, list):
+                continue  # a note or other metadata key
+            kept = [r for r in rows if isinstance(r, dict) and str(r.get("symbol", "")).upper() in wanted]
+            if kept:
+                out[kind] = kept
+        return out
+
     def get_splits_many(self, symbols: list[str], since: str) -> dict[str, list[tuple[str, float]]]:
         """The fixture closes are one continuous series: no splits."""
         return {}
 
     @staticmethod
     def _today() -> date:
-        return date.today()
+        return clock.today()
 
 
 def build_static_provider(quotes_path: Path, bars_path: Path | None = None) -> StaticQuoteProvider:

@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import typer
 from rich.table import Table
 
+from harness import clock
 from harness.autocommit import commit_path
 from harness.errors import UsageError
 from harness.jobs import Job, log_line, publish_note, unattended
@@ -195,7 +196,7 @@ def pulse(
     Deterministic; the agent narrates on demand."""
     if report and once:
         today_report = (get_settings().tracker_path / "travel" / "conditions" / "reports"
-                        / f"{date.today().isoformat()}.md")
+                        / f"{clock.today().isoformat()}.md")
         if today_report.exists():
             if as_json:
                 console.print_json(json.dumps({"skipped": "today's report is already written",
