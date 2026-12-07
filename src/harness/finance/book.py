@@ -17,6 +17,8 @@ from harness.finance.models import (
     AfterHours,
     AfterHoursRow,
     DayGL,
+    DayGLGroup,
+    DayGLPosition,
     DayGLRow,
     NetWorth,
     NetWorthGroup,
@@ -465,6 +467,39 @@ def after_hours(svc: FinanceService, now: datetime | None = None) -> AfterHours:
     return out
 
 
+OTHER_GROUP = "other"
+
+
+def group_day(day: DayGL, named: list[tuple[str, str, frozenset[str]]]) -> None:
+    """Sum the day's priced positions by group, in place.
+
+    `named` is (id, label, symbols) in display order; a position joins the first group that lists
+    it. An estimated fund no group lists stands alone under its own symbol, so an estimate is never
+    summed in with exact dollars unnoticed. Everything else is "Other". Empty groups are dropped."""
+    order: list[str] = []
+    out: dict[str, DayGLGroup] = {}
+
+    def bucket(gid: str, label: str) -> DayGLGroup:
+        if gid not in out:
+            out[gid] = DayGLGroup(id=gid, label=label)
+            order.append(gid)
+        return out[gid]
+
+    for gid, label, _symbols in named:
+        bucket(gid, label)
+    for p in day.positions:
+        home = next(((gid, label) for gid, label, symbols in named if p.symbol.upper() in symbols), None)
+        if home is None:
+            home = (p.symbol, f"{p.symbol} (est)") if p.kind == "est" else (OTHER_GROUP, "Other")
+        g = bucket(*home)
+        p.group = g.id
+        g.day_gl += p.day_gl
+        g.value += p.market_value
+        g.count += 1
+    order.sort(key=lambda gid: gid == OTHER_GROUP)  # stable: "Other" goes last, the rest keep their order
+    day.groups = [out[gid] for gid in order if out[gid].count]
+
+
 def daygl(svc: FinanceService) -> DayGL:
     """One glanceable day-G/L number for the WHOLE book. Composition, by valuation basis:
     live-quoted positions exact (cross-brokerage) · non-intraday funds estimated via the
@@ -478,6 +513,7 @@ def daygl(svc: FinanceService) -> DayGL:
     quoted = 0
     gaps: list[str] = []
     live_value = 0.0
+    priced: list[DayGLPosition] = []
     for p in snap.positions:
         if p.valuation != "live":
             continue
@@ -485,6 +521,11 @@ def daygl(svc: FinanceService) -> DayGL:
             quoted += 1
             live_value += p.market_value or 0.0
             accounts[p.account] = accounts.get(p.account, 0.0) + p.day_gl
+            priced.append(DayGLPosition(
+                symbol=p.symbol, name=p.name, account=p.account, kind="exact",
+                market_value=p.market_value or 0.0, day_gl=p.day_gl, day_pct=p.day_change_pct,
+                total_gl_pct=p.unrealized_gl_pct,
+            ))
         else:
             gaps.append(p.symbol)
 
@@ -521,6 +562,11 @@ def daygl(svc: FinanceService) -> DayGL:
             est = p.market_value * proxy.estimate_pct / 100.0
             est_total = (est_total or 0.0) + est
             est_coverage = proxy.live_coverage_pct or proxy.coverage_pct
+            priced.append(DayGLPosition(
+                symbol=p.symbol, name=p.name, account=p.account, kind="est",
+                market_value=p.market_value, day_gl=est, day_pct=proxy.estimate_pct,
+                total_gl_pct=p.unrealized_gl_pct,
+            ))
             rows.append(
                 DayGLRow(
                     label=f"{p.symbol} (proxy est)",
@@ -569,6 +615,7 @@ def daygl(svc: FinanceService) -> DayGL:
         quote_gaps=gaps,
         accounts=accounts,
         rows=rows,
+        positions=sorted(priced, key=lambda q: q.day_gl),
         notes=[
             "Full-book day G/L: quoted sleeve exact + fund sleeve proxy-ESTIMATED + statics flat. "
             "The est is directional (proxy coverage is partial) — NAV truth arrives at the EOD "

@@ -39,8 +39,8 @@
     },
     {
       "id": "keydates",
-      "title": "Key dates & sports — next 180d",
-      "kind": "table",
+      "title": "Key dates & sports · the next 180 days",
+      "kind": "agenda",
       "source": {
         "type": "command",
         "cmd": "uv",
@@ -58,7 +58,7 @@
         "cwd": "."
       },
       "refresh": "manual",
-      "span": 4,
+      "span": 2,
       "value_path": null,
       "prefix": null,
       "suffix": null,
@@ -66,19 +66,14 @@
       "title_path": null,
       "symbols": [],
       "symbols_from": null,
-      "columns": [
-        "local_date",
-        "name",
-        "segment",
-        "tier"
-      ],
+      "columns": [],
       "rows": 1,
       "layout": null
     },
     {
       "id": "whatson",
-      "title": "What's on near home — next 30 ticketed (45d)",
-      "kind": "table",
+      "title": "What's on near home · the next 45 days",
+      "kind": "agenda",
       "source": {
         "type": "command",
         "cmd": "uv",
@@ -99,7 +94,7 @@
         "cwd": "."
       },
       "refresh": "manual",
-      "span": 4,
+      "span": 2,
       "value_path": null,
       "prefix": null,
       "suffix": null,
@@ -107,13 +102,7 @@
       "title_path": null,
       "symbols": [],
       "symbols_from": null,
-      "columns": [
-        "local_date",
-        "name",
-        "segment",
-        "venue",
-        "url"
-      ],
+      "columns": [],
       "rows": 1,
       "layout": null
     }

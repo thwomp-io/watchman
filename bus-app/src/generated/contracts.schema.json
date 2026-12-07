@@ -871,6 +871,275 @@
       "title": "CorrelationReport",
       "type": "object"
     },
+    "DayGL": {
+      "description": "Full-book intraday day-G/L estimate: live quotes exact + fund NAV estimated via the proxy +\nstatics flat by definition. An at-a-glance observation surface \u2014 the est sleeve reconciles at\nthe EOD NAV sync; statics stay honest via manual balance updates from broker\nstatements. Never a recommendation.",
+      "properties": {
+        "accounts": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "est_coverage_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "est_day_gl": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "exact_day_gl": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "flat_value": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/DayGLGroup"
+          },
+          "type": "array"
+        },
+        "net_worth": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "positions": {
+          "items": {
+            "$ref": "#/$defs/DayGLPosition"
+          },
+          "type": "array"
+        },
+        "quote_gaps": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "quoted_positions": {
+          "default": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/DayGLRow"
+          },
+          "type": "array"
+        },
+        "total_day_gl": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "total_day_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "accounts",
+        "est_coverage_pct",
+        "est_day_gl",
+        "exact_day_gl",
+        "flat_value",
+        "groups",
+        "net_worth",
+        "notes",
+        "positions",
+        "quote_gaps",
+        "quoted_positions",
+        "rows",
+        "total_day_gl",
+        "total_day_pct"
+      ],
+      "title": "DayGL",
+      "type": "object"
+    },
+    "DayGLGroup": {
+      "description": "The day's dollars summed over a named set of positions.",
+      "properties": {
+        "count": {
+          "default": 0,
+          "type": "integer"
+        },
+        "day_gl": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "default": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "day_gl",
+        "id",
+        "label",
+        "value"
+      ],
+      "title": "DayGLGroup",
+      "type": "object"
+    },
+    "DayGLPosition": {
+      "description": "One priced position's part of the day: the row behind a ranked day-move bar.",
+      "properties": {
+        "account": {
+          "default": "",
+          "type": "string"
+        },
+        "day_gl": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "day_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "group": {
+          "default": "",
+          "type": "string"
+        },
+        "kind": {
+          "default": "exact",
+          "type": "string"
+        },
+        "market_value": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "name": {
+          "default": "",
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "total_gl_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "account",
+        "day_gl",
+        "day_pct",
+        "group",
+        "kind",
+        "market_value",
+        "name",
+        "symbol",
+        "total_gl_pct"
+      ],
+      "title": "DayGLPosition",
+      "type": "object"
+    },
+    "DayGLRow": {
+      "description": "One sleeve of the full-book day-G/L decomposition.",
+      "properties": {
+        "day_gl": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "day_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "detail": {
+          "default": "",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "default": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "day_gl",
+        "day_pct",
+        "detail",
+        "kind",
+        "label",
+        "value"
+      ],
+      "title": "DayGLRow",
+      "type": "object"
+    },
     "DayWeather": {
       "properties": {
         "condition": {
@@ -2158,6 +2427,508 @@
         "label"
       ],
       "title": "MarkerCat",
+      "type": "object"
+    },
+    "MarketBreadth": {
+      "description": "Deterministic breadth FACTS \u2014 never a risk-on/off verdict (that judgment is the agent's\nnarrative, written into finance/market/take.md). `equal_weight_minus_cap_pct` (RSP \u2212 SPY) is the\nheadline tell: positive = the average stock beats the mega-cap-weighted index (broadening);\nnegative = a narrow, mega-cap-led tape.",
+      "properties": {
+        "credit_hy_minus_tsy_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "equal_weight_minus_cap_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hyg_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kre_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "megacap_avg_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "megacap_spread_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rsp_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sectors_advancing": {
+          "default": 0,
+          "type": "integer"
+        },
+        "sectors_declining": {
+          "default": 0,
+          "type": "integer"
+        },
+        "semis_avg_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "spy_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tip_minus_ief_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tsy_long_minus_short_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "credit_hy_minus_tsy_pct",
+        "equal_weight_minus_cap_pct",
+        "hyg_pct",
+        "kre_pct",
+        "megacap_avg_pct",
+        "megacap_spread_pct",
+        "rsp_pct",
+        "sectors_advancing",
+        "sectors_declining",
+        "semis_avg_pct",
+        "spy_pct",
+        "tip_minus_ief_pct",
+        "tsy_long_minus_short_pct"
+      ],
+      "title": "MarketBreadth",
+      "type": "object"
+    },
+    "MarketMover": {
+      "description": "A leader/laggard entry \u2014 the biggest movers across sectors/semis/mega-caps.",
+      "properties": {
+        "day_change_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "group": {
+          "default": "",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "day_change_pct",
+        "group",
+        "label",
+        "symbol"
+      ],
+      "title": "MarketMover",
+      "type": "object"
+    },
+    "MarketOverview": {
+      "description": "Bird's-eye, point-in-time market read: indices + breadth + sector rotation + semis + mega-cap\ndispersion. A pure deterministic gather (one Alpaca snapshots call) + computed facts \u2014 the\ninterpretive 'take' is a separate agent artifact (finance/market/take.md), so the dashboard never\ndepends on a live model call.",
+      "properties": {
+        "as_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "breadth": {
+          "$ref": "#/$defs/MarketBreadth"
+        },
+        "credit": {
+          "items": {
+            "$ref": "#/$defs/MarketQuote"
+          },
+          "type": "array"
+        },
+        "indices": {
+          "items": {
+            "$ref": "#/$defs/MarketQuote"
+          },
+          "type": "array"
+        },
+        "laggards": {
+          "items": {
+            "$ref": "#/$defs/MarketMover"
+          },
+          "type": "array"
+        },
+        "leaders": {
+          "items": {
+            "$ref": "#/$defs/MarketMover"
+          },
+          "type": "array"
+        },
+        "megacap": {
+          "items": {
+            "$ref": "#/$defs/MarketQuote"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/MarketPair"
+          },
+          "type": "array"
+        },
+        "price_basis": {
+          "default": "",
+          "type": "string"
+        },
+        "rates": {
+          "items": {
+            "$ref": "#/$defs/MarketQuote"
+          },
+          "type": "array"
+        },
+        "sectors": {
+          "items": {
+            "$ref": "#/$defs/MarketQuote"
+          },
+          "type": "array"
+        },
+        "semis": {
+          "items": {
+            "$ref": "#/$defs/MarketQuote"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "breadth",
+        "credit",
+        "indices",
+        "laggards",
+        "leaders",
+        "megacap",
+        "notes",
+        "pairs",
+        "price_basis",
+        "rates",
+        "sectors",
+        "semis"
+      ],
+      "title": "MarketOverview",
+      "type": "object"
+    },
+    "MarketPair": {
+      "description": "Two legs of the tape set side by side, with the gap between them stated in words: the facts\nbehind \"what kind of day was it\" (who led, by how much), never a verdict on what it means.\n`gap_pct` is leg A minus leg B in percentage points; `sentence` names the leader and follows\nthe sign, so a reader of the JSON and a widget drawing it say the same thing.",
+      "properties": {
+        "a_label": {
+          "type": "string"
+        },
+        "a_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "b_label": {
+          "type": "string"
+        },
+        "b_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "gap_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "key": {
+          "type": "string"
+        },
+        "sentence": {
+          "default": "",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "a_label",
+        "a_pct",
+        "b_label",
+        "b_pct",
+        "gap_pct",
+        "key",
+        "sentence",
+        "title"
+      ],
+      "title": "MarketPair",
+      "type": "object"
+    },
+    "MarketQuote": {
+      "description": "One instrument in the bird's-eye market basket \u2014 a Quote flattened with its display label and\ngroup (indices | sectors | semis | megacap). `day_change`/`day_change_pct` are materialized (not\ncomputed properties) so the dashboard plucks them directly from the JSON.",
+      "properties": {
+        "available": {
+          "default": true,
+          "type": "boolean"
+        },
+        "day_change": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "day_change_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "group": {
+          "default": "",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "type": "string"
+        },
+        "prev_close": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "trend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MarketTrend"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "available",
+        "day_change",
+        "day_change_pct",
+        "group",
+        "label",
+        "note",
+        "prev_close",
+        "price",
+        "symbol",
+        "trend"
+      ],
+      "title": "MarketQuote",
+      "type": "object"
+    },
+    "MarketTrend": {
+      "description": "Where an instrument sits against its own recent past: its last daily closes (oldest first) and\nits distance from the highest close of the lookback. Close-based throughout, so the line, the\nhigh and the distance are the same kind of number.",
+      "properties": {
+        "closes": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "from_high_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "high_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lookback_sessions": {
+          "default": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "closes",
+        "from_high_pct",
+        "high",
+        "high_date",
+        "lookback_sessions"
+      ],
+      "title": "MarketTrend",
       "type": "object"
     },
     "Milestone": {
@@ -4424,6 +5195,9 @@
     "CorrelationReport": {
       "$ref": "#/$defs/CorrelationReport"
     },
+    "DayGL": {
+      "$ref": "#/$defs/DayGL"
+    },
     "DestinationDossier": {
       "$ref": "#/$defs/DestinationDossier"
     },
@@ -4441,6 +5215,9 @@
     },
     "GlobalQuote": {
       "$ref": "#/$defs/GlobalQuote"
+    },
+    "MarketOverview": {
+      "$ref": "#/$defs/MarketOverview"
     },
     "OptionBank": {
       "$ref": "#/$defs/OptionBank"

@@ -227,10 +227,28 @@ def new_report(
     return Stamped(path=str(rel), header=header, created=True)
 
 
+_TIME = re.compile(r'^time:\s*"?(\d{1,2}):(\d{2})', re.M)
+
+
+def _written(path: Path) -> tuple[str, str, str]:
+    """When a report was written, for ordering: its file name's date, then the `time` in its
+    frontmatter (a report with none sorts before the day's timed ones), then its name."""
+    try:
+        head = path.read_text(encoding="utf-8")[:600]
+    except OSError:
+        head = ""
+    m = _TIME.search(head)
+    return path.name[:10], f"{int(m.group(1)):02d}:{m.group(2)}" if m else "", path.name
+
+
 def append_report(
-    lane: str, title: str, body: str = "", *, tracker_path: Path, now: datetime | None = None,
+    lane: str, title: str, body: str = "", *, tracker_path: Path, to: str = "",
+    now: datetime | None = None,
 ) -> Stamped:
-    """Add a clock-stamped addendum to the lane's newest report."""
+    """Add a clock-stamped addendum to one of the lane's reports: the one written last (by date,
+    then the time in its frontmatter: two reports on one day are not ordered by their titles), or
+    the one `to` names by its title or a piece of its file name. A `to` that matches none, or more
+    than one, is refused with the reports there are."""
     lane = _label(lane, "lane")
     if not title.strip():
         raise StampError("an addendum needs a title")
@@ -238,10 +256,19 @@ def append_report(
     stamp = _now(now)
     rel_dir = reports_dir()
     folder = _dir(root, rel_dir, create=False)
-    mine = sorted(p for p in folder.glob(f"*-{lane}-*.md") if re.match(r"\d{4}-\d{2}-\d{2}-", p.name))
+    mine = sorted((p for p in folder.glob(f"*-{lane}-*.md") if re.match(r"\d{4}-\d{2}-\d{2}-", p.name)),
+                  key=_written)
     if not mine:
         raise StampError(f"no {lane} report in {rel_dir} to add to; create one first")
     target = mine[-1]
+    if to.strip():
+        want = {to.strip().lower(), slug(to)}
+        hits = [p for p in mine if any(w and w in p.name.lower() for w in want)]
+        if len(hits) != 1:
+            recent = ", ".join(p.name for p in mine[-6:])
+            found = f"no {lane} report matches" if not hits else f"{len(hits)} {lane} reports match"
+            raise StampError(f"{found} {to!r}; the newest are: {recent}")
+        target = hits[0]
     rel = rel_dir / target.name
     if target.is_symlink() or not target.is_file():
         raise StampError(f"{rel} is not a regular file")

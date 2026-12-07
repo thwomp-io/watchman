@@ -690,6 +690,11 @@ def resolve_rails(
     symbols are omitted from their rail rather than failing the read — an overnight surface must
     degrade gracefully per-card, never brick on one delisted future.
     """
+    from harness.finance import global_fixture
+
+    sample = global_fixture.load()
+    if sample is not None:  # a pack's made-up answer for its own moment: nothing is requested
+        return global_fixture.rails(sample, sections)
     wanted = {k: v for k, v in GLOBAL_RAILS.items() if sections is None or k in sections}
     td = trade_date(now)
     # de-duplicated, order-preserving: a symbol on two rails (the 10-yr) is fetched once

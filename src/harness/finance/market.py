@@ -14,7 +14,9 @@ from harness.finance.models import (
     MarketBreadth,
     MarketMover,
     MarketOverview,
+    MarketPair,
     MarketQuote,
+    MarketTrend,
     Quote,
 )
 
@@ -122,6 +124,54 @@ def _pct(rows: list[MarketQuote], symbol: str) -> float | None:
     return None
 
 
+TREND_LOOKBACK = 252  # sessions the high is searched over: about one year
+
+
+def build_trend(closes: list[tuple[str, float]], price: float | None, keep: int) -> MarketTrend:
+    """An instrument's recent closes and its distance from the highest close of the lookback.
+
+    `closes` is (ISO date, close), oldest first; `price` is the current price (None = use the last
+    close). The last `keep` closes are returned for a small line. The current price counts toward
+    the high, so a new high reads 0.0, never a positive distance. Pure."""
+    window = closes[-TREND_LOOKBACK:]
+    if not window:
+        return MarketTrend()
+    now = price if price is not None else window[-1][1]
+    high_date, high = max(window, key=lambda dc: dc[1])
+    at_new_high = now >= high
+    top = now if at_new_high else high
+    return MarketTrend(
+        closes=[round(c, 4) for _d, c in window[-max(keep, 2):]],
+        lookback_sessions=len(window),
+        high=round(top, 4),
+        high_date=None if at_new_high else high_date,
+        from_high_pct=round((now / top - 1.0) * 100.0, 2) if top else None,
+    )
+
+
+def build_pair(
+    key: str,
+    title: str,
+    a: tuple[str, float | None],
+    b: tuple[str, float | None],
+    wording: tuple[str, str, str],
+) -> MarketPair:
+    """One comparison: leg A against leg B, the gap in points, and a sentence that names the leader.
+
+    `wording` is (A ahead, A behind, level): each ends where the size of the gap goes, e.g.
+    "long bonds beat short by". A missing leg leaves the gap and the sentence empty. Pure."""
+    (a_label, a_pct), (b_label, b_pct) = a, b
+    if a_pct is None or b_pct is None:
+        return MarketPair(key=key, title=title, a_label=a_label, a_pct=a_pct, b_label=b_label, b_pct=b_pct)
+    gap = round(a_pct - b_pct, 2)
+    ahead, behind, level = wording
+    sentence = level if gap == 0 else ahead if gap > 0 else behind
+    return MarketPair(
+        key=key, title=title, a_label=a_label, a_pct=a_pct, b_label=b_label, b_pct=b_pct,
+        gap_pct=gap, sentence=sentence,
+    )
+
+
 def build_overview(quotes: list[Quote]) -> MarketOverview:
     """Assemble the grouped overview + deterministic breadth facts from a flat list of Quotes.
 
@@ -169,6 +219,35 @@ def build_overview(quotes: list[Quote]) -> MarketOverview:
         tip_minus_ief_pct=tip_minus_ief,
     )
 
+    # --- the internals as pairs: each states who led and by how much, in the reader's words ---
+    mc_avg, semis_avg = _mean(mc_pcts), _mean(semis_pcts)
+    pairs = [
+        build_pair(
+            "breadth", "Cap-weighted vs equal-weight", ("S&P 500", spy), ("Equal-wt", rsp),
+            ("the index beat the average stock by", "the average stock beat the index by",
+             "the index and the average stock moved together"),
+        ),
+        build_pair(
+            "leadership", "Mega-caps vs semis", ("Mag7 avg", mc_avg), ("Semis avg", semis_avg),
+            ("semis trailed the mega-caps by", "semis beat the mega-caps by",
+             "semis and the mega-caps moved together"),
+        ),
+        build_pair(
+            "duration", "Long bonds vs short", ("TLT 20+y", tlt), ("SHY 1-3y", shy),
+            ("long bonds beat short by", "long bonds trailed short by",
+             "long and short bonds moved together"),
+        ),
+        build_pair(
+            "breakevens", "Inflation-linked vs nominal", ("TIP", tip), ("IEF 7-10y", ief_r),
+            ("TIPS beat nominals by", "TIPS trailed nominals by", "TIPS and nominals moved together"),
+        ),
+        build_pair(
+            "credit", "Junk vs Treasuries", ("HYG", hyg), ("IEF 7-10y", ief),
+            ("junk beat Treasuries by", "junk trailed Treasuries by",
+             "junk and Treasuries moved together"),
+        ),
+    ]
+
     # --- movers: rotation universe (sectors + semis + mega-caps; not the broad indices, and not
     #     credit/rates — sub-1% ETF drifts would pollute the rotation ranks without meaning rotation) ---
     pool = [r for r in (sectors + semis + megacap) if r.day_change_pct is not None]
@@ -200,6 +279,7 @@ def build_overview(quotes: list[Quote]) -> MarketOverview:
         leaders=leaders,
         laggards=laggards,
         breadth=breadth,
+        pairs=pairs,
         as_of=as_of,
         notes=notes,
     )

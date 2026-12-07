@@ -32,8 +32,8 @@ How the code is laid out, and why: **[`ARCHITECTURE.md`](ARCHITECTURE.md)**.
 
 ![The finance console on a sample persona](docs/assets/demo-finance.gif)
 
-_Finance: net worth, the market-take reader, order tickets, earnings-report scorecards, projections and
-holdings._
+_Finance: the book against the indexes, world markets by session, the day's internals, resting orders,
+earnings-report scorecards and projections._
 
 ![The career console on a sample persona](docs/assets/demo-career.gif)
 
@@ -42,7 +42,15 @@ ladders._
 
 ![The travel console on a sample persona](docs/assets/travel-tour.gif)
 
-_Travel: planning with a fare matrix, a destination's dossier, a trip's option bank and the month board._
+_Travel: planning with a fare matrix, the week's conditions, a destination's dossier, a trip's option bank
+and the month board._
+
+A tab draws its data where a table would only list it:
+
+| | |
+|---|---|
+| ![Core: index cards, the day by position, a map of the book](docs/assets/finance-core.png) | ![Global: sessions on a 24-hour line, regions as heat tiles, the curve and the priced Fed path](docs/assets/finance-global.png) |
+| ![Market: who led and by how much, sectors against the index](docs/assets/finance-market.png) | ![Conditions: the week as day cards against your own alert lines](docs/assets/travel-conditions.png) |
 
 More clips, one per lane: **[`docs/EXAMPLES.md`](docs/EXAMPLES.md)**.
 

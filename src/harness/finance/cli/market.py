@@ -62,6 +62,10 @@ def quote(
 
 def market(
     feed: str = typer.Option("iex", "--feed", help="iex (free real-time) | sip | delayed_sip"),
+    trend: int = typer.Option(
+        0, "--trend", min=0, max=252,
+        help="Add each index's last N daily closes and its distance from its one-year closing high",
+    ),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
     """Bird's-eye market read — indices + breadth, the 11 SPDR sectors, semis, Mag7 dispersion.
@@ -69,7 +73,7 @@ def market(
     A point-in-time regime snapshot (one Alpaca snapshots call). Deterministic gather + computed
     breadth facts; the interpretive 'take' lives separately in finance/market/take.md (an agent
     writes it on request, so this never depends on a model call)."""
-    ov = finance_service(feed).market()
+    ov = finance_service(feed).market(trend=trend)
 
     if as_json:
         console.print_json(ov.model_dump_json())
@@ -83,7 +87,8 @@ def market(
 
     def _grp(title: str, rows: list[MarketQuote], *, by_move: bool = False) -> Table:
         t = Table(title=title)
-        for col in ("Symbol", "", "Price", "Day %", "Day Δ"):
+        with_trend = any(r.trend is not None for r in rows)
+        for col in ("Symbol", "", "Price", "Day %", "Day Δ", *(("From 1y high",) if with_trend else ())):
             t.add_column(col)
         ordered = (
             sorted(rows, key=lambda r: r.day_change_pct or 0.0, reverse=True) if by_move else rows
@@ -95,6 +100,8 @@ def market(
                 f"${r.price:,.2f}" if r.price is not None else "—",
                 signed(r.day_change_pct),
                 signed(r.day_change, money=True),
+                *((signed(r.trend.from_high_pct) if r.trend and r.trend.from_high_pct is not None else "—",)
+                  if with_trend else ()),
             )
         return t
 

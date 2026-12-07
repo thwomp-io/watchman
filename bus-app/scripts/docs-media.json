@@ -14,6 +14,8 @@
    "wait:3400",
    "hover:.fare-cell",
    "wait:3000",
+   "sub:Conditions",
+   "wait:3200",
    "sub:Destinations",
    "wait:2600",
    "click:.dest-tile:has-text(\"Kona\")",
@@ -69,19 +71,17 @@
    "group:Finance",
    "wait:500",
    "sub:Core",
+   "wait:3600",
+   "sub:Global",
    "wait:3400",
    "sub:Market",
-   "wait:3000",
+   "wait:3400",
    "sub:Tickets",
    "wait:3200",
    "sub:Prints",
-   "wait:3000",
+   "wait:2800",
    "sub:Projections",
-   "wait:3000",
-   "sub:Holdings",
-   "wait:3000",
-   "sub:Plans",
-   "wait:3200"
+   "wait:3000"
   ]
  },
  {
@@ -407,6 +407,58 @@
    "CHAT",
    "--click",
    ".chat-pill"
+  ]
+ },
+ {
+  "name": "finance-core",
+  "kind": "png",
+  "viewport": "1440x1180",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Finance",
+   "--dash-lane",
+   "Core"
+  ]
+ },
+ {
+  "name": "finance-global",
+  "kind": "png",
+  "viewport": "1440x1180",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Finance",
+   "--dash-lane",
+   "Global"
+  ]
+ },
+ {
+  "name": "finance-market",
+  "kind": "png",
+  "viewport": "1440x1180",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Finance",
+   "--dash-lane",
+   "Market"
+  ]
+ },
+ {
+  "name": "travel-conditions",
+  "kind": "png",
+  "viewport": "1440x1180",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Travel",
+   "--dash-lane",
+   "Conditions"
   ]
  }
 ]

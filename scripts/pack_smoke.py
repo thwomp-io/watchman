@@ -38,12 +38,25 @@ _TODAY_RE = re.compile(r"\{today([+-]\d+)?\}")
 _LANE_PREFIX = {"finance/": "finance/", "travel/": "travel/", "role-hunt/": "career/"}
 
 
-def _subst_today(arg: str) -> str:
+def _pack_today(pack: Path) -> dt.date:
+    """The day the pack's clock is pinned to (`as_of` in pack.yaml), which is the console's "today"
+    while that pack is loaded; the real day for a pack that states none."""
+    m = re.search(r'^as_of:\s*"?(\d{4}-\d{2}-\d{2})', (pack / "pack.yaml").read_text(), re.M)
+    return dt.date.fromisoformat(m.group(1)) if m else dt.date.today()
+
+
+def _subst_today(arg: str, today: dt.date) -> str:
     def repl(m: re.Match[str]) -> str:
         off = int(m.group(1) or 0)
-        return (dt.date.today() + dt.timedelta(days=off)).isoformat()
+        return (today + dt.timedelta(days=off)).isoformat()
 
     return _TODAY_RE.sub(repl, arg)
+
+
+# A stranger running the demo has no provider keys. The smoke blanks the maintainer's own, so a
+# widget that only renders with a key fails here and not in someone else's demo.
+_PROVIDER_KEYS = ("ALPACA_API_KEY_ID", "ALPACA_API_SECRET_KEY", "FMP_API_KEY", "SERPAPI_KEY",
+                  "TICKETMASTER_KEY", "WSDOT_API_KEY")
 
 
 def _pack_path(pack: Path, rel: str) -> Path | None:
@@ -56,8 +69,10 @@ def _pack_path(pack: Path, rel: str) -> Path | None:
 def _run_widget(pack: Path, exe: str, args: list[str], timeout: int) -> tuple[bool, str]:
     # the widget's own spawn line, verbatim (`cmd` + `args` — e.g. `uv run hn finance gates --json`),
     # run from the repo root the way the console's engine cwd resolves
-    cmd = [exe, *[_subst_today(a) for a in args]]
+    today = _pack_today(pack)
+    cmd = [exe, *[_subst_today(a, today) for a in args]]
     env = dict(os.environ)
+    env.update(dict.fromkeys(_PROVIDER_KEYS, ""))
     # the console's seal: corpus + weights from the pack, state in a scratch dir (never the real
     # `~/.local/state/harness` — the earnings cache etc. must not touch the operator's state)
     env["WEIGHTS_PACK"] = str(pack)

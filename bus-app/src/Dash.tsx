@@ -35,8 +35,23 @@ import DecisionPanel, { type DecisionData, hasDecision } from "./DecisionPanel";
 import { TickerStrip } from "./TickerStrip";
 import PriceChart from "./PriceChart";
 import CorrelationHeatmap from "./CorrelationHeatmap";
+import IndexCards, { parseMarks } from "./IndexCards";
+import OrderBars from "./OrderBars";
+import type { Order } from "./OrderBars";
+import PrintStrip from "./PrintStrip";
+import type { PrintRow } from "./PrintStrip";
+import { PairCards, QuoteTiles, SectorBars } from "./MarketBoard";
+import Agenda from "./Agenda";
+import type { AgendaRow } from "./Agenda";
+import { AirBand, NowStrip, WeekCards } from "./Outlook";
+import type { AirData, PulseData, WeatherData } from "./Outlook";
+import DayBoard from "./DayBoard";
+import ConditionBars, { type ConditionsData } from "./ConditionBars";
+import SessionBand, { type Venue } from "./SessionBand";
+import RailBoard, { type GlobalPayload } from "./RailBoard";
+import RatesPanel, { type RatesData } from "./RatesPanel";
 import type {
-  BarsReport, CorrelationReport, DestinationDossier as DossierData, DestinationIndex,
+  BarsReport, CorrelationReport, DayGL, DestinationDossier as DossierData, DestinationIndex, MarketOverview,
   FareMatrix as FareMatrixData, OptionBank, TripConditionsReport, VisitBank, VisitSchedule,
 } from "./generated/contracts";
 import type { BusEvent, Dashboard, DirDoc, NewsItem, SurfaceState, Widget, WireDigest } from "./types";
@@ -503,6 +518,32 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
           {widget.kind === "ticker" && <TickerStrip data={state.data} tickers={widget.tickers ?? []} />}
           {widget.kind === "chart" && <PriceChart data={state.data as BarsReport} />}
           {widget.kind === "correlation" && <CorrelationHeatmap data={state.data as CorrelationReport} />}
+          {widget.kind === "indexcards" && (
+            <IndexCards data={state.data as MarketOverview} symbols={widget.tickers ?? []}
+                        sectors={widget.options?.sectors !== false} marks={parseMarks(widget.options?.marks)} />
+          )}
+          {widget.kind === "agenda" && <Agenda data={pluck(state.data, widget.value_path) as AgendaRow[]} />}
+          {widget.kind === "nowstrip" && <NowStrip data={state.data as PulseData} />}
+          {widget.kind === "weekcards" && <WeekCards data={state.data as WeatherData} />}
+          {widget.kind === "airband" && <AirBand data={state.data as AirData} />}
+          {widget.kind === "pairs" && <PairCards data={state.data as MarketOverview} />}
+          {widget.kind === "sectorbars" && <SectorBars data={state.data as MarketOverview} />}
+          {(widget.kind === "quotetiles" || widget.kind === "quotestrip") && (
+            <QuoteTiles data={state.data as MarketOverview} groups={widget.columns ?? []} compact={widget.kind === "quotestrip"} />
+          )}
+          {widget.kind === "dayboard" && (
+            <DayBoard data={state.data as DayGL} initialMode={widget.options?.map === "total" ? "total" : "day"} />
+          )}
+          {widget.kind === "orderbars" && <OrderBars data={pluck(state.data, widget.value_path ?? "orders") as Order[]} />}
+          {widget.kind === "printstrip" && <PrintStrip data={pluck(state.data, widget.value_path ?? "prints") as PrintRow[]} />}
+          {widget.kind === "sessions" && <SessionBand data={pluck(state.data, widget.value_path ?? "venues") as Venue[]} />}
+          {(widget.kind === "railboard" || widget.kind === "railstrip") && (
+            <RailBoard data={state.data as GlobalPayload} sections={widget.columns ?? []} compact={widget.kind === "railstrip"} />
+          )}
+          {widget.kind === "rates" && <RatesPanel data={state.data as RatesData} />}
+          {widget.kind === "conditions" && (
+            <ConditionBars data={pluck(state.data, widget.value_path) as ConditionsData} />
+          )}
           {widget.kind === "table" && (
             <div className="widget-table"><JsonView data={pluck(state.data, widget.value_path)} columns={widget.columns} /></div>
           )}

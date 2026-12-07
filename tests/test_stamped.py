@@ -13,6 +13,7 @@ from harness import clock, stamped
 
 PT = ZoneInfo("America/Los_Angeles")
 AFTERNOON = datetime(2026, 12, 4, 16, 12, tzinfo=PT)  # a Friday
+MORNING = AFTERNOON.replace(hour=9)
 
 
 @pytest.fixture(autouse=True)
@@ -128,3 +129,26 @@ def test_nothing_is_written_under_a_pinned_clock(tmp_path: Path, monkeypatch: py
     with pytest.raises(stamped.StampError, match="pinned"):
         stamped.append_capture("career", "x", tracker_path=tmp_path)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_an_addendum_goes_on_the_report_written_last_not_the_last_by_name(tmp_path: Path) -> None:
+    """Two reports on one day: the evening one is the newest whatever its title sorts as."""
+    morning = stamped.new_report("pm", "the weekend wire", tracker_path=tmp_path, now=MORNING)
+    evening = stamped.new_report("pm", "a late change", tracker_path=tmp_path, now=AFTERNOON.replace(hour=19))
+    assert evening.path < morning.path  # by name the morning file sorts last
+    done = stamped.append_report("pm", "wrap", tracker_path=tmp_path, now=AFTERNOON.replace(hour=20))
+    assert done.path == evening.path
+
+
+def test_an_addendum_can_name_its_report_and_a_miss_lists_what_exists(tmp_path: Path) -> None:
+    morning = stamped.new_report("pm", "the weekend wire", tracker_path=tmp_path, now=MORNING)
+    stamped.new_report("pm", "a late change", tracker_path=tmp_path, now=AFTERNOON.replace(hour=19))
+    # by its title, by a piece of its file name, in any case
+    for to in ("The weekend wire", "weekend-wire", morning.path.rsplit("/", 1)[-1]):
+        done = stamped.append_report("pm", "x", tracker_path=tmp_path, to=to, now=AFTERNOON)
+        assert done.path == morning.path
+    with pytest.raises(stamped.StampError, match="no pm report matches") as miss:
+        stamped.append_report("pm", "x", tracker_path=tmp_path, to="the ledger", now=AFTERNOON)
+    assert "a-late-change" in str(miss.value) and "the-weekend-wire" in str(miss.value)
+    with pytest.raises(stamped.StampError, match="2 pm reports match"):
+        stamped.append_report("pm", "x", tracker_path=tmp_path, to="2026-12-04", now=AFTERNOON)

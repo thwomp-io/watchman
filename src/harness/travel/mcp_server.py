@@ -443,17 +443,16 @@ def get_weather(
     weather_code, temp_max, temp_min, precip_prob, precip_sum, precip_hours, snowfall_sum}]} —
     precip_hours is the wet-day DURATION + snowfall_sum the snow signal. Use REAL conditions on the
     trip dates instead of climate-averages (the corpus weather-weight is a prior, not a forecast).
-    Horizon is ~16 days; longer-range raises an error (climate-normals planned)."""
-    return (
-        _svc()
-        .get_weather(
-            city,
-            date.fromisoformat(start_date),
-            date.fromisoformat(end_date),
-            fahrenheit=fahrenheit,
-        )
-        .model_dump()
+    Horizon is ~16 days; longer-range raises an error (climate-normals planned). Also returns what
+    `hn travel weather --json` does: `rows` (the days as a person reads them), `lines` (the user's
+    configured gust, heat, UV and wet-day alert bars) and `alerts` (each day that crosses one)."""
+    from harness.travel.conditions import forecast_payload
+
+    svc = _svc()
+    fc = svc.get_weather(
+        city, date.fromisoformat(start_date), date.fromisoformat(end_date), fahrenheit=fahrenheit
     )
+    return forecast_payload(fc, svc.weights.conditions.thresholds)
 
 
 @mcp.tool()

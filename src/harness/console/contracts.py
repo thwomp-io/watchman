@@ -14,7 +14,14 @@ from pydantic import TypeAdapter
 
 from harness.career.campaign import CampaignReport
 from harness.career.roles import RolesReport
-from harness.finance.models import BarsReport, CorrelationReport, GateItem, GatesBoard
+from harness.finance.models import (
+    BarsReport,
+    CorrelationReport,
+    DayGL,
+    GateItem,
+    GatesBoard,
+    MarketOverview,
+)
 from harness.finance.providers.global_provider import GlobalQuote
 from harness.pocket.models import PocketSnapshot
 from harness.travel.bank import PlanningCalendar, TripBanks, VisitBank
@@ -29,6 +36,8 @@ CONTRACTS: dict[str, Any] = {
     "GatesBoard": GatesBoard,
     "BarsReport": BarsReport,  # `hn finance bars --json` — the price chart
     "CorrelationReport": CorrelationReport,  # `hn finance correlate --json` — the heatmap
+    "MarketOverview": MarketOverview,  # `hn finance market --json --trend N` — the index cards
+    "DayGL": DayGL,  # `hn finance daygl --json` — the day board
     "VisitBank": VisitBank,  # `hn travel bank --json` — the Visits tab tiles
     "VisitSchedule": VisitSchedule,  # `hn travel schedule --json` — the timeline
     "TripBanks": TripBanks,  # `hn travel banks --json` — the Visits/Trips picker

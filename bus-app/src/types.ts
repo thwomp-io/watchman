@@ -179,6 +179,9 @@ export interface Widget {
   // seed at refresh (lock-step with the real book); `symbols` is the offline/error fallback.
   symbols_from?: string;
   columns?: string[]; // table widgets: explicit column subset/order (else first-8 auto-derived)
+  // Settings a widget kind reads for itself, by name (indexcards: `sectors`, `marks`; dayboard:
+  // `map`). A kind ignores what it does not know; a list of things to show stays in `columns`.
+  options?: Record<string, unknown> | null;
   tickers?: string[]; // ticker widgets: rail symbols in display order (not `symbols`: that parameterizes)
   rows?: number; // grid-row span — a tall centerpiece panel (default 1)
   // Dashboard Studio: explicit grid placement in grid units (x = col start,

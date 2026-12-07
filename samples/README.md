@@ -106,6 +106,24 @@ lane a pack omits would fall back to a real corpus on the machine, and the demo 
   `conditions.thresholds` are set so the engine raises the flags that report lists (a test checks it).
 - A pack with this file reads weather and air quality from it and makes no forecast request.
 
+## The sample events
+
+- `travel/events.json` in each pack is generated: `python3 scripts/gen_sample_events.py` (`--check`
+  verifies the committed files, and a test runs it). It holds made-up events in the pack's home city,
+  each placed a number of days after today, so the Calendar tab's list stays upcoming.
+- A pack with this file reads what is on from it and needs no ticketing key.
+
+## The sample global read
+
+- `finance/global.json` in each pack is generated: `python3 scripts/gen_sample_global.py` (`--check`
+  verifies the committed files, and a test runs it). It holds a made-up answer for each source
+  `hn finance global` asks: quotes by section, the exchange-calendar rows, the Treasury curve, the
+  priced Fed path and the crypto rows.
+- It is written for the packs' moment (a Monday at 12:30 New York time: New York open, Asia and Europe
+  closed for the day), so its contract months, session labels and times belong to that moment. The
+  script stops if a pack's `as_of` has moved; its tables are rewritten by hand for a new moment.
+- A pack with this file answers the global read from it and requests nothing. The Global tab draws it.
+
 ## Your own pack
 
 Point the engine at a directory of the same shape with `--pack`, `WEIGHTS_PACK`, or the console's

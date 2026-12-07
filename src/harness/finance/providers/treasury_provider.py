@@ -217,7 +217,16 @@ def build_curve(days: list[CurveDay], today: date | None = None) -> YieldCurve:
 
 
 def fetch_yield_curve(today: date | None = None) -> YieldCurve:
-    """The one-call read used by `hn finance global`: fetch → build."""
+    """The one-call read used by `hn finance global`: fetch → build. A pack that carries the
+    global read's sample file answers from it."""
+    from harness.finance import global_fixture
+
+    sample = global_fixture.load()
+    if sample is not None:
+        curve = global_fixture.curve(sample)
+        if curve is None:
+            raise ProviderError("the pack's sample file carries no curve")
+        return curve
     return build_curve(fetch_curve_days(), today)
 
 

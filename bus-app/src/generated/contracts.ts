@@ -4,12 +4,14 @@ export interface Contracts {
 BarsReport?: BarsReport
 CampaignReport?: CampaignReport
 CorrelationReport?: CorrelationReport
+DayGL?: DayGL
 DestinationDossier?: DestinationDossier
 DestinationIndex?: DestinationIndex
 FareMatrix?: FareMatrix
 GateItem?: GateItem
 GatesBoard?: GatesBoard
 GlobalQuote?: GlobalQuote
+MarketOverview?: MarketOverview
 OptionBank?: OptionBank
 PlanningCalendar?: PlanningCalendar
 PocketSnapshot?: PocketSnapshot
@@ -130,6 +132,65 @@ gap_pct: number
 members: {
 [k: string]: number
 }
+}
+/**
+ * Full-book intraday day-G/L estimate: live quotes exact + fund NAV estimated via the proxy +
+ * statics flat by definition. An at-a-glance observation surface — the est sleeve reconciles at
+ * the EOD NAV sync; statics stay honest via manual balance updates from broker
+ * statements. Never a recommendation.
+ */
+export interface DayGL {
+accounts: {
+[k: string]: number
+}
+est_coverage_pct: (number | null)
+est_day_gl: (number | null)
+exact_day_gl: number
+flat_value: number
+groups: DayGLGroup[]
+net_worth: number
+notes: string[]
+positions: DayGLPosition[]
+quote_gaps: string[]
+quoted_positions: number
+rows: DayGLRow[]
+total_day_gl: (number | null)
+total_day_pct: (number | null)
+}
+/**
+ * The day's dollars summed over a named set of positions.
+ */
+export interface DayGLGroup {
+count: number
+day_gl: number
+id: string
+label: string
+value: number
+}
+/**
+ * One priced position's part of the day: the row behind a ranked day-move bar.
+ */
+export interface DayGLPosition {
+account: string
+day_gl: number
+day_pct: (number | null)
+group: string
+kind: string
+market_value: number
+name: string
+symbol: string
+total_gl_pct: (number | null)
+}
+/**
+ * One sleeve of the full-book day-G/L decomposition.
+ */
+export interface DayGLRow {
+day_gl: (number | null)
+day_pct: (number | null)
+detail: string
+kind: string
+label: string
+value: number
 }
 /**
  * `hn travel destination SLUG --json`.
@@ -358,6 +419,102 @@ session_date: (string | null)
 session_label: string
 session_note: string
 symbol: string
+}
+/**
+ * Bird's-eye, point-in-time market read: indices + breadth + sector rotation + semis + mega-cap
+ * dispersion. A pure deterministic gather (one Alpaca snapshots call) + computed facts — the
+ * interpretive 'take' is a separate agent artifact (finance/market/take.md), so the dashboard never
+ * depends on a live model call.
+ */
+export interface MarketOverview {
+as_of: (string | null)
+breadth: MarketBreadth
+credit: MarketQuote[]
+indices: MarketQuote[]
+laggards: MarketMover[]
+leaders: MarketMover[]
+megacap: MarketQuote[]
+notes: string[]
+pairs: MarketPair[]
+price_basis: string
+rates: MarketQuote[]
+sectors: MarketQuote[]
+semis: MarketQuote[]
+}
+/**
+ * Deterministic breadth FACTS — never a risk-on/off verdict (that judgment is the agent's
+ * narrative, written into finance/market/take.md). `equal_weight_minus_cap_pct` (RSP − SPY) is the
+ * headline tell: positive = the average stock beats the mega-cap-weighted index (broadening);
+ * negative = a narrow, mega-cap-led tape.
+ */
+export interface MarketBreadth {
+credit_hy_minus_tsy_pct: (number | null)
+equal_weight_minus_cap_pct: (number | null)
+hyg_pct: (number | null)
+kre_pct: (number | null)
+megacap_avg_pct: (number | null)
+megacap_spread_pct: (number | null)
+rsp_pct: (number | null)
+sectors_advancing: number
+sectors_declining: number
+semis_avg_pct: (number | null)
+spy_pct: (number | null)
+tip_minus_ief_pct: (number | null)
+tsy_long_minus_short_pct: (number | null)
+}
+/**
+ * One instrument in the bird's-eye market basket — a Quote flattened with its display label and
+ * group (indices | sectors | semis | megacap). `day_change`/`day_change_pct` are materialized (not
+ * computed properties) so the dashboard plucks them directly from the JSON.
+ */
+export interface MarketQuote {
+available: boolean
+day_change: (number | null)
+day_change_pct: (number | null)
+group: string
+label: string
+note: string
+prev_close: (number | null)
+price: (number | null)
+symbol: string
+trend: (MarketTrend | null)
+}
+/**
+ * Where an instrument sits against its own recent past: its last daily closes (oldest first) and
+ * its distance from the highest close of the lookback. Close-based throughout, so the line, the
+ * high and the distance are the same kind of number.
+ */
+export interface MarketTrend {
+closes: number[]
+from_high_pct: (number | null)
+high: (number | null)
+high_date: (string | null)
+lookback_sessions: number
+}
+/**
+ * A leader/laggard entry — the biggest movers across sectors/semis/mega-caps.
+ */
+export interface MarketMover {
+day_change_pct: (number | null)
+group: string
+label: string
+symbol: string
+}
+/**
+ * Two legs of the tape set side by side, with the gap between them stated in words: the facts
+ * behind "what kind of day was it" (who led, by how much), never a verdict on what it means.
+ * `gap_pct` is leg A minus leg B in percentage points; `sentence` names the leader and follows
+ * the sign, so a reader of the JSON and a widget drawing it say the same thing.
+ */
+export interface MarketPair {
+a_label: string
+a_pct: (number | null)
+b_label: string
+b_pct: (number | null)
+gap_pct: (number | null)
+key: string
+sentence: string
+title: string
 }
 export interface OptionBank {
 doc: string

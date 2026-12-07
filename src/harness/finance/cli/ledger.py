@@ -139,6 +139,9 @@ def daygl(
         if d.accounts:
             split = " · ".join(f"{a} {signed(v, money=True)}" for a, v in sorted(d.accounts.items()))
             console.print(f"[dim]  exact sleeve by account: {split}[/dim]")
+        if len(d.groups) > 1:
+            by_group = " · ".join(f"{g.label} {signed(g.day_gl, money=True)}" for g in d.groups)
+            console.print(f"[dim]  by group: {by_group}[/dim]")
     else:
         console.print("[yellow]Nothing priced this run (no live quotes, no proxy estimate).[/yellow]")
     for n in d.notes:

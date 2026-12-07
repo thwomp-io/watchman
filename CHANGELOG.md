@@ -5,6 +5,80 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-07
+
+Seven tabs draw their data where they used to list it. Each new view is a widget kind over a
+command's existing `--json`, so a dashboard of your own can use any of them.
+
+### Added
+
+**Core**
+- **Index cards** (`indexcards`): a card per index with the day's move, a line of its last sixty closes
+  and a bar of its distance from its one-year closing high, over a strip of the sectors colored by the
+  day. `hn finance market --trend N` carries the closes and the distance.
+- **The day board** (`dayboard`): the day's dollars by group, a ranked bar per position, and a map of
+  the book sized by value and colored by the day's move or by gain against cost. A fund whose move is
+  estimated is hatched and labeled. `hn finance daygl --json` lists every priced position and sums
+  them by your configured exposure groups and defensive roster.
+- **Condition bars** (`conditions`): each measured line a plan watches as a bar of how close its value
+  is to the line.
+- **Order bars** (`orderbars`) and **the reports strip** (`printstrip`): each resting order with its
+  limit marked and the gap to the live price filled, nearest first; the held names' next earnings
+  reports on a ninety-day line, solid when the date is confirmed.
+
+**Global**, a new packaged tab over `hn finance global --json`
+- **The session band** (`sessions`): each market on a 24-hour line, what is open now and what opens next.
+- **Rail tiles** (`railboard`, compact `railstrip`): index futures, Asia, Europe, oil, metals, FX and
+  crypto as heat tiles, weakest first. A venue that is not trading is hatched and names the session
+  its number is from.
+- **The rates panel** (`rates`): the Treasury curve against the prior day, its spreads, and the move
+  fed funds futures price at each coming meeting, as bars.
+
+**Market**
+- `hn finance market --json` carries `pairs`: five comparisons of two legs of the tape (the index
+  against the average stock, mega-caps against semis, long bonds against short, inflation-linked
+  against nominal, junk against Treasuries), each with both moves, the gap in points and a sentence
+  naming the leader.
+- **Pair cards** (`pairs`), **sector bars** (`sectorbars`: ranked on one zero line with the index's own
+  move drawn through them) and **quote tiles** (`quotetiles`, compact `quotestrip`).
+
+**Travel**
+- **Conditions**: the right-now numbers and today's outdoor window (`nowstrip`), the week as day cards
+  on one temperature scale with any day that crosses one of your alert lines marked (`weekcards`),
+  and air quality as a band in the published category colors (`airband`). `hn travel weather --json`
+  and its tool carry your configured alert lines and the days that cross them.
+- **Calendar**: key dates and what is on as agendas of dated cards under week headings (`agenda`),
+  soonest first, a centerpiece drawn heavier.
+
+**Dashboards**
+- A widget takes `options`: settings a widget kind reads for itself by name (`sectors` and `marks` on
+  `indexcards`, `map` on `dayboard`).
+- A plain hover card for bars, tiles and markers, with the two-tap rule on touch.
+
+**The demo**
+- The sample packs carry an offline global read (`finance/global.json`) and offline events
+  (`travel/events.json`), so the Global tab and the Calendar's list of what is on render with no key
+  and no network. `scripts/pack_smoke.py` now runs every widget with provider keys blanked, on the
+  pack's own pinned day.
+- The sample packs' chip index recovers between its bad days, so it no longer reads far under its high.
+
+### Changed
+- The packaged Core, Market, Tickets, Conditions and Calendar tabs use the views above in place of
+  their tables and single-number tiles.
+- `hn corpus new report --append` adds to the report written last (by date, then the time in its
+  frontmatter), and `--to` names another.
+
+### Removed
+- The book correlation heat map is no longer on the packaged Core tab. `hn finance correlate` and the
+  `correlation` widget kind are unchanged.
+
+### Fixed
+- `hn travel reference` listed one game twice when two followed teams played each other.
+
+### Docs
+- The finance and travel tours are re-recorded on the new tabs, with stills of Core, Global, Market
+  and Conditions in the README.
+
 ## [0.19.0] - 2026-12-06
 
 ### Security

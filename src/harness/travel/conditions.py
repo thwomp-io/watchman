@@ -145,6 +145,19 @@ def compute_flags(
     return flags
 
 
+def forecast_payload(weather: WeatherForecast, th: ConditionsThresholds) -> dict[str, object]:
+    """PURE: a forecast as a dashboard reads it. The raw days and the person-readable rows, plus
+    the user's own alert lines (`lines`) and the days that cross them (`alerts`), so a view marks
+    a gusty or wet day against the configured numbers and never against a constant of its own."""
+    flags = compute_flags(scope="home", place=weather.location, weather=weather, air=None, th=th)
+    return weather.model_dump() | {
+        "rows": weather.rows(),
+        "lines": {"gusts": th.gusts_mph, "heat": th.heat_high_f, "uv": th.uv,
+                  "wet_hours": th.wet_day_hours, "wet_sum": th.wet_day_sum_in},
+        "alerts": [{"date": f.date, "kind": f.kind, "message": f.message} for f in flags],
+    }
+
+
 # ── the outdoor-windows solver ────────────────────────────────
 
 

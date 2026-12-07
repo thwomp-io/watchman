@@ -143,7 +143,7 @@ class FinanceService:
             return {}
 
     # ---- bird's-eye market overview ----
-    def market(self, now: datetime | None = None) -> MarketOverview:
+    def market(self, now: datetime | None = None, trend: int = 0) -> MarketOverview:
         """Point-in-time market-regime read: indices + breadth + sector rotation + semis + mega-cap
         dispersion. ONE snapshots call covers the whole basket; `build_overview` does the pure
         deterministic compute. The interpretive 'take' is a separate agent artifact, never computed
@@ -152,7 +152,31 @@ class FinanceService:
         Outside the regular session every row is that session's official close against the close
         before it, as `positions` does: the latest trade is then an after-hours, overnight or
         pre-market print, and a day % built on it is not the day's move. `price_basis` and the first
-        note say which session; a symbol with no official close keeps its latest trade and is named."""
+        note say which session; a symbol with no official close keeps its latest trade and is named.
+
+        `trend` > 0 adds, to each index and semiconductor row, its last `trend` daily closes and its
+        distance from its highest close of the past year (one daily-bars request per row)."""
+        overview = self._market_rows(now)
+        if trend > 0:
+            self._attach_trends(overview, trend)
+        return overview
+
+    def _attach_trends(self, overview: MarketOverview, keep: int) -> None:
+        from harness.finance.market import TREND_LOOKBACK, build_trend
+
+        start = clock.today() - timedelta(days=TREND_LOOKBACK * 365 // 252 + 21)
+        missing: list[str] = []
+        for row in [*overview.indices, *overview.semis]:
+            try:
+                bars = self.history(row.symbol, start=start.isoformat())
+            except ProviderError:
+                missing.append(row.symbol)
+                continue
+            row.trend = build_trend([(b.t[:10], b.c) for b in bars], row.price, keep)
+        if missing:
+            overview.notes.append(f"No daily bars for {', '.join(missing)}: no trend on those rows.")
+
+    def _market_rows(self, now: datetime | None = None) -> MarketOverview:
         from harness.finance.market import all_symbols, build_overview
         from harness.finance.sessions import us_session
 
@@ -655,10 +679,34 @@ class FinanceService:
 
     # ---- full-book intraday day G/L: exact + proxy-est + flat ----
     def daygl(self) -> DayGL:
-        """Delegates to `harness.finance.book.daygl` (documented there)."""
+        """Delegates to `harness.finance.book.daygl` (documented there), then sums the day by the
+        groups the reader has already declared: each exposure group, then the defensive roster."""
         from harness.finance import book as _book
 
-        return _book.daygl(self)
+        day = _book.daygl(self)
+        _book.group_day(day, self._day_groups())
+        return day
+
+    @staticmethod
+    def _day_groups() -> list[tuple[str, str, frozenset[str]]]:
+        """(id, label, symbols) from the `exposure` and `defensive` blocks of the user's config.
+        A block that is absent or unreadable contributes nothing here; its own verb reports why."""
+        from harness.finance import defensive as dfn
+        from harness.finance import exposure as ex
+        from harness.settings import overlay_get
+
+        named: list[tuple[str, str, frozenset[str]]] = []
+        try:
+            groups, _stale = ex.groups_from_config(overlay_get("finance", "exposure", default=None))
+            named += [(g.id, g.label, frozenset(s.upper() for s in g.symbols)) for g in groups]
+        except ValueError:
+            pass
+        try:
+            roster = dfn.roster_from_config(overlay_get("finance", "defensive", default=None))
+            named.append(("defensive", "Defensive", frozenset(roster.symbols) - roster.screened_out))
+        except ValueError:
+            pass
+        return named
 
     # ---- keyless news scan (per-ticker wire + filings rail) ----
     def news(self, symbols: list[str] | None = None, limit: int = 5) -> list[SymbolNews]:

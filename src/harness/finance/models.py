@@ -343,6 +343,30 @@ class AfterHours(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class DayGLPosition(BaseModel):
+    """One priced position's part of the day: the row behind a ranked day-move bar."""
+
+    symbol: str
+    name: str = ""
+    account: str = ""
+    kind: str = "exact"  # "exact" (a live quote) | "est" (a fund's proxy estimate)
+    market_value: float = 0.0
+    day_gl: float = 0.0
+    day_pct: float | None = None
+    total_gl_pct: float | None = None  # unrealized gain against cost basis
+    group: str = ""  # a DayGLGroup id
+
+
+class DayGLGroup(BaseModel):
+    """The day's dollars summed over a named set of positions."""
+
+    id: str
+    label: str
+    day_gl: float = 0.0
+    value: float = 0.0
+    count: int = 0
+
+
 class DayGL(BaseModel):
     """Full-book intraday day-G/L estimate: live quotes exact + fund NAV estimated via the proxy +
     statics flat by definition. An at-a-glance observation surface — the est sleeve reconciles at
@@ -360,6 +384,9 @@ class DayGL(BaseModel):
     quote_gaps: list[str] = Field(default_factory=list)  # live holdings whose quote failed this run
     accounts: dict[str, float] = Field(default_factory=dict)  # exact sleeve day-G/L by account
     rows: list[DayGLRow] = Field(default_factory=list)
+    # every priced position, largest loss first, and the same dollars summed by group
+    positions: list[DayGLPosition] = Field(default_factory=list)
+    groups: list[DayGLGroup] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -693,6 +720,18 @@ class AnalystRatings(BaseModel):
     source: str = "yahoo"
 
 
+class MarketTrend(BaseModel):
+    """Where an instrument sits against its own recent past: its last daily closes (oldest first) and
+    its distance from the highest close of the lookback. Close-based throughout, so the line, the
+    high and the distance are the same kind of number."""
+
+    closes: list[float] = Field(default_factory=list)
+    lookback_sessions: int = 0  # sessions the high was searched over
+    high: float | None = None  # the highest close in the lookback (the current price counts)
+    high_date: str | None = None  # ISO date of that close; None when the high is the current price
+    from_high_pct: float | None = None  # current price vs `high`; 0.0 at the high, negative below
+
+
 class MarketQuote(BaseModel):
     """One instrument in the bird's-eye market basket — a Quote flattened with its display label and
     group (indices | sectors | semis | megacap). `day_change`/`day_change_pct` are materialized (not
@@ -707,6 +746,7 @@ class MarketQuote(BaseModel):
     day_change: float | None = None
     day_change_pct: float | None = None
     note: str = ""
+    trend: MarketTrend | None = None  # only when the read asked for it (`market --trend N`)
 
 
 class MarketMover(BaseModel):
@@ -744,6 +784,22 @@ class MarketBreadth(BaseModel):
     # inflation-linked outperforming nominals (breakevens widening), negative = narrowing
 
 
+class MarketPair(BaseModel):
+    """Two legs of the tape set side by side, with the gap between them stated in words: the facts
+    behind "what kind of day was it" (who led, by how much), never a verdict on what it means.
+    `gap_pct` is leg A minus leg B in percentage points; `sentence` names the leader and follows
+    the sign, so a reader of the JSON and a widget drawing it say the same thing."""
+
+    key: str
+    title: str
+    a_label: str
+    a_pct: float | None = None
+    b_label: str
+    b_pct: float | None = None
+    gap_pct: float | None = None
+    sentence: str = ""
+
+
 class MarketOverview(BaseModel):
     """Bird's-eye, point-in-time market read: indices + breadth + sector rotation + semis + mega-cap
     dispersion. A pure deterministic gather (one Alpaca snapshots call) + computed facts — the
@@ -759,6 +815,7 @@ class MarketOverview(BaseModel):
     leaders: list[MarketMover] = Field(default_factory=list)
     laggards: list[MarketMover] = Field(default_factory=list)
     breadth: MarketBreadth = Field(default_factory=MarketBreadth)
+    pairs: list[MarketPair] = Field(default_factory=list)  # the internals, leg against leg
     as_of: str | None = None
     # "" while the regular session is live (rows are the latest trade); "close 2026-11-13" once it
     # is over (rows are that session's official close)

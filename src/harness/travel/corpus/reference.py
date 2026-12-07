@@ -85,14 +85,49 @@ def read_reference(
         return []
     teams = followed_teams or []
     out: list[EventResult] = []
+    games: list[_Game] = []
     for fp in sorted(ref_dir.glob("*.md")):
         if fp.name.lower() == "readme.md":
             continue
-        out.extend(_parse_file(fp, teams, span))
-    return out
+        out.extend(_parse_file(fp, teams, span, games))
+    doubled = _same_game_rows(games)
+    return [e for e in out if id(e) not in doubled]
 
 
-def _parse_file(fp: Path, teams: list[FollowedTeam], years: list[int]) -> list[EventResult]:
+# One schedule row as parsed: the event, whose schedule it came from, the opponent as written, and
+# whether it is that team's home game.
+_Game = tuple[EventResult, FollowedTeam, str, bool]
+
+
+def _names(team: FollowedTeam, text: str) -> bool:
+    """Does an opponent cell name this team: by its name, or by the city of its home venue?"""
+    low = text.lower()
+    city = team.home_venue.split(",")[0].strip().lower()
+    return team.name.lower() in low or bool(city and city in low)
+
+
+def _same_game_rows(games: list[_Game]) -> set[int]:
+    """The rows to drop (by identity) where two followed teams' schedules list one game: same day,
+    same league, one team at home and the other away, and at least one row's opponent naming the
+    other team. The home team's row is kept, since it carries the venue. Two followed teams playing
+    different opponents on one day are two games and both stay."""
+    drop: set[int] = set()
+    for home_event, home_team, home_opp, at_home in games:
+        if not at_home:
+            continue
+        for away_event, away_team, away_opp, away_home in games:
+            if away_home or away_team is home_team or away_event.local_date != home_event.local_date:
+                continue
+            if away_team.league != home_team.league:
+                continue
+            if _names(away_team, home_opp) or _names(home_team, away_opp):
+                drop.add(id(away_event))
+    return drop
+
+
+def _parse_file(
+    fp: Path, teams: list[FollowedTeam], years: list[int], games: list[_Game] | None = None,
+) -> list[EventResult]:
     text = fp.read_text()
     season: tuple[int, int] | None = None
     for line in text.splitlines():
@@ -131,7 +166,7 @@ def _parse_file(fp: Path, teams: list[FollowedTeam], years: list[int]) -> list[E
         if "personal" in section and ("recurring" in section or _RECURS_RE.search(when)):
             out.extend(_recurring(row, when, years))
             continue
-        entry = _row_to_event(row, section, season, teams)
+        entry = _row_to_event(row, section, season, teams, games)
         if entry is not None:
             out.append(entry)
     return out
@@ -155,7 +190,8 @@ def _recurring(row: dict[str, str], when: str, years: list[int]) -> list[EventRe
 
 
 def _row_to_event(
-    row: dict[str, str], section: str, season: tuple[int, int] | None, teams: list[FollowedTeam]
+    row: dict[str, str], section: str, season: tuple[int, int] | None, teams: list[FollowedTeam],
+    games: list[_Game] | None = None,
 ) -> EventResult | None:
     d = _parse_date(row.get("date", "") or row.get("when", ""), season)
     if d is None:
@@ -170,10 +206,13 @@ def _row_to_event(
         # home → "{team} vs {opp}" at the team's home venue; away → "{team} @ {opp}", venue unknown.
         name = f"{team.name} vs {opp}" if is_home else f"{team.name} @ {opp}"
         city = team.home_venue if is_home else ""
-        return EventResult(
+        game = EventResult(
             name=name, segment="Sports", genre=team.sport, subgenre=team.league, local_date=iso,
             venue=city, city=city, source="reference",
         )
+        if games is not None:
+            games.append((game, team, opp, is_home))
+        return game
     if "mega-event" in section:
         return EventResult(
             name=_clean(row.get("event", "")) or "Mega-event", segment="Mega-event",

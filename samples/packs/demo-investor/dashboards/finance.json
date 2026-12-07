@@ -63,41 +63,6 @@
       "layout": null
     },
     {
-      "id": "indexes",
-      "title": "Indexes",
-      "kind": "table",
-      "source": {
-        "type": "command",
-        "cmd": "uv",
-        "args": [
-          "run",
-          "hn",
-          "finance",
-          "market",
-          "--json"
-        ],
-        "cwd": "."
-      },
-      "refresh": "market10m",
-      "span": 2,
-      "value_path": "indices",
-      "prefix": null,
-      "suffix": null,
-      "signed": null,
-      "title_path": null,
-      "symbols": [],
-      "symbols_from": null,
-      "columns": [
-        "symbol",
-        "price",
-        "prev_close",
-        "day_change_pct",
-        "day_change"
-      ],
-      "rows": 1,
-      "layout": null
-    },
-    {
       "id": "trend",
       "title": "Net worth trend",
       "kind": "viz",
@@ -119,9 +84,9 @@
       "layout": null
     },
     {
-      "id": "daymoves",
-      "title": "Day moves",
-      "kind": "table",
+      "id": "planlines",
+      "title": "Plan lines — distance to each",
+      "kind": "conditions",
       "source": {
         "type": "command",
         "cmd": "uv",
@@ -129,36 +94,96 @@
           "run",
           "hn",
           "finance",
-          "watch",
-          "--only",
-          "moves",
+          "conditions",
           "--json"
         ],
         "cwd": "."
       },
       "refresh": "market10m",
       "span": 2,
-      "value_path": "day_moves",
+      "value_path": null,
       "prefix": null,
       "suffix": null,
       "signed": null,
       "title_path": null,
       "symbols": [],
       "symbols_from": null,
-      "columns": [
-        "symbol",
-        "day_change_pct",
-        "day_gl",
-        "price",
-        "market_value"
-      ],
+      "columns": [],
+      "rows": 1,
+      "layout": null
+    },
+    {
+      "id": "indexes",
+      "title": "Indexes — trend and distance from the high",
+      "kind": "indexcards",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "market",
+          "--trend",
+          "60",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "market10m",
+      "span": 6,
+      "value_path": null,
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [],
+      "rows": 1,
+      "layout": null,
+      "tickers": [
+        "SPY",
+        "QQQ",
+        "SOXX",
+        "RSP",
+        "IWM",
+        "DIA"
+      ]
+    },
+    {
+      "id": "daymoves",
+      "title": "The day — who moved the book",
+      "kind": "dayboard",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "daygl",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "market10m",
+      "span": 4,
+      "value_path": null,
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [],
       "rows": 1,
       "layout": null
     },
     {
       "id": "traps",
-      "title": "Open traps",
-      "kind": "table",
+      "title": "Resting orders · distance to each limit",
+      "kind": "orderbars",
       "source": {
         "type": "command",
         "cmd": "uv",
@@ -174,43 +199,6 @@
       "refresh": "market10m",
       "span": 2,
       "value_path": "orders",
-      "prefix": null,
-      "suffix": null,
-      "signed": null,
-      "title_path": null,
-      "symbols": [],
-      "symbols_from": null,
-      "columns": [
-        "symbol",
-        "side",
-        "qty",
-        "limit",
-        "price",
-        "distance_pct",
-        "day_pct"
-      ],
-      "rows": 1,
-      "layout": null
-    },
-    {
-      "id": "concentration",
-      "title": "Concentration (LIVE)",
-      "kind": "viz",
-      "source": {
-        "type": "command",
-        "cmd": "uv",
-        "args": [
-          "run",
-          "hn",
-          "finance",
-          "concentration",
-          "--json"
-        ],
-        "cwd": "."
-      },
-      "refresh": "market10m",
-      "span": 2,
-      "value_path": null,
       "prefix": null,
       "suffix": null,
       "signed": null,
@@ -274,8 +262,8 @@
     },
     {
       "id": "prints",
-      "title": "Upcoming prints",
-      "kind": "table",
+      "title": "Upcoming reports · the next 90 days",
+      "kind": "printstrip",
       "source": {
         "type": "command",
         "cmd": "uv",
@@ -342,31 +330,6 @@
       "columns": [],
       "rows": 1,
       "layout": null
-    },
-    {
-      "id": "correlation",
-      "title": "Book correlation — daily returns",
-      "kind": "correlation",
-      "source": {
-        "type": "command",
-        "cmd": "uv",
-        "args": [
-          "run",
-          "hn",
-          "finance",
-          "correlate",
-          "--held",
-          "--days",
-          "120",
-          "--json"
-        ],
-        "cwd": "."
-      },
-      "refresh": "manual",
-      "span": 4,
-      "symbols": [],
-      "columns": [],
-      "rows": 1
     }
   ]
 }

@@ -67,17 +67,20 @@ def report(
     lane: str = typer.Argument(..., help="The lane writing the report, e.g. pm"),
     title: str = typer.Option(..., "--title", "-t", help="The report's (or the addendum's) title"),
     append: bool = typer.Option(False, "--append", help="Add an addendum to the lane's newest report"),
+    to: str = typer.Option(
+        "", "--to", help="With --append: the report to add to, by its title or a piece of its file name"),
     model: str = typer.Option("", "--model", help="Model id for a new report's frontmatter"),
     tag: list[str] = typer.Option(None, "--tag", help="A tag for a new report (repeatable)"),
     file: Path = _FILE,
 ) -> None:
     """Create `<reports>/<date>-<lane>-<slug>.md` with frontmatter and a title, or with `--append`
-    add `## Addendum N, <day> HH:MM TZ: <title>` to the lane's newest report. Never overwrites. No git."""
+    add `## Addendum N, <day> HH:MM TZ: <title>` to the lane's newest report (the one written last;
+    `--to` names another). With `--append`, `--title` is the addendum's title. Never overwrites. No git."""
     from harness.stamped import StampError, append_report, new_report
 
     try:
         if append:
-            done = append_report(lane, title, _read(file), tracker_path=_root())
+            done = append_report(lane, title, _read(file), tracker_path=_root(), to=to)
         else:
             done = new_report(lane, title, _read(file), tracker_path=_root(), model=model,
                               tags=list(tag or []))

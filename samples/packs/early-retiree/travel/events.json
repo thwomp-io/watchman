@@ -1,0 +1,125 @@
+{
+ "note": "Made-up sample events. They carry no dates: each is placed in_days after today.",
+ "events": [
+  {
+   "in_days": 1,
+   "name": "The Lanterns with Paper Harbor",
+   "segment": "Music",
+   "genre": "Indie",
+   "subgenre": "",
+   "local_time": "20:00",
+   "venue": "The Hall (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 4,
+   "name": "City Symphony: An Evening of Film Scores",
+   "segment": "Arts & Theatre",
+   "genre": "Classical",
+   "subgenre": "",
+   "local_time": "19:30",
+   "venue": "Symphony Center (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 5,
+   "name": "Makers Market",
+   "segment": "Miscellaneous",
+   "genre": "Fairs & Festivals",
+   "subgenre": "",
+   "local_time": "10:00",
+   "venue": "Riverfront Green (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 9,
+   "name": "Harbor Gulls vs Lakeside Pines",
+   "segment": "Sports",
+   "genre": "Hockey",
+   "subgenre": "Minor League",
+   "local_time": "19:05",
+   "venue": "Civic Arena (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 9,
+   "name": "Open Mic at the Annex",
+   "segment": "Arts & Theatre",
+   "genre": "Comedy",
+   "subgenre": "",
+   "local_time": "20:30",
+   "venue": "The Annex (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 15,
+   "name": "Northside Brass Band",
+   "segment": "Music",
+   "genre": "Jazz",
+   "subgenre": "",
+   "local_time": "19:00",
+   "venue": "Blue Door (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 20,
+   "name": "Capital Comets at the home side",
+   "segment": "Sports",
+   "genre": "Football",
+   "subgenre": "NFL",
+   "local_time": "13:00",
+   "venue": "Unity Field (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 20,
+   "name": "A Kitchen in Winter",
+   "segment": "Arts & Theatre",
+   "genre": "Theatre",
+   "subgenre": "",
+   "local_time": "19:30",
+   "venue": "Playhouse on Third (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 22,
+   "name": "Fall Food Truck Rally",
+   "segment": "Miscellaneous",
+   "genre": "Food & Drink",
+   "subgenre": "",
+   "local_time": "11:00",
+   "venue": "Market Square (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 30,
+   "name": "Dusk Rivers: The Long Way Tour",
+   "segment": "Music",
+   "genre": "Folk",
+   "subgenre": "",
+   "local_time": "20:00",
+   "venue": "The Hall (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 33,
+   "name": "Riverton Rapids at the home side",
+   "segment": "Sports",
+   "genre": "Soccer",
+   "subgenre": "MLS",
+   "local_time": "18:00",
+   "venue": "Riverfront Green (sample)",
+   "city": "Scottsdale, AZ"
+  },
+  {
+   "in_days": 43,
+   "name": "Winter Lights Preview Night",
+   "segment": "Miscellaneous",
+   "genre": "Family",
+   "subgenre": "",
+   "local_time": "17:30",
+   "venue": "Botanical Garden (sample)",
+   "city": "Scottsdale, AZ"
+  }
+ ]
+}

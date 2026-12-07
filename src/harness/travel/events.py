@@ -12,6 +12,7 @@ from harness.travel.models import CityEvents, EventResult
 from harness.travel.providers import get_event_provider
 from harness.travel.providers.base import ProviderError
 from harness.travel.providers.geocoding import geocode
+from harness.travel.providers.static_event_provider import StaticEventProvider
 
 if TYPE_CHECKING:
     from harness.travel.service import TravelService
@@ -267,16 +268,17 @@ def scan_events(svc: TravelService, cities: list[str],
     `radius_mi` > 0 searches a radius around each place's coordinates instead of matching the
     city name (a suburb home base has no venues of its own); a place that won't geocode
     falls back to the name match."""
-    if not get_settings().ticketmaster_key:
+    provider = get_event_provider(provider_name)
+    offline = isinstance(provider, StaticEventProvider)  # a pack's fixture: no key, no geocoding
+    if not offline and not get_settings().ticketmaster_key:
         raise ProviderError(
             "TICKETMASTER_KEY is not set — cannot scan events. Add it to .env "
             "(Consumer Key from developer.ticketmaster.com)."
         )
-    provider = get_event_provider(provider_name)
     out: list[CityEvents] = []
     for city in cities:
         near = None
-        if radius_mi > 0:
+        if radius_mi > 0 and not offline:
             loc = geocode(city)
             if loc is not None:
                 near = (loc.latitude, loc.longitude, radius_mi)

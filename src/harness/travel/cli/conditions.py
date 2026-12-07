@@ -16,7 +16,7 @@ from harness.autocommit import commit_path
 from harness.errors import UsageError
 from harness.jobs import Job, log_line, publish_note, unattended
 from harness.travel.cli.common import console
-from harness.travel.conditions import ConditionsReport
+from harness.travel.conditions import ConditionsReport, forecast_payload
 from harness.travel.config.settings import get_settings
 from harness.travel.models import TravelTime
 from harness.travel.service import TravelService
@@ -43,7 +43,7 @@ def weather(
     )
 
     if as_json:
-        console.print_json(json.dumps(fc.model_dump() | {"rows": fc.rows()}))
+        console.print_json(json.dumps(forecast_payload(fc, svc.weights.conditions.thresholds)))
         return
 
     console.print(f"\n[bold]{fc.location}[/bold]  [dim]({frm} → {to}, {fc.timezone})[/dim]")

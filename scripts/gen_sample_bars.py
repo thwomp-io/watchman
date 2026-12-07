@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 import sys
 from pathlib import Path
@@ -75,8 +76,14 @@ def bad_days(rng: random.Random) -> dict[str, set[int]]:
 def returns(sym: str, days: dict[str, set[int]], rng: random.Random) -> list[float]:
     if sym in FACTORS:
         kind, (lo, hi), vol, floor = FACTORS[sym]
-        return [rng.uniform(lo, hi) if i in days[kind] else max(rng.gauss(0.06, vol), floor)
-                for i in range(SESSIONS)]
+        out = [rng.uniform(lo, hi) if i in days[kind] else max(rng.gauss(0.06, vol), floor)
+               for i in range(SESSIONS)]
+        # the ordinary days make back what the bad days lose (in log terms), so the index ends the
+        # year near where it began: without this a chip index with 26 hard days reads 80% under
+        # its high. The lift only raises ordinary days, so none of them crosses the rule.
+        lost = sum(math.log1p(r / 100) for i, r in enumerate(out) if i in days[kind])
+        lift = (math.expm1(-lost / (SESSIONS - len(days[kind]))) * 100)
+        return [r if i in days[kind] else r + lift for i, r in enumerate(out)]
     chip, rates, soft, vol = profile(sym)
     mean = {"chip": chip, "rates": rates, "software": soft}
     # ordinary days lean against the bad days' total, so a name that rises on every bad day does not

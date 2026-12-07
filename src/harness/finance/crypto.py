@@ -104,6 +104,11 @@ def fetch_rows(settings: Settings | None = None) -> tuple[list[CryptoRow], str]:
     """The crypto rows and a note ("" when all is well). Never raises: with no provider key, under a
     pinned clock, or on a provider error the rows are empty and the note says why."""
     settings = settings or get_settings()
+    from harness.finance import global_fixture
+
+    sample = global_fixture.load()
+    if sample is not None:  # a pack's made-up rows for its own moment
+        return global_fixture.crypto(sample), ""
     if clock.pinned() is not None:
         return [], "crypto rows are a live read and are not shown under a pinned clock"
     if not settings.has_alpaca_keys:

@@ -529,3 +529,116 @@ def test_a_filer_the_fundamentals_file_does_not_hold_reads_as_not_reported(tmp_p
     assert provider.concept_facts("0000320193", ("GrossProfit",)) == ([], "", "")  # a tag it lacks
     empty = StaticEdgarProvider(tmp_path / "missing.json")
     assert empty.concept_facts("0000320193", ("NetIncomeLoss",)) == ([], "", "")
+
+
+def test_committed_events_match_a_fresh_generation() -> None:
+    script = PACKS.parent.parent / "scripts" / "gen_sample_events.py"
+    cmd = [sys.executable, str(script), "--check"]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stderr
+
+
+@pytest.mark.parametrize("pack", sorted(p.name for p in PACKS.iterdir() if (p / "pack.yaml").is_file()))
+def test_a_packs_whats_on_list_comes_from_its_fixture_with_no_key(
+    pack: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Calendar tab's what's-on widget: under the pack's pinned clock the events read needs no
+    key, asks no network, and every event is upcoming and in the pack's own home city."""
+    from datetime import timedelta
+
+    from harness import clock
+    from harness.packs import pin_clock
+    from harness.travel import events as events_mod
+    from harness.travel.config.settings import get_settings
+    from harness.travel.providers.static_event_provider import StaticEventProvider
+    from harness.travel.service import TravelService
+
+    def no_geocode(*args: object, **kwargs: object) -> None:
+        raise AssertionError("a pack with an events file geocoded a place")
+
+    root = PACKS / pack
+    monkeypatch.setenv("WEIGHTS_PACK", str(root))
+    monkeypatch.setenv("TICKETMASTER_KEY", "")
+    monkeypatch.setenv(clock.ENV, "")
+    monkeypatch.setattr(events_mod, "geocode", no_geocode)
+    pin_clock(root)
+    get_settings.cache_clear()
+    try:
+        svc = TravelService()
+        today = clock.today()
+        assert isinstance(events_mod.get_event_provider(), StaticEventProvider)
+        home = svc.weights.conditions.home
+        (scan,) = svc.scan_events([home], today, today + timedelta(days=45), radius_mi=25)
+    finally:
+        get_settings.cache_clear()
+    assert len(scan.events) >= 10
+    assert all(today.isoformat() <= e.local_date and e.city == home for e in scan.events)
+    # the fixture has one football game: a centerpiece for the personas whose weights tier that league
+    tiered = "NFL" in svc.weights.events.centerpiece_subgenres
+    assert any(svc.event_tier(e) == "centerpiece" for e in scan.events) == tiered
+    # the widget asks for exactly this read
+    widgets = json.loads((root / "dashboards" / "travel-calendar.json").read_text())["widgets"]
+    assert "events" in next(w for w in widgets if w["id"] == "whatson")["source"]["args"]
+
+
+def test_committed_global_reads_match_a_fresh_generation() -> None:
+    script = PACKS.parent.parent / "scripts" / "gen_sample_global.py"
+    cmd = [sys.executable, str(script), "--check"]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stderr
+
+
+@pytest.mark.parametrize("pack", sorted(p.name for p in PACKS.iterdir() if (p / "pack.yaml").is_file()))
+def test_a_packs_global_tab_reads_its_file_and_asks_nothing(
+    pack: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Global tab's widgets: every part of the global read comes from the pack's file under its
+    pinned clock (quotes, sessions, curve, fed path, crypto), with no request and no key."""
+    from harness import clock
+    from harness.finance.config.settings import get_settings
+    from harness.finance.providers import global_provider, treasury_provider
+    from harness.finance.reads import global_payload
+    from harness.packs import pin_clock
+
+    def no_network(*args: object, **kwargs: object) -> None:
+        raise AssertionError(f"a pack with a global file asked the network: {args}")
+
+    root = PACKS / pack
+    monkeypatch.setenv("WEIGHTS_PACK", str(root))
+    monkeypatch.setenv("ALPACA_API_KEY_ID", "")
+    monkeypatch.setenv("ALPACA_API_SECRET_KEY", "")
+    monkeypatch.setenv(clock.ENV, "")
+    monkeypatch.setattr(global_provider, "fetch_global_quotes", no_network)
+    monkeypatch.setattr(treasury_provider, "fetch_curve_days", no_network)
+    pin_clock(root)
+    get_settings.cache_clear()
+    try:
+        whole = global_payload()
+        some = global_payload(["rates"])
+        strip = global_payload(["oil", "metals", "fx", "crypto"])
+    finally:
+        get_settings.cache_clear()
+    assert set(whole["rails"]) == {"futures", "rates", "asia", "europe", "oil", "metals", "fx"}
+    quotes = [q for rows in whole["rails"].values() for q in rows]
+    assert all(q["price"] and q["change_pct"] is not None for q in quotes)
+    # a market that has closed for the day says so, and one that is trading is live
+    assert {q["live"] for q in whole["rails"]["asia"]} == {False}
+    assert all(q["live"] for q in whole["rails"]["oil"])
+    # the sessions rows sit around the pack's moment: the next open is ahead of it
+    now = clock.parse(json.loads(json.dumps(whole["as_of"])))
+    opens = [clock.parse(v["next_open"]) for v in whole["venues"] if v["next_open"]]
+    assert len(whole["venues"]) == 9 and opens and all(o > now for o in opens)
+    assert len(whole["curve"]["rows"]) == 5 and len(whole["fed_path"]["meetings"]) == 3
+    assert len(whole["crypto"]) == 3 and whole["scalars"]["fed_next_move_bp"] < 0
+    assert whole["notes"][0].startswith("Sample data")
+    # a section read carries only its own part
+    assert set(some["rails"]) == {"rates"} and [v["market"] for v in some["venues"]] == ["SIFMA"]
+    assert some["curve"] and some["fed_path"] and not some["crypto"]
+    assert set(strip["rails"]) == {"oil", "metals", "fx"}
+    assert len(strip["crypto"]) == 3 and not strip["venues"]
+    # the tab asks for exactly these reads, and its widget kinds are the ones the console draws
+    widgets = json.loads((root / "dashboards" / "global.json").read_text())["widgets"]
+    assert [w["kind"] for w in widgets] == ["ticker", "sessions", "railboard", "rates", "railstrip"]
+    tickers = next(w for w in widgets if w["kind"] == "ticker")["tickers"]
+    known = {q["symbol"] for rows in whole["rails"].values() for q in rows}
+    assert set(tickers) <= known

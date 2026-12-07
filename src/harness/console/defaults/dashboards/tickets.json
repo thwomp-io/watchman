@@ -28,8 +28,8 @@
     },
     {
       "id": "orders",
-      "title": "Resting GTC orders",
-      "kind": "table",
+      "title": "Resting orders · distance to each limit",
+      "kind": "orderbars",
       "source": {
         "type": "command",
         "cmd": "uv",
@@ -51,14 +51,7 @@
       "title_path": null,
       "symbols": [],
       "symbols_from": null,
-      "columns": [
-        "symbol",
-        "side",
-        "qty",
-        "limit",
-        "price",
-        "distance_pct"
-      ],
+      "columns": [],
       "tickers": [],
       "rows": 1,
       "layout": null
@@ -95,8 +88,8 @@
     },
     {
       "id": "positions",
-      "title": "Positions",
-      "kind": "table",
+      "title": "The book · size = value, color = gain against cost",
+      "kind": "dayboard",
       "source": {
         "type": "command",
         "cmd": "uv",
@@ -104,29 +97,27 @@
           "run",
           "hn",
           "finance",
-          "positions",
+          "daygl",
           "--json"
         ],
         "cwd": "."
       },
       "refresh": "market10m",
-      "span": 2,
-      "value_path": "positions",
+      "span": 4,
+      "value_path": null,
       "prefix": null,
       "suffix": null,
       "signed": null,
       "title_path": null,
       "symbols": [],
       "symbols_from": null,
-      "columns": [
-        "symbol",
-        "market_value",
-        "day_change_pct",
-        "unrealized_gl_pct"
-      ],
+      "columns": [],
       "tickers": [],
       "rows": 1,
-      "layout": null
+      "layout": null,
+      "options": {
+        "map": "total"
+      }
     }
   ]
 }

@@ -1,0 +1,201 @@
+{
+  "lane": "global",
+  "title": "Global",
+  "group": "Finance",
+  "owner": "default",
+  "widgets": [
+    {
+      "id": "ticker",
+      "title": "Ticker — levels now",
+      "kind": "ticker",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "global",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "market10m",
+      "span": 4,
+      "value_path": null,
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [],
+      "tickers": [
+        "ES=F",
+        "NQ=F",
+        "CL=F",
+        "BZ=F",
+        "GC=F",
+        "HG=F",
+        "^TNX",
+        "^TYX",
+        "DX-Y.NYB",
+        "USDJPY=X",
+        "^VIX"
+      ],
+      "rows": 1,
+      "layout": null
+    },
+    {
+      "id": "sessions",
+      "title": "Sessions — what is open, and what opens next",
+      "kind": "sessions",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "global",
+          "--section",
+          "futures",
+          "--section",
+          "asia",
+          "--section",
+          "europe",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local30m",
+      "span": 4,
+      "value_path": "venues",
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [],
+      "tickers": [],
+      "rows": 1,
+      "layout": null
+    },
+    {
+      "id": "regions",
+      "title": "US futures · Asia · Europe",
+      "kind": "railboard",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "global",
+          "--section",
+          "futures",
+          "--section",
+          "asia",
+          "--section",
+          "europe",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local30m",
+      "span": 4,
+      "value_path": null,
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [
+        "futures",
+        "asia",
+        "europe"
+      ],
+      "tickers": [],
+      "rows": 1,
+      "layout": null
+    },
+    {
+      "id": "rates",
+      "title": "Rates — the curve, the spreads, the priced Fed path",
+      "kind": "rates",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "global",
+          "--section",
+          "rates",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local30m",
+      "span": 4,
+      "value_path": null,
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [],
+      "tickers": [],
+      "rows": 1,
+      "layout": null
+    },
+    {
+      "id": "commodities",
+      "title": "Oil · metals · FX · crypto",
+      "kind": "railstrip",
+      "source": {
+        "type": "command",
+        "cmd": "uv",
+        "args": [
+          "run",
+          "hn",
+          "finance",
+          "global",
+          "--section",
+          "oil",
+          "--section",
+          "metals",
+          "--section",
+          "fx",
+          "--section",
+          "crypto",
+          "--json"
+        ],
+        "cwd": "."
+      },
+      "refresh": "local30m",
+      "span": 4,
+      "value_path": null,
+      "prefix": null,
+      "suffix": null,
+      "signed": null,
+      "title_path": null,
+      "symbols": [],
+      "symbols_from": null,
+      "columns": [
+        "oil",
+        "metals",
+        "fx",
+        "crypto"
+      ],
+      "tickers": [],
+      "rows": 1,
+      "layout": null
+    }
+  ]
+}

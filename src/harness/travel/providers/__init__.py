@@ -23,6 +23,7 @@ from harness.travel.providers.base import (
 from harness.travel.providers.open_meteo_provider import build_open_meteo_provider
 from harness.travel.providers.serpapi_hotels_provider import build_serpapi_hotel_provider
 from harness.travel.providers.serpapi_provider import build_serpapi_provider
+from harness.travel.providers.static_event_provider import StaticEventProvider
 from harness.travel.providers.static_weather_provider import StaticWeatherProvider
 from harness.travel.providers.ticketmaster_provider import build_ticketmaster_provider
 from harness.travel.providers.trip_prep_provider import TripPrepProvider, build_trip_prep_provider
@@ -132,7 +133,11 @@ def get_event_provider(
     name: str = "ticketmaster", *, settings: Settings | None = None
 ) -> EventProvider:
     # ticketmaster = the dynamic-events layer (free Discovery tier; Consumer Key from .env).
+    # A pack that carries travel/events.json reads that fixture instead (offline, see the module).
     settings = settings or get_settings()
+    fixture = settings.pack_file("travel", "events.json")
+    if fixture is not None and fixture.is_file():
+        return StaticEventProvider(fixture)
     if name == "ticketmaster":
         return build_ticketmaster_provider(settings.ticketmaster_key)
     raise ProviderError(f"unknown event provider: {name!r}")

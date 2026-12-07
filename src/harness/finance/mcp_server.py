@@ -49,7 +49,7 @@ def finance_quote(symbols: list[str], feed: str = "iex") -> list[dict[str, Any]]
 
 
 @mcp.tool()
-def finance_market(feed: str = "iex") -> dict[str, Any]:
+def finance_market(feed: str = "iex", trend: int = 0) -> dict[str, Any]:
     """Bird's-eye, point-in-time market read — indices + breadth, the 11 SPDR sectors, semis, and
     Mag7 dispersion (one Alpaca snapshots call). Returns grouped quotes (indices/sectors/semis/
     megacap), leaders/laggards, and deterministic breadth facts (sectors advancing/declining,
@@ -57,8 +57,9 @@ def finance_market(feed: str = "iex") -> dict[str, Any]:
     risk-on/off verdict — that interpretation is the agent's 'take'. Once the regular session is over
     (after the bell, overnight, pre-market, weekends) every row is that session's OFFICIAL CLOSE
     against the close before it, and `price_basis` reads "close YYYY-MM-DD"; it is "" while the
-    session is live. READ-ONLY."""
-    return _svc(feed).market().model_dump()
+    session is live. `trend=N` adds to each index and semiconductor row a `trend`: its last N daily
+    closes and its distance from its highest close of the past year. READ-ONLY."""
+    return _svc(feed).market(trend=max(0, min(int(trend), 252))).model_dump()
 
 
 @mcp.tool()
@@ -182,7 +183,9 @@ def finance_daygl(feed: str = "iex", after_hours: bool = False) -> dict[str, Any
     """Full-book intraday day G/L in one number, decomposed by valuation basis: live-quoted
     positions EXACT (cross-brokerage) + non-intraday funds ESTIMATED via the fund-proxy day% ×
     last-known NAV value + static balances flat by definition. The est sleeve is directional
-    (partial proxy coverage — see est_coverage_pct); NAV truth arrives at the EOD sync.
+    (partial proxy coverage — see est_coverage_pct); NAV truth arrives at the EOD sync. `positions`
+    lists every priced position's dollars for the day (largest loss first) and `groups` sums them by
+    the reader's configured exposure groups and defensive roster.
     `after_hours=True` (outside the regular session only): the quoted sleeve at its latest
     extended-hours trades vs the last regular close, per row + total — a thin-print estimate of the
     next open, not a forecast; rows with no extended-hours trade are excluded and listed. READ-ONLY

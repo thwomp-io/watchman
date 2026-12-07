@@ -219,8 +219,10 @@ describe("Dashboard Studio — unlock, migration, save (checkpoint C)", () => {
       expect(saved.owner).toBe("user");
       expect(saved.widgets.every((w: Widget) => !!w.layout)).toBe(true);
     });
-    // and the toggle reads EDITING, once the state set after the save has rendered
-    expect(await screen.findByRole("button", { name: /EDITING/ })).toBeInTheDocument();
+    // and the toggle reads EDITING, once the state set after the save has rendered. A role query
+    // walks the whole tree, and with the suite's other files running beside it the default one-second
+    // wait has run out before the render landed: the wait is for the render, so it gets room.
+    expect(await screen.findByRole("button", { name: /EDITING/ }, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("the unlock toggle is hidden while a pack is active (transient dashboards)", async () => {

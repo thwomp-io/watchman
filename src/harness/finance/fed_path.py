@@ -216,9 +216,13 @@ def fed_path(count: int = 3, *, today: date | None = None) -> FedPath:
     """The path from live contract prices and the Fed's own meeting calendar. Never raises: a source
     that fails, a stale contract or an unsolvable month is a note on the result."""
     from harness.errors import ProviderError
+    from harness.finance import global_fixture
     from harness.finance.calendar import fomc_decision_dates
     from harness.finance.providers.global_provider import NO_PRINT_LABEL, fetch_global_quotes
 
+    sample = global_fixture.load()
+    if sample is not None:  # a pack's made-up path for its own moment
+        return global_fixture.fed_path(sample)
     if clock.pinned() is not None:
         return FedPath(notes=["the fed path is a live read and is not shown under a pinned clock"])
     today = today or clock.today()
