@@ -7,7 +7,7 @@ dependencies = [
     "serpapi",
     # <2: mcp 2.x renamed FastMCP (every mcp_server.py imports it). `uv tool install` resolves from
     # this list, not uv.lock, so the ceiling has to live here for the installed harness-mcp too.
-    "mcp[cli]>=1.30,<2",
+    "mcp[cli]>=2.4.0,<3",
     # The same reasoning for every library the whole CLI is built on: a release that changes its API
     # breaks every verb, so the next breaking line is excluded and moving past it is a deliberate
     # change. Typer is pre-1.0 (its minors break; PackGroup subclasses TyperGroup).
