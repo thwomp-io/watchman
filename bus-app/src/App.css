@@ -1547,6 +1547,7 @@ a.viz-tip-link { text-decoration: none; box-sizing: border-box; }
 .dash-grid .viz-hint { position: absolute; bottom: 3px; left: 12px; margin: 0; z-index: 1; }
 /* the calendar canvas flows its own legend+hint (the absolute dash-grid hint collided with the
    legend row); keep them stacked in-flow at the canvas bottom */
+.dash-grid .viz-canvas.cal-canvas { padding: 8px 11px 11px; }
 .dash-grid .cal-canvas .viz-hint { position: static; margin: 0; text-align: left; }
 /* Donut tile: fixed height + donut and legend SIDE-BY-SIDE so the round chart uses the wide span-2
    tile (instead of a small square with whitespace). */
@@ -1556,6 +1557,9 @@ a.viz-tip-link { text-decoration: none; box-sizing: border-box; }
 .dash-grid .viz-legend { margin: 0; flex-direction: column; flex-wrap: nowrap; }
 .dash-grid .donut-bank .viz-svg { max-height: 300px; }
 .dash-grid .donut-hint { display: none; }
+/* Every panel's content sits in from the border by the header's own inset. `:where` keeps this at zero
+   specificity, so a kind that sets its own padding (a map to the edge, a table) simply wins. */
+:where(.widget) > :where(:not(header)) { box-sizing: border-box; padding: 8px 11px 11px; }
 .widget > header { display: flex; align-items: center; gap: 9px; padding: 8px 11px;
                    border-bottom: var(--hairline); }
 .widget-title { font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em;
@@ -2551,7 +2555,7 @@ a.viz-tip-link { text-decoration: none; box-sizing: border-box; }
   height: 18px; width: 100%; background: none; border: 0; padding: 0; text-align: left; color: var(--ink);
   cursor: pointer; font: inherit;
 }
-.ladder-rung-bar {
+.ladder-rung .ladder-rung-bar {
   display: block; height: 12px; border-radius: 2px; background: var(--rarity, var(--ink-dim));
   opacity: 0.85; flex: none; transition: width 120ms ease;
 }
@@ -3102,7 +3106,7 @@ button.picker-tile:hover:not(:disabled), button.picker-tile:focus-visible { bord
 /* ── Planning: on the calendar ────────────────────────────────────────────────
    One card per live trip/visit (cover · kind/status/decision chips · name · window · who) with the
    countdown on the right; a compact "someday" group closes the row. Cards reuse .picker-cover. */
-.cal-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; padding: 2px 0 4px; }
+.cal-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .cal-card {
   display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; text-align: left;
   padding: 0; overflow: hidden; cursor: pointer; font: inherit; color: var(--ink);
@@ -3143,7 +3147,7 @@ button.cal-card:hover:not(:disabled), button.cal-card:focus-visible { border-col
 
 /* ── Planning: the open decision ──────────────────────────────────────────────
    The radar at a readable size beside its ranked list; a row's hover brings its trace forward. */
-.decision { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px 6px; }
+.decision { display: flex; flex-direction: column; gap: 6px; }
 .decision-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .decision-head strong { font-size: 15px; color: var(--ink-strong); }
 .decision-head span { font-size: 11.5px; color: var(--ink-dim); }
@@ -3314,7 +3318,7 @@ button.band-foot:hover:not(:disabled) { color: var(--ink); border-color: rgba(va
 .pool-openings:hover, .pool-openings:focus-visible { background: var(--amber-dim); }
 
 /* ── Career ▸ Campaign: in-flight cards + the calendar ─────────────────────────────────────────── */
-.campaign { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 6px; }
+.campaign { display: flex; flex-direction: column; gap: 6px; }
 .camp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .camp-card {
   display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 9px 11px 10px; font: inherit;
@@ -3360,7 +3364,7 @@ button.camp-card:hover:not(:disabled), button.camp-card:focus-visible { border-c
 .viz-visit-schedule .vsched-grid { min-width: 0; }
 
 /* ————— the defensive view: a defensive roster scored on bad days ————— */
-.dash-grid > .widget.kind-defensive { min-height: 620px; }
+.dash-grid > .widget.kind-defensive { min-height: 700px; }
 .defensive { display: flex; flex-direction: column; gap: 8px; padding: 6px 10px 10px; height: 100%; min-height: 0; }
 .defensive-rules { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11px; color: var(--ink-dim); }
 .defensive-rules b { color: var(--ink); font-weight: 600; }
@@ -3434,6 +3438,48 @@ button.camp-card:hover:not(:disabled), button.camp-card:focus-visible { border-c
 .defensive-sleeve .grade-mixed, .defensive-sleeve .grade-mixed b { color: var(--defensive-mixed); }
 .defensive-sleeve .grade-weak, .defensive-sleeve .grade-weak b { color: var(--defensive-weak); }
 
+/* the criteria table: no score and no row color; each cell carries its own reading (the record's tone) */
+.defensive .dim { color: var(--ink-faint); }
+.defensive-sleeves { display: flex; flex-wrap: wrap; gap: 6px 36px; padding: 2px 0 4px; }
+.defensive-sleeve-stat { font-size: 12px; color: var(--ink); }
+.defensive-sleeve-stat b { font-size: 18px; color: var(--ink-strong); }
+.defensive-sleeve-stat .dim { font-size: 10.5px; margin-top: 2px; }
+.defensive-criteria tbody th { white-space: nowrap; }
+.defensive-company { margin-left: 10px; font-weight: 400; color: var(--ink); }
+.defensive-criteria td, .defensive-criteria thead th { text-align: left; }
+.defensive-criteria .num { text-align: right; }
+.defensive-criteria thead th { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim);
+                               font-weight: 600; white-space: normal; vertical-align: bottom; min-width: 64px; }
+.defensive-earnings { white-space: normal !important; min-width: 130px; max-width: 170px; }
+.defensive-unread { color: var(--ink-faint); font-style: italic; }
+.tone-good { color: var(--pos); }
+.tone-watch { color: var(--sig-warn); }
+.tone-bad { color: var(--neg); }
+.tone-neutral { color: var(--ink-dim); }
+.defensive-fall { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.defensive-fall i { display: inline-block; height: 7px; max-width: 64px; min-width: 2px; flex: none;
+                    width: 0; border-radius: 2px; background: color-mix(in srgb, var(--neg) 55%, transparent); }
+.defensive-fall span { min-width: 38px; text-align: right; }
+.defensive-range { display: flex; flex-direction: column; gap: 2px; min-width: 150px; }
+.defensive-range-track { position: relative; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink-faint) 22%, transparent); }
+.defensive-range-band { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: color-mix(in srgb, var(--ink-dim) 45%, transparent); }
+.defensive-range-now { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--ink-strong); }
+.defensive-range-caption { font-size: 10.5px; color: var(--ink-dim); }
+.defensive-verdict.unclear { display: block; margin: 1px 0 0; font-size: 9.5px; color: var(--ink-faint); }
+/* the final check: the bad-day table, closed until asked for */
+.defensive-check { border-top: 1px solid var(--etch); padding-top: 8px; }
+.defensive-check > summary { cursor: pointer; font-size: 12px; color: var(--ink); display: flex; flex-wrap: wrap; gap: 4px 12px;
+                             align-items: baseline; list-style-position: outside; }
+.defensive-check > summary b { color: var(--ink-strong); }
+.defensive-check[open] > summary { margin-bottom: 8px; }
+.defensive-check-body { display: flex; flex-direction: column; gap: 8px; }
+.defensive-check-body .defensive-scroll { flex: none; max-height: 520px; }
+/* phone: the name column stays put while the cells scroll under it */
+@media (max-width: 600px) {
+  .defensive-criteria tbody th { position: sticky; left: 0; z-index: 1; background: var(--panel-translucent); backdrop-filter: blur(4px); }
+  .defensive-company { display: none; }
+}
+
 /* a dashboard's views: a segmented toggle between the sub-tab row and the widgets */
 /* flex: none — the strip sits in the page's flex column above a grid taller than the window, which
    otherwise squeezes it to a hairline; align-self keeps it the width of its two buttons */
@@ -3484,7 +3530,7 @@ button.camp-card:hover:not(:disabled), button.camp-card:focus-visible { border-c
 .day-group b.pos { color: var(--pos); } .day-group b.neg { color: var(--neg); }
 .day-group em { font-style: normal; color: var(--ink-faint); }
 .day-group.total { border-left-color: var(--amber); }
-.day-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; flex: 1; min-height: 0; }
+.day-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; flex: 1; min-height: 0; }
 .day-bars { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-height: 0; overflow-y: auto; }
 .day-bar-row { display: grid; grid-template-columns: 4px 52px minmax(40px, 1fr) 62px 70px; align-items: center; gap: 6px; font: 11px var(--mono); flex: 1; min-height: 15px; max-height: 26px; }
 .day-chip { align-self: stretch; }
@@ -3502,8 +3548,13 @@ button.camp-card:hover:not(:disabled), button.camp-card:focus-visible { border-c
 .book-tile { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; overflow: hidden; font: 10px var(--mono); color: var(--ink); }
 .book-tile b { font-size: 12px; }
 .dash-grid > .widget.kind-dayboard { min-height: 380px; }
+/* the ladders: a head, the live price and at least two rungs per column */
+.dash-grid > .widget:has(.ladder-bank) { min-height: 235px; }
+.ladder-rung-row, .ladder-price-strip, .ladder-head { flex: none; }
+/* two orders in full: the row above a taller neighbor would otherwise give up its height */
+.dash-grid > .widget.kind-orderbars { min-height: 118px; }
 @media (max-width: 760px) {
-  .day-split { grid-template-columns: 1fr; }
+  .day-split { grid-template-columns: 1fr; grid-template-rows: auto; }
   .book-map { min-height: 220px; }
   .day-bar-row { grid-template-columns: 4px 46px minmax(30px, 1fr) 56px 62px; font-size: 10px; }
 }

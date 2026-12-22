@@ -11,19 +11,19 @@ defaults), detection lives here, and a model only narrates the result.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any, Protocol, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from harness import clock
 from harness.finance import calendar as macro_calendar
 from harness.finance import fed
 from harness.finance.models import Quote
 from harness.finance.providers.base import ProviderError
-from harness.finance.watch import WatchDigest
+from harness.finance.watch import WatchDigest, mark_reported
 
 if TYPE_CHECKING:
     from harness.finance.calendar import Calendar
@@ -72,6 +72,14 @@ class PulseReport(BaseModel):
     # Housekeeping worth recording and never worth interrupting for (a banked name has reported):
     # published to the bus as info, and a run with only notices is still quiet.
     notices: list[PulseFlag] = Field(default_factory=list)
+    _consume: list[Callable[[], None]] = PrivateAttr(default_factory=list)
+
+    def reported(self) -> None:
+        """Consume what this report announced (headlines, bank notices), so the next run leaves it out.
+        The caller says so only once the report has reached someone: a run that fails before then, or
+        whose publish fails, offers the same things again."""
+        while self._consume:
+            self._consume.pop(0)()
 
 
 @dataclass(frozen=True)
@@ -108,7 +116,11 @@ class _Dated(Protocol):
 
 
 def pulse(svc: FinanceService, *, mark_seen: bool = True) -> PulseReport:
-    digest = svc.watch(mark_seen=mark_seen)
+    """One pass. With `mark_seen`, call the report's `reported()` once it has been delivered."""
+    digest = svc.watch(mark_seen=False)
+    consume: list[Callable[[], None]] = []
+    if mark_seen:
+        consume.append(lambda: mark_reported([*(digest.fresh_news or []), *digest.filtered_news]))
     seed = svc.reader.read_portfolio()
     th = Thresholds.from_config(seed.pulse_thresholds)
     today = clock.today()
@@ -143,10 +155,12 @@ def pulse(svc: FinanceService, *, mark_seen: bool = True) -> PulseReport:
         flags += _lot_flips(vesting, vesting_price, th.lot_flip_pct)
     flags += _tlh_window(digest, vesting.symbol if vesting else None)
 
-    return PulseReport(
+    report = PulseReport(
         as_of=digest.as_of, quiet=not flags, flags=flags, orders=orders,
-        indexes=indexes, digest=digest, notices=_bank_notices(refresh=mark_seen),
+        indexes=indexes, digest=digest, notices=_bank_notices(refresh=mark_seen, consume=consume),
     )
+    report._consume = consume
+    return report
 
 
 # --- inputs ----------------------------------------------------------------------------------------
@@ -185,12 +199,13 @@ def open_orders(svc: FinanceService, seed: PortfolioSeed) -> list[OpenOrderStatu
 BANK_CHECKS_PER_RUN = 60  # EDGAR lookups one run may spend on the bank; the rest wait their turn
 
 
-def _bank_notices(*, refresh: bool) -> list[PulseFlag]:
+def _bank_notices(*, refresh: bool, consume: list[Callable[[], None]] | None = None) -> list[PulseFlag]:
     """One notice per banked name whose company has reported since its entry was written, once per
     filing: the projections bank's refresh queue filling up as prints land.
 
     A run that does not mark what it saw (`refresh` false) neither asks EDGAR nor consumes the
-    notice. No bank, or EDGAR down, is no notices."""
+    notice. With `consume`, a notice is marked announced by the function added there instead of here.
+    No bank, or EDGAR down, is no notices."""
     from harness.finance import bank
     from harness.finance.config.settings import get_settings
     from harness.finance.projections import load_params
@@ -205,8 +220,14 @@ def _bank_notices(*, refresh: bool) -> list[PulseFlag]:
             _bank_ranges(params)
         else:
             state = bank.BankFilings.load()
+        before = {symbol: check.announced for symbol, check in state.names.items()}
         fresh = bank.newly_overtaken(params, state, mark=refresh)
         if refresh:
+            announced = {p.symbol: filing.accession for p, filing in fresh}
+            if consume is not None and announced:
+                for symbol in announced:
+                    state.names[symbol].announced = before[symbol]
+                consume.append(lambda: _mark_announced(announced))
             state.save()
     except Exception:  # noqa: BLE001 — bank upkeep must not end a scheduled run
         return []
@@ -215,6 +236,16 @@ def _bank_notices(*, refresh: bool) -> list[PulseFlag]:
         message=f"{p.symbol} reported ({filing.form} filed {filing.filed}); its bank entry is as of "
                 f"{p.as_of.isoformat()} — queued for a refresh (hn finance bank queue)",
     ) for p, filing in fresh]
+
+
+def _mark_announced(accessions: dict[str, str]) -> None:
+    from harness.finance import bank
+
+    state = bank.BankFilings.load()
+    for symbol, accession in accessions.items():
+        if symbol in state.names:
+            state.names[symbol].announced = accession
+    state.save()
 
 
 def _bank_ranges(params: list[Any]) -> None:

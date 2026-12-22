@@ -658,19 +658,6 @@ def test_spawn_cache_key_carries_the_active_pack(client: TestClient, tmp_path: P
     assert key_a[:-1] == key_b[:-1] == key_none[:-1]  # only the pack segment differs
 
 
-def test_private_seam_lanes_pass_the_spawn_allowlist(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """A lane mounted by harness.private (the personal branch) is spawnable through the door without
-    editing the public allowlist; an unmounted lane still 400s."""
-    from harness import cli
-    from harness.console import api
-
-    monkeypatch.setattr(cli, "PRIVATE_LANES", ["bespoke"])
-    api._validate_tool("uv", ["run", "hn", "bespoke", "list", "--json"])
-    with pytest.raises(api.CommandError, match="not allowlisted"):
-        api._validate_tool("uv", ["run", "hn", "stranger", "list"])
-
-
-
 def test_article_card_fetches_only_the_events_own_link(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -140,6 +140,10 @@ The web console is **read-only by default**. The RPC door serves the console's r
 events read. Switching packs, saving dashboards and running producers answer 403 unless the serve
 enables them.
 
+A dashboard names its commands in JSON, so the door does not take its word: it runs only the reading verbs
+listed in `console/verbs.py`, refuses the flags that write, and checks a dashboard before saving it as well
+as when it runs. A widget over a command that is not listed gets an error naming it.
+
 A fresh machine gets the full console: the engine ships the built-in dashboards and seeds any missing
 tab into `~/.config/harness/dashboards/` on first load. A file there overrides its default.
 

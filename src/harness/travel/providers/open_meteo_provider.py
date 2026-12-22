@@ -2,12 +2,20 @@
 
 The harness's weather *sense*: a live daily forecast for a window, so recommendations reason about
 the *actual* conditions on the trip dates rather than climate-averages alone (an average is a prior,
-never a write-off). Two keyless endpoints:
+never a write-off). Three keyless endpoints:
   - geocoding-api.open-meteo.com/v1/search  → city name → lat/lon
   - api.open-meteo.com/v1/forecast          → daily forecast for lat/lon over a date window
+  - archive-api.open-meteo.com/v1/archive   → past daily weather for lat/lon
 
-Forecast horizon is ~16 days ahead; windows beyond that raise ProviderError (the climate-normals
-fallback is a documented fast-follow). Read-only.
+Forecast horizon is ~16 days ahead; windows beyond that raise ProviderError here, and a caller that can
+use past years instead reads `daily_history`. Read-only.
+
+The archive's `elevation` is the ground height at the exact point, and temperatures are already adjusted
+to it; precipitation and snowfall are not (verified 2026-12-13: the Grand Canyon rim at 2,094 m and the
+river at 785 m read 16°F apart on one day, and forcing a height at one point moved only temperature).
+It is a weather model's record, not a station's. Against NOAA station records for the same days of
+2016-2025 (checked 2026-12-13), highs read 2-6°F cool at Phoenix and the Grand Canyon, and the
+canyon rim's lows 6-9°F warm. Good for comparing dates; several degrees off as a number to pack for.
 """
 
 from __future__ import annotations
@@ -17,11 +25,21 @@ from datetime import date
 import httpx
 
 from harness._http import get_with_retry
-from harness.travel.models import CurrentConditions, DailyWeather, GeoLocation, HourlyWeather
+from harness.cache import ResponseCache
+from harness.paths import cache_file
+from harness.travel.models import (
+    CurrentConditions,
+    DailyWeather,
+    GeoLocation,
+    HourlyWeather,
+    WeatherHistory,
+)
 from harness.travel.providers.base import ProviderError
 from harness.travel.providers.geocoding import geocode as _geocode
 
 _FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+_HISTORY_TTL_S = 180 * 86400  # past years do not change; this only bounds a correction at the source
 
 # Daily fields requested (parallel columnar arrays in the response).
 # precipitation_hours + snowfall_sum ride the same call (free) — the conditions-watch wet_day
@@ -112,7 +130,7 @@ class OpenMeteoWeatherProvider:
             reason = _extract_reason(e)
             raise ProviderError(
                 f"Open-Meteo forecast failed ({start_date}→{end_date}): {reason or e}. "
-                "Note: the forecast horizon is ~16 days; longer-range needs climate normals (planned)."
+                "Note: the forecast reaches ~16 days ahead; `hn travel typical` reads past years."
             ) from e
         except ValueError as e:
             raise ProviderError(f"Open-Meteo returned non-JSON: {e}") from e
@@ -156,6 +174,51 @@ class OpenMeteoWeatherProvider:
                 )
             )
         return days, str(payload.get("timezone") or "")
+
+    def daily_history(
+        self, latitude: float, longitude: float, start_date: date, end_date: date
+    ) -> WeatherHistory:
+        """Past daily weather in °F and inches. Kept on disk: the range is whole past years, so a second
+        window for the same place costs no request."""
+        params: dict[str, str | int] = {
+            "latitude": str(round(latitude, 4)),
+            "longitude": str(round(longitude, 4)),
+            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum",
+            "timezone": "auto",
+            "temperature_unit": "fahrenheit",
+            "precipitation_unit": "inch",
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+        }
+
+        def ask(p: dict[str, str | int]) -> dict[str, object]:
+            try:
+                resp = get_with_retry(_ARCHIVE_URL, params=p, client=self._client, timeout=self._timeout)
+                body = resp.json()
+            except httpx.HTTPError as e:
+                raise ProviderError(f"Open-Meteo archive failed: {_extract_reason(e) or e}") from e
+            except ValueError as e:
+                raise ProviderError(f"Open-Meteo archive returned non-JSON: {e}") from e
+            return dict(body) if isinstance(body, dict) else {}
+
+        cache = ResponseCache(cache_file("weather-history"), _HISTORY_TTL_S)
+        payload, _ = cache.fetch(params, ask, keep=lambda p: bool((p.get("daily") or {}).get("time")))
+        daily = payload.get("daily") or {}
+        highs, lows = daily.get("temperature_2m_max") or [], daily.get("temperature_2m_min") or []
+        wet, snow = daily.get("precipitation_sum") or [], daily.get("snowfall_sum") or []
+        height = payload.get("elevation")
+        return WeatherHistory(
+            days=[
+                DailyWeather(
+                    date=day, weather_code=-1, condition="",
+                    temp_max=_at(highs, i), temp_min=_at(lows, i),
+                    precip_sum=_at(wet, i), snowfall_sum=_at(snow, i),
+                )
+                for i, day in enumerate(daily.get("time") or [])
+            ],
+            timezone=str(payload.get("timezone") or ""),
+            elevation_m=float(height) if isinstance(height, (int, float)) else None,
+        )
 
     def hourly_forecast(
         self,

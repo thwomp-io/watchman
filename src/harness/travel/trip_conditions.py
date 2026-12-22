@@ -20,11 +20,11 @@ from harness import clock
 from harness.travel.models import is_live
 from harness.travel.options import read_options
 from harness.travel.providers.base import ProviderError
+from harness.travel.typical import FORECAST_DAYS
 
 if TYPE_CHECKING:
     from harness.travel.service import TravelService
 
-FORECAST_DAYS = 16  # how far ahead the daily forecast reaches (today + 15)
 AIR_DAYS = 5  # the air-quality forecast is shorter
 LOOKAHEAD_DAYS = 60  # trips further out than this are left off the card
 MAX_PLACES = 4

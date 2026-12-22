@@ -1,0 +1,203 @@
+# FICTIONAL defensive-view records for the offline demo: every figure below is made up.
+# Format: harness/finance/defensive.py (Record). The view reads them through the pack's
+# config, finance.global_settings.defensive.records.
+version: 1
+records:
+- symbol: JNJ
+  kind: Health care
+  sleeve: defensive
+  earnings:
+    text: Fell once, −14% in 2023
+    tone: watch
+  net_debt_ebitda: 0.6
+  dividend_cover:
+    pct: 55
+    tone: good
+  eps_basis:
+    value: 9.83
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 14.5
+  - 17.5
+  as_of: '2026-08-20'
+- symbol: PG
+  kind: Household goods
+  sleeve: defensive
+  earnings:
+    text: Never fell
+    tone: good
+  net_debt_ebitda: 1.2
+  dividend_cover:
+    pct: 62
+    tone: good
+  eps_basis:
+    value: 7.08
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 21.0
+  - 27.5
+  as_of: '2026-08-20'
+- symbol: KO
+  kind: Food and drink
+  sleeve: defensive
+  earnings:
+    text: Fell once, −6% in 2020
+    tone: watch
+  net_debt_ebitda: 2.1
+  dividend_cover:
+    pct: 74
+    tone: good
+  eps_basis:
+    value: 2.79
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 21.5
+  - 27.0
+  as_of: '2026-08-20'
+- symbol: PEP
+  kind: Food and drink
+  sleeve: defensive
+  earnings:
+    text: Never fell
+    tone: good
+  net_debt_ebitda: 2.3
+  dividend_cover:
+    pct: 66
+    tone: good
+  eps_basis:
+    value: 5.47
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 20.0
+  - 26.5
+  as_of: '2026-08-20'
+- symbol: WMT
+  kind: Retail
+  sleeve: defensive
+  earnings:
+    text: Fell once, −4% in 2023
+    tone: watch
+  net_debt_ebitda: 1.0
+  dividend_cover:
+    pct: 35
+    tone: good
+  eps_basis:
+    value: 2.52
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 21.0
+  - 30.0
+  as_of: '2026-08-20'
+- symbol: MCD
+  kind: Restaurants
+  sleeve: defensive
+  earnings:
+    text: Fell once, −21% in 2020
+    tone: bad
+  net_debt_ebitda: 3.1
+  dividend_cover:
+    pct: 58
+    tone: good
+  eps_basis:
+    value: 9.84
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 22.0
+  - 28.0
+  as_of: '2026-08-20'
+- symbol: DUK
+  kind: Utilities
+  sleeve: defensive
+  earnings:
+    text: Fell once, −3% in 2021
+    tone: watch
+  net_debt_ebitda: 5.9
+  dividend_cover:
+    text: not covered
+    tone: bad
+  eps_basis:
+    value: 5.87
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 16.0
+  - 21.0
+  as_of: '2026-08-20'
+- symbol: SO
+  kind: Utilities
+  sleeve: defensive
+  earnings:
+    text: Never fell
+    tone: good
+  net_debt_ebitda: 5.4
+  dividend_cover:
+    text: not covered
+    tone: bad
+  eps_basis:
+    value: 2.94
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 16.5
+  - 21.5
+  as_of: '2026-08-20'
+- symbol: KMB
+  kind: Household goods
+  sleeve: defensive
+  earnings:
+    text: Fell twice, −9% in 2023
+    tone: watch
+  net_debt_ebitda: 2.4
+  dividend_cover:
+    pct: 71
+    tone: good
+  eps_basis:
+    value: 8.98
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 17.0
+  - 23.0
+  as_of: '2026-08-20'
+- symbol: O
+  kind: Real estate
+  sleeve: income
+  earnings:
+    text: Fell twice, −8% in 2023
+    tone: watch
+  net_debt_ebitda: 5.6
+  dividend_cover:
+    text: by payout rule
+    tone: neutral
+  eps_basis:
+    value: 4.34
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 12.0
+  - 18.0
+  as_of: '2026-08-20'
+- symbol: ABBV
+  kind: Health care
+  sleeve: defensive
+  earnings:
+    text: Fell twice, −29% in 2024
+    tone: bad
+  net_debt_ebitda: 2.9
+  dividend_cover:
+    pct: 64
+    tone: good
+  eps_basis:
+    value: 16.37
+    basis: adjusted
+    fiscal_year: 2025
+  own_range:
+  - 9.5
+  - 16.0
+  as_of: '2026-08-20'

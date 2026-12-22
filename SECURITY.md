@@ -22,7 +22,8 @@ Watchman is **read-only by default**, which is also its security posture:
   `hn bus serve`; it binds localhost unless you deliberately bind wider. Every `/api` route requires a
   bearer token (constant-time compare; auto-generated to a `0600` file), and the web console's RPC door
   mirrors only *read* commands — its sole write is marking notifications read, and any other write is
-  off unless the serve names it (`--writes`). The door runs only the engine's own commands. A value a
+  off unless the serve names it (`--writes`). The door runs only the reading
+  commands listed in `console/verbs.py`, without the flags that write, whatever a saved dashboard says. A value a
   viewer types into a dashboard control reaches a command only if the dashboard's config declares that
   parameter, and only after a check against its declared type and bounds. The token is
   defense-in-depth, not the perimeter: keep the transport private (mesh ACLs / VPN / TLS in front).
@@ -52,9 +53,11 @@ in the container image** (which is Python-only — the desktop GUI ships as nati
 - **`zbus_names` / `zvariant` / `zvariant_derive`** (Rust): the D-Bus stack under the notification and
   single-instance plugins, with no fixed release. Linux desktop builds only; it talks to the user's own
   session bus.
-- **`chrono`** (Rust) carries a RustSec *unmaintained* advisory with no fixed version. It appears in the
-  desktop shell's lockfile only as an optional dependency of `serde_with` that no feature enables, and is
-  not compiled into any build.
+
+One accepted advisory is in a package that does ship:
+
+- **`pillow`** (Python, GHSA-rr9w-vmjp-9cg9): a crash in `ImageMath`'s integer divide and modulo, with no
+  fixed version. Nothing here uses `ImageMath`, and a test keeps it that way.
 
 These are below the release gate (which fails only on *fixable* HIGH/CRITICAL) and are revisited as
 upstream fixes land.

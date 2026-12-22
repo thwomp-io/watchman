@@ -443,16 +443,35 @@ def get_weather(
     weather_code, temp_max, temp_min, precip_prob, precip_sum, precip_hours, snowfall_sum}]} —
     precip_hours is the wet-day DURATION + snowfall_sum the snow signal. Use REAL conditions on the
     trip dates instead of climate-averages (the corpus weather-weight is a prior, not a forecast).
-    Horizon is ~16 days; longer-range raises an error (climate-normals planned). Also returns what
+    The forecast reaches ~16 days. Dates past that are never in `days`: they come back as `typical`,
+    the same calendar days in the last ten years (average and range of high and low, % wet and snow
+    days, the ground height the temperatures are for). That is HISTORY: say so when you quote it.
+    Several places or windows to compare: `travel_typical`. Also returns what
     `hn travel weather --json` does: `rows` (the days as a person reads them), `lines` (the user's
     configured gust, heat, UV and wet-day alert bars) and `alerts` (each day that crosses one)."""
     from harness.travel.conditions import forecast_payload
 
     svc = _svc()
     fc = svc.get_weather(
-        city, date.fromisoformat(start_date), date.fromisoformat(end_date), fahrenheit=fahrenheit
+        city, date.fromisoformat(start_date), date.fromisoformat(end_date), fahrenheit=fahrenheit,
+        typical=True,
     )
     return forecast_payload(fc, svc.weights.conditions.thresholds)
+
+
+@mcp.tool()
+def travel_typical(city: list[str], window: list[str], celsius: bool = False) -> list[dict[str, Any]]:
+    """Typical conditions for several places over several windows, to choose between trip dates too far
+    out to forecast. `window` entries are "YYYY-MM-DD:YYYY-MM-DD". Returns one entry per city: {city,
+    location, windows:[{start, end, high_avg, high_min, high_max, low_avg, low_min, low_max,
+    wet_days_pct, snow_days_pct, elevation, first_year, last_year, days_sampled}], error}. HISTORY from
+    the last ten full years, never a forecast, and modeled rather than station readings: right for ranking
+    dates, several degrees off as a number. Temperatures are for `elevation`; rain and snow describe the
+    surrounding area. Check `location`: it is the place the name resolved to."""
+    from harness.travel.typical import parse_window
+
+    places = _svc().typical_conditions(city, [parse_window(w) for w in window], fahrenheit=not celsius)
+    return [p.model_dump() for p in places]
 
 
 @mcp.tool()

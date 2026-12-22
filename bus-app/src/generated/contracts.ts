@@ -147,6 +147,9 @@ est_coverage_pct: (number | null)
 est_day_gl: (number | null)
 exact_day_gl: number
 flat_value: number
+fund_basis: (string | null)
+fund_day_gl: (number | null)
+fund_title: string
 groups: DayGLGroup[]
 net_worth: number
 notes: string[]
@@ -172,6 +175,7 @@ value: number
  */
 export interface DayGLPosition {
 account: string
+basis: string
 day_gl: number
 day_pct: (number | null)
 group: string
@@ -185,6 +189,7 @@ total_gl_pct: (number | null)
  * One sleeve of the full-book day-G/L decomposition.
  */
 export interface DayGLRow {
+basis: string
 day_gl: (number | null)
 day_pct: (number | null)
 detail: string
@@ -655,6 +660,7 @@ branch: (string | null)
 claude_version: (string | null)
 context_max: (number | null)
 context_used: (number | null)
+conversation_id: (string | null)
 cost_usd: (number | null)
 cwd: (string | null)
 duration_ms: (number | null)

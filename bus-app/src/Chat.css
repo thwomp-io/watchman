@@ -111,3 +111,21 @@
   .chat-msg { max-width: 92%; }
   .chat-composer { padding: 6px 8px 8px; }
 }
+
+/* the console can't be reached: say so plainly, keep the message, offer to send it again */
+.chat-unreachable { display: flex; align-items: center; gap: 10px; margin: 0 12px 6px; padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--sig-warn) 45%, transparent); border-radius: 6px;
+  background: color-mix(in srgb, var(--sig-warn) 10%, transparent); font-size: 12.5px; color: var(--ink); }
+.chat-unreachable p { margin: 0; flex: 1; line-height: 1.4; }
+.chat-unreachable strong { color: var(--ink-strong); }
+.chat-unreachable button { flex: none; font: inherit; font-size: 12px; padding: 5px 12px; cursor: pointer;
+  color: var(--ink-strong); background: none; border: 1px solid var(--etch); border-radius: 4px; }
+.chat-unreachable.back { border-color: color-mix(in srgb, var(--pos) 45%, transparent);
+  background: color-mix(in srgb, var(--pos) 10%, transparent); }
+/* a handoff note carried into a new conversation */
+.chat-msg.chat-summary { align-self: center; align-items: stretch; max-width: 92%; width: 100%; }
+.chat-msg.chat-summary .chat-bubble { border: 1px dashed var(--etch); background: transparent; border-radius: 8px;
+  padding: 8px 12px; color: var(--ink); font-size: 13px; }
+.chat-msg.chat-summary .chat-time { display: none; }
+.chat-summary-label { display: block; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-dim); margin-bottom: 4px; }

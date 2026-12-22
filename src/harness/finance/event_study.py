@@ -46,6 +46,9 @@ def moves(
             if c is not None:
                 prev = c
         last = [c for d, c in closes if start < d <= end]
+        if last:
+            row.last_close = last[-1]
+            row.last_date = max(d for d, _ in closes if start < d <= end).isoformat()
         if first is not None and last and sessions and by_day.get(sessions[-1]) is not None:
             row.cumulative = _pct(last[-1], first)
         rows.append(row)

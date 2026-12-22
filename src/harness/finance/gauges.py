@@ -11,8 +11,8 @@ Determinism doctrine (same as `market.build_overview` / `correlate.build_correla
 gathers) — so the math is unit-testable with fixtures. The gauges are SENTIMENT THERMOMETERS, never
 advice: heavy put volume can be fear or longs buying insurance (the tape can't distinguish), so the
 interpretation stays the agent's narrative. Honest boundaries ride in the output notes: indicative
-(free) feed, IV coverage on illiquid strikes, and short interest — NOT available via Alpaca; the
-broker card / FINRA is the source for short % / days-to-cover.
+(free) feed, IV coverage on illiquid strikes, and short interest — NOT available via Alpaca;
+`hn finance shorts` (FINRA) is the source for short % / days-to-cover.
 """
 
 from __future__ import annotations
@@ -182,7 +182,7 @@ def build_gauges(
     if unparseable:
         notes.append(f"{unparseable} unparseable OCC symbol(s) skipped")
     notes.append(
-        "short interest / days-to-cover NOT available via Alpaca — the broker card / FINRA is the source"
+        "short interest / days-to-cover NOT available via Alpaca — `hn finance shorts` reads FINRA's"
     )
 
     return OptionGauges(

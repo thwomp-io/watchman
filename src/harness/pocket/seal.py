@@ -16,6 +16,10 @@ the live CLI before it was relied on:
 - deny rules for secret paths, absolute paths written `//abs/**` (a single leading `/` means
   "relative to the settings file" and silently misses), mirrored in the OS sandbox's `denyRead` so a
   shell `cat` is refused by the kernel, not only by the rule matcher.
+- `denyWrite` on everything the working directory and the added directories hold: the sandbox lets a
+  command write its working directory, and a reading command can carry a write flag (`git log
+  --output=FILE`). A rule that names the flag is only the first layer, since quoting can split the text
+  it matches.
 - the environment: `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` are stripped — `-p` bills an API key
   whenever one is present — and the lane's actor name is set for the bead tracker.
 
@@ -48,6 +52,7 @@ DENY_BASH = [
     "Bash(bd forget *)",
     "Bash(git push *)", "Bash(git commit *)", "Bash(git reset *)", "Bash(git checkout *)",
     "Bash(git rebase *)", "Bash(git merge *)", "Bash(git stash *)", "Bash(git tag *)",
+    "Bash(git * --output*)", "Bash(bd * --claim*)",  # write flags on commands that otherwise read
     "Bash(rm *)", "Bash(mv *)", "Bash(cp *)", "Bash(curl *)", "Bash(wget *)",
 ]
 
@@ -111,6 +116,16 @@ def deny_paths(cfg: PocketConfig) -> list[Path]:
     return seen
 
 
+def deny_write_paths(cfg: PocketConfig) -> list[Path]:
+    """Every entry of the readable roots, less cwd's `write_dirs`. Entries, not the roots themselves:
+    in the sandbox a write deny beats an allow nested inside it, so denying cwd whole would take the
+    bead database with it. Read when the runner starts, so an entry added later is covered from the
+    next start."""
+    keep = {cfg.cwd / name for name in cfg.write_dirs}
+    return [entry for root in (cfg.cwd, *cfg.add_dirs) if root.is_dir()
+            for entry in sorted(root.iterdir()) if entry not in keep]
+
+
 def settings_doc(cfg: PocketConfig) -> dict[str, Any]:
     """The runner's settings file — the only settings source the session loads."""
     paths = deny_paths(cfg)
@@ -128,7 +143,8 @@ def settings_doc(cfg: PocketConfig) -> dict[str, Any]:
         # a sandboxed command still has to match an allow rule — the sandbox is a floor, not a pass
         "autoAllowBashIfSandboxed": False,
         "allowUnsandboxedCommands": False,
-        "filesystem": {"denyRead": [str(p) for p in paths]},
+        "filesystem": {"denyRead": [str(p) for p in paths],
+                       "denyWrite": [str(p) for p in deny_write_paths(cfg)]},
         "network": {"allowedDomains": list(cfg.network_domains), "strictAllowlist": True},
     }
     return {"permissions": {"allow": allow, "deny": deny}, "sandbox": sandbox}
@@ -259,6 +275,8 @@ def verify_static(cfg: PocketConfig, cmd: list[str], doc: dict[str, Any], child_
     sb_missing = [str(p) for p in deny_paths(cfg)
                   if str(p) not in sandbox.get("filesystem", {}).get("denyRead", [])]
     rep.add("secret paths denied (sandbox)", not sb_missing, ", ".join(sb_missing))
+    writable = set(map(str, deny_write_paths(cfg))) - set(sandbox.get("filesystem", {}).get("denyWrite", []))
+    rep.add("readable roots write-denied (sandbox)", not writable, ", ".join(sorted(writable)))
     unsanctioned = [t for t in cfg.mcp_writes if t not in SANCTIONED_WRITES]
     rep.add("only sanctioned write tools", not unsanctioned, ", ".join(unsanctioned))
     allowed = set(doc.get("permissions", {}).get("allow", []))

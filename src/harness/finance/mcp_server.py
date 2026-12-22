@@ -519,7 +519,7 @@ def finance_gauges(symbol: str, event: str = "") -> dict[str, Any]:
     thresholds). SENTIMENT THERMOMETERS, never advice — heavy puts can be fear or longs buying
     insurance; the tape can't distinguish, so the interpretation stays the agent's. Honest
     boundaries in `notes`: indicative (free) options feed; IV missing on illiquid strikes (coverage
-    reported); short interest NOT available via Alpaca — broker card / FINRA is the source.
+    reported); short interest is not in this read: finance_shorts (FINRA) carries it.
     `event` (YYYY-MM-DD) adds `event_move`: the at-the-money straddle on the first expiry on or after
     that date as a percent of the price, with the strike, both mids and the quote width. It is what
     the market has priced for the whole window, a yardstick for a reaction, never a forecast.
@@ -589,18 +589,47 @@ def finance_bank_queue(refresh: bool = False) -> dict[str, Any]:
 
 
 @mcp.tool()
+def finance_shorts(symbols: list[str], since: str | None = None, days: int = 5,
+                   groups: dict[str, list[str]] | None = None, refresh: bool = False) -> dict[str, Any]:
+    """FINRA short interest and daily short-sale volume per symbol: are shorts adding or covering?
+    Per symbol: the newest settlement's short shares, change vs the prior settlement and (with
+    `since`, YYYY-MM-DD) vs the last settlement on or before that date, days to cover (1.00 is
+    FINRA's floor, read "1 day or less"), short interest as a percent of shares outstanding (EDGAR
+    cover count; blank with the reason when missing or predating a split), FINRA's publication date,
+    the history in the range, and the last `days` of short-sale volume as a share of total volume
+    (includes market making; not short interest). `schedule` gives the newest settlement's age and
+    the next publication date from FINRA's own schedule. A split FINRA flags blanks the change across
+    it. `groups` ({name: [symbols]}) adds group medians. A symbol FINRA does not carry is "not
+    reported". Keyless, paced, stored; `refresh` asks FINRA again. READ-ONLY."""
+    from datetime import date as _date
+
+    from harness.finance import shorts as sh
+
+    if getattr(_svc()._provider(), "name", "") == "static":
+        return {"available": False, "reason": "short interest is not part of the sample data", "symbols": []}
+    return sh.build_view(symbols, since=_date.fromisoformat(since) if since else None, days=days,
+                         groups=groups, refresh=refresh)
+
+
+@mcp.tool()
 def finance_defensive(rules: list[str] | None = None, sessions: int = 0,
                     pass_line: float | None = None, end: str | None = None) -> dict[str, Any]:
-    """The defensive view: the configured defensive roster scored on bad days, from daily closes.
-    A day-set is every session in the window on which a rule's symbol closed at or below its
-    threshold (defaults ai=SOXX:-4, rates=TLT:-1, software=IGV:-3 over 251 sessions; pass `rules`
-    as key=SYMBOL:PCT strings to replace or add). Per name: the average close-to-close move on each
-    day-set with pass or fail, correlation to the first rule's symbol, annualized volatility,
-    distance from the window's high close, the projections bank's 12-month low corner and forward
-    multiple when banked, held weight, and a profile (the company's name, plus the description and
-    tags the roster entry gives, or the SEC industry label when it gives no tags); plus the
-    sleeve's held weight, the part passing every test, and its target. Price returns only; no
-    forecast. READ-ONLY."""
+    """The defensive view: what each configured defensive name is, and how it has behaved.
+    Leads with one table grouped by kind of business: per name the user's record (earnings line,
+    debt / EBITDA, dividend cover; from the `records` file the config names, "not read yet"
+    without one), the worst fall since `history_start` (default 2018-01-01) and inside
+    `stress_year` (default 2022, peak and trough both in it) from daily closes, today's multiple on
+    the record's earnings basis against its own range (on the last daily close, the official close
+    outside regular hours), and held weight; plus `sleeves`, each sleeve's held weight against its
+    own target, and `groups`, the table's order. The bad-day tests follow as a final check: a
+    day-set is every session in the window on which a rule's symbol closed at or below its threshold
+    (defaults ai=SOXX:-4, rates=TLT:-1, software=IGV:-3 over 251 sessions; pass `rules` as
+    key=SYMBOL:PCT strings to replace or add); a name's average move on it is judged pass or fail
+    only when more than two standard errors from zero (verdict "no clear move" otherwise), with
+    correlation to the first rule's symbol, volatility, distance from the window's high, and the
+    projections bank's 12-month low corner and forward multiple when banked. Each row carries a
+    profile (company name, the roster entry's description and tags, or the SEC industry label).
+    Price returns only; no forecast. READ-ONLY."""
     from datetime import date as _date
 
     from harness.finance import defensive as bl
@@ -613,14 +642,20 @@ def finance_defensive(rules: list[str] | None = None, sessions: int = 0,
     base = bl.rules_from_config(cfg.get("rules"))
     known = {**{r.key: r for r in bl.DEFAULT_RULES}, **{r.key: r for r in base}}
     merged = bl.merge_rules(base, [bl.parse_rule(r, known) for r in rules or []])
+    extra = bl.view_settings(cfg)
     svc = FinanceService(feed="delayed_sip")
-    return bl.build_view(
+    view = bl.build_view(
         svc, roster, merged,
         sessions=sessions or int(cfg.get("sessions") or bl.DEFAULT_SESSIONS),
         pass_line=pass_line if pass_line is not None else float(cfg.get("pass_line") or 0.0),
         end=_date.fromisoformat(end) if end else None,  # the window's last session; default today
-        industries=bl.industry_lookup(svc),
+        industries=bl.industry_lookup(svc), records=extra["records"], sleeves=extra["sleeves"],
+        history_start=extra["history_start"], stress_year=extra["stress_year"],
+        earnings_since=extra["earnings_since"],
     )
+    if extra["warnings"]:
+        view.setdefault("warnings", []).extend(extra["warnings"])
+    return view
 
 
 @mcp.tool()

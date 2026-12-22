@@ -18,8 +18,9 @@ from harness.jobs import Job, log_line, publish_note, unattended
 from harness.travel.cli.common import console
 from harness.travel.conditions import ConditionsReport, forecast_payload
 from harness.travel.config.settings import get_settings
-from harness.travel.models import TravelTime
+from harness.travel.models import TravelTime, TypicalConditions, WeatherForecast
 from harness.travel.service import TravelService
+from harness.travel.typical import parse_window
 
 
 def weather(
@@ -35,11 +36,12 @@ def weather(
 ) -> None:
     """Live daily forecast for a place over a window — the dynamic weather *sense* (Open-Meteo,
     keyless). Real conditions on the trip dates, vs. the corpus's climate-averages. With no `--city`,
-    forecasts the configured home base (`conditions.home`)."""
+    forecasts the configured home base (`conditions.home`). Dates past the ~16-day forecast come back as
+    typical conditions from the last ten years, labeled as history."""
     svc = TravelService()
     where = city or svc.weights.conditions.home
     fc = svc.get_weather(
-        where, date.fromisoformat(frm), date.fromisoformat(to), fahrenheit=not celsius
+        where, date.fromisoformat(frm), date.fromisoformat(to), fahrenheit=not celsius, typical=True
     )
 
     if as_json:
@@ -47,9 +49,22 @@ def weather(
         return
 
     console.print(f"\n[bold]{fc.location}[/bold]  [dim]({frm} → {to}, {fc.timezone})[/dim]")
+    if fc.typical or fc.note:
+        if fc.days:
+            console.print(f"[bold]Forecast[/bold] [dim]{fc.days[0].date} to {fc.days[-1].date}[/dim]")
+            _print_forecast(fc)
+        if fc.typical:
+            _print_typical(fc.typical)
+        else:
+            console.print(f"[yellow]{fc.note}[/yellow]")
+        return
     if not fc.days:
         console.print("[yellow]No forecast days returned for that window.[/yellow]")
         return
+    _print_forecast(fc)
+
+
+def _print_forecast(fc: WeatherForecast) -> None:
     d0 = fc.days[0]
     if d0.sunrise and d0.sunset:  # the sun window rides the card header (same-call field)
         console.print(f"[dim]sun {d0.sunrise[11:16]}–{d0.sunset[11:16]} ({d0.date})[/dim]")
@@ -77,6 +92,76 @@ def weather(
             "—" if d.wind_gusts_max is None else f"{d.wind_gusts_max:.0f}",
         )
     console.print(table)
+
+
+_TYPICAL_COLUMNS = (
+    ("dates", "Dates"), ("high", "High, avg (range)"), ("low", "Low, avg (range)"),
+    ("wet_days", "Wet days"), ("snow_days", "Snow days"),
+)
+
+
+def _typical_table(rows: list[dict[str, str]], *, place: bool = False) -> Table:
+    table = Table()
+    if place:
+        table.add_column("Place")
+    for _, title in _TYPICAL_COLUMNS:
+        table.add_column(title)
+    for r in rows:
+        cells = [r[key] for key, _ in _TYPICAL_COLUMNS]
+        table.add_row(*([r["place"], *cells] if place else cells))
+    return table
+
+
+def _print_typical(t: TypicalConditions) -> None:
+    row = t.row()
+    console.print(
+        f"[bold]Typical conditions[/bold] [yellow]past years, not a forecast[/yellow] "
+        f"[dim]({row['sample']})[/dim]"
+    )
+    console.print(_typical_table([row]))
+    height = f"Temperatures are for {row['elevation']}. " if t.elevation is not None else ""
+    console.print(f"[dim]{height}{_AREA_NOTE}[/dim]")
+
+
+_AREA_NOTE = (
+    "Rain and snow describe the surrounding area. Modeled, not station readings: temperatures can be "
+    "several degrees off."
+)
+
+
+def typical(
+    city: list[str] = typer.Option(..., "--city", help="Place name; repeat to compare places"),
+    window: list[str] = typer.Option(
+        ..., "--window", help="Dates as YYYY-MM-DD:YYYY-MM-DD; repeat to compare windows"),
+    celsius: bool = typer.Option(False, "--celsius", help="Metric units (default Fahrenheit/feet)"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Typical conditions for places and dates too far out to forecast: the same calendar days in the
+    last ten years. Repeat `--city` and `--window` to compare them in one table. History, not a
+    forecast; inside ~16 days use `weather`."""
+    places = TravelService().typical_conditions(
+        city, [parse_window(w) for w in window], fahrenheit=not celsius
+    )
+    if as_json:
+        console.print_json(json.dumps([p.model_dump() for p in places]))
+    else:
+        rows = [
+            t.row() | {"place": f"{p.location}\n[dim]{t.row()['elevation']}[/dim]" if i == 0 else ""}
+            for p in places for i, t in enumerate(p.windows)
+        ]
+        if rows:
+            sample = next(p.windows[0] for p in places if p.windows)
+            console.print(
+                f"\n[bold]Typical conditions[/bold] [yellow]past years, not a forecast[/yellow] "
+                f"[dim]({sample.first_year}–{sample.last_year})[/dim]"
+            )
+            console.print(_typical_table(rows, place=True))
+            console.print(f"[dim]Temperatures are for the height under each place. {_AREA_NOTE}[/dim]")
+        for p in places:
+            if p.error:
+                console.print(f"[yellow]{p.city}: {p.error}[/yellow]")
+    if all(p.error for p in places):
+        raise typer.Exit(1)
 
 
 def air(

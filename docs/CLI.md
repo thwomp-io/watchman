@@ -85,7 +85,8 @@ the contract the console's widgets read, and `--pack <dir>` to run against a sam
 | `networth` · `positions` · `daygl` | The book across accounts. After the bell, quoted holdings are valued at the official close; `daygl --after-hours` is the separate read of later prints | — |
 | `projections` | Scenario bands per name for 6, 12, 24 and 36 months, from the registry you author (`finance/reference/projection-params.yaml`: forward EPS, a growth band, a multiple band, provenance). Horizons past a year are marked `sketch`. An entry whose company has reported since it was written is marked overtaken. A lens, never a forecast | — |
 | `holdings` | The held book through the same registry: the modeled 12-month return at the live price and at your average cost | — |
-| `defensive` | A defensive roster scored on bad days: each name's average move on the sessions a chip index, long bonds or a software index fell past a threshold, pass or fail per test, and a strong / mixed / weak grade. `--rule key=SYM:PCT`, `--sessions` and `--pass-line` change the tests. A roster entry can be `{symbol, about, tags}` to describe the company. The Projections tab's Defensive view | market data, or a sample pack |
+| `defensive` | What each name on a defensive roster is, grouped by kind of business: earnings record, debt, dividend cover, its worst falls, today's multiple against its own range, and held weight against each sleeve's target. The company figures come from a records file you write from filings (`records`). The bad-day tests follow as a final check, adjustable with `--rule key=SYM:PCT`, `--sessions` and `--pass-line`. The Projections tab's Defensive view | market data, or a sample pack |
+| `shorts SYM…` | FINRA short interest and daily short-sale volume: days to cover, the change between settlements, percent of shares outstanding, and when the next figure is published. `--groups` adds medians | — |
 | `bank check` · `bank queue` | Which registry entries a company's own results have overtaken (an 8-K with item 2.02; a foreign filer's quarterly 6-K), oldest filing first | — |
 | `bank propose` · `bank apply` | Checks a proposed registry entry from a research file, shows the field diff, and writes it: comments kept, the file re-read, restored on any failure | — |
 | `scorecards` | The earnings reports you have graded, newest first (`finance/reference/print-scorecards.yaml`). The verb only reads | — |
@@ -106,6 +107,7 @@ the contract the console's widgets read, and `--pack <dir>` to run against a sam
 | `nudge` | Upcoming weekends scored against your destinations, with the reason assembled from the scored parts. `--lane` picks weekends, game weekends, long-lead blocks, horizon cards or family windows | keyless; `TICKETMASTER_KEY` adds live events |
 | `calendar --from D --to D` | The reference almanac merged with live ticketed events, per day. `--variant big` is the one-month wall board | keyless; `TICKETMASTER_KEY` adds live events |
 | `weather` · `pulse` | The forecast with feels-like, UV, gusts and daylight, alerts against your thresholds (`travel/weights.yaml`), and the best outdoor window of the day from your comfort bounds | — |
+| `typical --city C --window A:B` | Typical conditions for dates past the forecast, from the same calendar days in the last ten years. Repeat either flag to compare places and windows. History, not a forecast | — |
 | `destinations` · `destination [SLUG]` | Every destination in your corpus with what is on file, and one destination's dossier: fares by travel window, lodging by window, food banks, each price with its age | — |
 | `fares` | Every researched route against every upcoming travel window, from the reports on file | — |
 | `options [--trip SLUG]` | A trip's option bank (`options.json`): each candidate with its fare, stays and an all-in cost. `--check` lists the file's problems | — |
@@ -121,6 +123,7 @@ the contract the console's widgets read, and `--pack <dir>` to run against a sam
 | `hn career openings` · `shortlist` | Keyless job-board scans of your watchlist, ranked by fit with the likely level and expected pay |
 | `hn beads board` | A read-only board over a [beads](https://github.com/gastownhall/beads) tracker ([`BEADS.md`](BEADS.md)) |
 | `hn calibration add` · `due` · `resolve` · `score` | Predictions logged with a probability and a test before the outcome is known, then scored |
+| `hn backup snapshot` · `nightly` · `status` | Encrypted offsite copies: repositories, SQLite databases and directories, sealed with `age` before they reach a synced folder; a nightly holds what changed since the snapshot |
 | `hn probe run` · `report` | Availability and latency of the HTTP services your install runs |
 | `hn bus …` | The event bus: publish, list, acknowledge, serve; `watchmen` reports scheduled-job health ([`BUS.md`](BUS.md)) |
 | `hn pocket …` | The CHAT runner ([`POCKET.md`](POCKET.md)) |

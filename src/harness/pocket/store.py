@@ -190,7 +190,10 @@ class PocketStore:
         keep = {k: v for k, v in self.status().items()
                 if k in ("seal", "claude_version", "harness_version", "limits", "limit_status", "context_max",
                          "actor", "state", "mode")}
-        _atomic_write(self.status_path, json.dumps({**keep, "updated_at": now_iso()}))
+        # a new id per conversation: the console starts its view over when the id changes, instead
+        # of guessing from an empty session (a wrap-up opens a conversation with rows and no session)
+        _atomic_write(self.status_path, json.dumps({**keep, "conversation_id": uuid.uuid4().hex,
+                                                    "updated_at": now_iso()}))
         self.set_live("")
         return moved
 

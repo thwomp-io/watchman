@@ -19,15 +19,15 @@ The Finance group is a set of deterministic dashboards over the CLI's `--json` v
 in the render loop, ever. The tour: **Core** (net worth, trend, indexes, allocation) →
 **Market** (regime and breadth, plus the credit-stress rail) → **Tickets** (execution tickets
 beside the live GTC ladder) → **Prints** (your graded earnings-print history) → **Projections**
-(scenario-grid bands from params you authored, and a Defensive view that grades a roster on bad days, with a card on each name saying what the company is) → **Holdings** (the held book appraised through
+(scenario-grid bands from params you authored, and a Defensive view of each steadier name's record and price history) → **Holdings** (the held book appraised through
 that lens) → **Plans** (the living event plan beside a countdown board of upcoming prints and
 macro dates):
 
 ![Touring the finance dashboards](assets/demo-finance.gif)
 
 The **Projections** tab up close: the scenario tiles with their item card, then the **Defensive** view,
-where each name is graded on the days a chip index, long bonds or a software index fell hard, with a card
-per name:
+one table of what makes each name defensive (earnings, debt, dividend, its worst falls, its multiple against
+its own range), with the bad-day tests as a closed final check:
 
 ![The Projections tab: scenario tiles, then the Defensive view with a card per name](assets/defensive-view.gif)
 

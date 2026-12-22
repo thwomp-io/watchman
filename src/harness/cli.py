@@ -98,6 +98,9 @@ app = typer.Typer(
 # fork: the public repo stays a transform of main and the personal branch merges main with no
 # shared-file conflicts. Verbs mounted here are documented on the branch that carries them.
 PRIVATE_LANES: list[str] = []
+# The verbs of those lanes a dashboard may run (`harness.private.CONSOLE_VERBS`: lane → verb names).
+# None unless the package names them: a private lane can hold verbs that send or delete.
+PRIVATE_CONSOLE_VERBS: dict[str, frozenset[str]] = {}
 
 
 def mount_private_lanes(root: typer.Typer) -> list[str]:
@@ -112,6 +115,8 @@ def mount_private_lanes(root: typer.Typer) -> list[str]:
     names = register(root)
     mounted = [str(n) for n in names] if isinstance(names, list | tuple) else []
     PRIVATE_LANES.extend(mounted)
+    offered = getattr(private, "CONSOLE_VERBS", {})
+    PRIVATE_CONSOLE_VERBS.update({str(lane): frozenset(names) for lane, names in offered.items()})
     return mounted
 
 

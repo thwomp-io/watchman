@@ -9,7 +9,7 @@ const e = (seq: number, role: string, text: string, extra: Partial<PocketEntry> 
 const status = (over: Partial<PocketStatus> = {}): PocketStatus => ({
   state: "idle", actor: "lane", mode: "live", model: "claude-test-1", effort: null, context_used: 1000, context_max: 10000,
   limits: { five_hour: { utilization: 0.2, resets_at: 2_000_000_000 } }, limit_status: "allowed",
-  cost_usd: 0.5, turn_cost_usd: 0.1, duration_ms: 3000, turns: 1, session_id: "s", started_at: null,
+  cost_usd: 0.5, turn_cost_usd: 0.1, duration_ms: 3000, turns: 1, session_id: "s", conversation_id: "c1", started_at: null,
   turn_started_at: null, cwd: "/corpus", branch: "main", claude_version: "9", harness_version: "1",
   mcp: {}, seal: { ok: true, checked_at: "2030-01-01", failures: [] }, updated_at: null, ...over,
 });
@@ -76,5 +76,48 @@ describe("formatters", () => {
     expect(fmtTokens(29677)).toBe("30k");
     expect(fmtTokens(1_000_000)).toBe("1M");
     expect(shortModel("claude-opus-5-5[1m]")).toBe("opus-5-5");
+  });
+});
+
+describe("reaching the console", () => {
+  it("counts a dropped request, a proxy's 502-504 and a silent one as unreachable, never a refusal", async () => {
+    const { isUnreachable, NoAnswerError } = await import("./chatModel");
+    const { InvokeError } = await import("./transport");
+    expect(isUnreachable(new TypeError("Load failed"))).toBe(true);
+    expect(isUnreachable(new NoAnswerError())).toBe(true);
+    expect(isUnreachable(new InvokeError("bad gateway", 502))).toBe(true);
+    expect(isUnreachable(new InvokeError("message is too long", 400))).toBe(false);
+    expect(isUnreachable(new InvokeError("server error", 500, "internal"))).toBe(false);
+    expect(isUnreachable(new Error("anything else"))).toBe(false);
+  });
+
+  it("gives up on a call that never answers", async () => {
+    const { withTimeout, NoAnswerError } = await import("./chatModel");
+    await expect(withTimeout(new Promise(() => {}), 10)).rejects.toBeInstanceOf(NoAnswerError);
+    await expect(withTimeout(Promise.resolve(7), 10)).resolves.toBe(7);
+  });
+
+  it("says how long since the console last answered", async () => {
+    const { agoText } = await import("./chatModel");
+    expect(agoText(null, 1000)).toBe("not yet this visit");
+    expect(agoText(0, 30_000)).toBe("just now");
+    expect(agoText(0, 180_000)).toBe("3 min ago");
+    expect(agoText(0, 7_200_000)).toBe("2 h ago");
+  });
+
+  it("shows unreachable on the pill instead of the last state it heard", async () => {
+    const { derivePill } = await import("./chatModel");
+    const p = derivePill({ state: "idle", model: "claude-test" } as never, true, false);
+    expect(p.word).toBe("unreachable");
+    expect(p.tone).toBe("offline");
+  });
+
+  it("keeps a handoff note as its own row", async () => {
+    const { groupEntries } = await import("./chatModel");
+    const items = groupEntries([
+      { seq: 1, ts: "t", role: "notice", text: "New conversation." },
+      { seq: 2, ts: "t", role: "summary", text: "The user tracks ACME." },
+    ] as never);
+    expect(items.map((i) => i.kind)).toEqual(["notice", "summary"]);
   });
 });

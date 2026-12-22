@@ -33,6 +33,7 @@ from harness.travel.models import (
     DailyWeather,
     GeoLocation,
     HourlyWeather,
+    WeatherHistory,
 )
 from harness.travel.providers.air_quality_provider import aqi_category
 from harness.travel.providers.base import ProviderError
@@ -91,6 +92,13 @@ class StaticWeatherProvider:
                 sunset=f"{day.isoformat()}T{r['sunset']}" if r.get("sunset") else "",
             ))
         return days, str(self._place.get("timezone") or "")
+
+    def daily_history(
+        self, latitude: float, longitude: float, start_date: date, end_date: date
+    ) -> WeatherHistory:
+        """The fixture's days laid over past years: a pack has one made-up climate, past and present."""
+        days, tz = self.daily_forecast(latitude, longitude, start_date, end_date)
+        return WeatherHistory(days=days, timezone=tz)
 
     def hourly_forecast(
         self, latitude: float, longitude: float, start_date: date, end_date: date, *, fahrenheit: bool = True

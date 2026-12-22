@@ -118,6 +118,23 @@ class Replayer:
                          seal={"ok": True, "checked_at": now_iso(), "failures": []})
         st.beat()
 
+    def new_conversation(self) -> None:
+        """New conversation in the demo: set the transcript aside and, when the script carries a
+        made-up handoff note (`carried_over`) and there was a conversation to wrap up, show it the way
+        the live runner does."""
+        st = self.store
+        had = any(e.get("role") == "assistant" for e in st.entries(limit=400))
+        st.archive_conversation()
+        st.update_status(state="idle", actor=self.script.get("actor", "pocket"), mode="replay",
+                         harness_version=__version__, session_id=None)
+        note = str(self.script.get("carried_over") or "").strip()
+        if had and note:
+            from harness.pocket.runner import NEW_CONVERSATION_NOTICE
+
+            st.append({"role": "notice", "text": NEW_CONVERSATION_NOTICE})
+            st.append({"role": "summary", "text": note})
+        self.next_turn = 0
+
     def play(self, user_text: str) -> None:
         st = self.store
         turns = self.script["turns"]
@@ -166,8 +183,7 @@ class Replayer:
                 self.store.beat()
                 last_beat = time.time()
             if self.store.pop_flag("reset"):
-                self.store.archive_conversation()
-                self.next_turn = 0
+                self.new_conversation()
             item = self.store.take()
             if item is None and autoplay:
                 self._sleep(gap)

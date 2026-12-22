@@ -53,6 +53,7 @@ from harness.travel.models import (
     Shortlist,
     SunTimes,
     TrafficReport,
+    TypicalPlace,
     WeatherForecast,
 )
 from harness.travel.options import OptionBank
@@ -440,6 +441,7 @@ class TravelService:
         end_date: date,
         *,
         fahrenheit: bool = True,
+        typical: bool = False,
         provider_name: str = "open-meteo",
     ) -> WeatherForecast:
         """See `harness.travel.senses.get_weather`."""
@@ -449,8 +451,15 @@ class TravelService:
             start_date,
             end_date,
             fahrenheit=fahrenheit,
+            typical=typical,
             provider_name=provider_name,
         )
+
+    def typical_conditions(
+        self, cities: list[str], windows: list[tuple[date, date]], *, fahrenheit: bool = True
+    ) -> list[TypicalPlace]:
+        """See `harness.travel.senses.typical_conditions`."""
+        return senses.typical_conditions(self, cities, windows, fahrenheit=fahrenheit)
 
     def get_air_quality(
         self,

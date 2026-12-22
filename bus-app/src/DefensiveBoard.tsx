@@ -1,15 +1,19 @@
-// DefensiveBoard — the defensive view: a defensive roster scored by how it behaved on bad days.
+// DefensiveBoard — the defensive view: what each name in the wing is, and how it has behaved.
 //
-// The projections tiles rank by modeled upside; this table answers the other question, what held up
-// when the rest of the book fell and what that costs. Every number is the engine's
-// (`hn finance defensive --json`): the day-sets, the averages, pass or fail, the sleeve line. The UI
-// only orders rows and sends the rule controls back as widget parameters, which the console door
-// checks against the widget's declared types and bounds before the verb runs again.
+// It leads with one table grouped by kind of business: earnings since the history's start, debt,
+// dividend cover, the worst fall since the start and in the stress year, today's multiple against
+// the name's own range, and the held weight. The company figures are the user's records; the falls
+// and the multiple are the engine's, from daily closes. No score and no row color: each cell
+// carries its own reading. Above it, each sleeve's held weight against its own target.
 //
-// Hover or focus a name → a card beside it: who the company is (the roster entry's own description
-// and tags, or the registry's industry label), the tests in words, the path numbers and the bank's
-// reading. Click the name → the research note the bank entry cites. On touch the first tap shows
-// the card and the second opens the note.
+// The bad-day tests sit below in a closed "Final check" section (BadDaysCheck): the rules line,
+// pass and fail marks (an average inside the noise band reads "no clear move"), the rule controls,
+// which go back as widget parameters the console door checks against the widget's declared types
+// and bounds before the verb runs again.
+//
+// Hover or focus a name → a card beside it: who the company is, the record's caveat, the tests in
+// words and the bank's reading. Click the name → the research note (the record's source, else the
+// bank entry's). On touch the first tap shows the card and the second opens the note.
 
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -38,7 +42,12 @@ export interface DefensiveRow {
   tests_passed?: number | null;
   tests_total?: number | null;
   grade?: "strong" | "mixed" | "weak" | null;
-  tests: Record<string, { avg_pct: number | null; days: number; pass: boolean | null }>;
+  tests: Record<string, {
+    avg_pct: number | null; days: number; pass: boolean | null;
+    // the standard error of that average, and whether the average is clear of the noise band;
+    // verdict "no clear move" = inside it, neither a pass nor a fail
+    se_pct?: number | null; clear?: boolean; verdict?: "pass" | "fail" | "no clear move" | null;
+  }>;
   corr?: number | null;
   vol_pct?: number | null;
   from_high_pct?: number | null;
@@ -46,6 +55,19 @@ export interface DefensiveRow {
   // who the company is: `about` and `tags` are the roster entry's own words; `name` falls back to
   // the registry's title, and `industry` is the registry's label, present only without tags
   profile?: { name: string; about: string; tags: string[]; industry: string } | null;
+  // the group it sits in: the record's kind of business, else the roster entry's first tag
+  kind?: string;
+  // the user's filing read; null = "not read yet"
+  record?: DefensiveRecord | null;
+  // computed from daily closes
+  falls?: {
+    since_pct: number | null; year_pct: number | null; from: string | null; from_why: string;
+    short_history?: boolean;
+  } | null;
+  multiple?: {
+    now: number; price: number; basis: string; fiscal_year: number;
+    low: number | null; high: number | null; range_from: number | null;
+  } | null;
   bank: {
     low_12mo_pct: number | null;
     mid_12mo_pct: number | null;
@@ -56,6 +78,30 @@ export interface DefensiveRow {
     // the research note the bank entry cites, a path in the corpus
     provenance?: string | null;
   } | null;
+}
+
+export type Tone = "good" | "watch" | "bad" | "neutral";
+
+export interface DefensiveRecord {
+  sleeve?: string;
+  earnings?: { text: string; tone: Tone } | null;
+  net_debt_ebitda?: number | null;
+  dividend_cover?: { pct: number | null; text: string; tone: Tone } | null;
+  eps_basis?: { value: number; basis: string; fiscal_year: number; note?: string } | null;
+  own_range?: [number, number] | null;
+  history_from?: { date: string; why: string } | null;
+  note?: string;
+  source?: string;
+  as_of?: string | null;
+}
+
+export interface DefensiveSleeve {
+  key: string;
+  label: string;
+  target_pct: number | null;
+  held_weight_pct: number;
+  held: string[];
+  members: string[];
 }
 
 export interface DefensiveData {
@@ -74,6 +120,11 @@ export interface DefensiveData {
     target_pct: number | null;
     passing: string[];
   };
+  sleeves?: DefensiveSleeve[];
+  groups?: { kind: string; symbols: string[]; screened_out?: boolean }[];
+  records?: { count: number; as_of: string | null };
+  // earnings_since: the year the records' earnings lines start (by default the history's year)
+  history?: { start: string; through: string | null; stress_year: number; earnings_since?: number };
   notes?: string[];
   warnings?: string[];
 }
@@ -131,6 +182,16 @@ function NameCard({
         <div className="defensive-tip-industry">{who.industry}</div>
       ) : null}
       {who?.about && <div className="defensive-tip-about">{who.about}</div>}
+      {r.record?.note && <div className="item-tip-warn">{r.record.note}</div>}
+      {r.falls?.from_why && (
+        <div className="item-tip-stat">Prices from {r.falls.from}: {r.falls.from_why}</div>
+      )}
+      {r.multiple && (
+        <div className="item-tip-stat">
+          {r.multiple.now}x {r.multiple.basis} earnings ({r.multiple.fiscal_year}) at {r.multiple.price}
+          {r.record?.eps_basis?.note && <> · {r.record.eps_basis.note}</>}
+        </div>
+      )}
       {r.screened_out && (
         <div className="item-tip-screen">⊘ {r.bank?.screen_note ?? "Screened out: shown for the record"}</div>
       )}
@@ -153,8 +214,8 @@ function NameCard({
                   <td>{rule.label}</td>
                   <td>{t?.days ?? "—"}</td>
                   <td className={tone(t?.avg_pct)}>{t?.avg_pct == null ? "—" : `${signed(t.avg_pct)}%`}</td>
-                  <td className={t?.pass == null ? "" : t.pass ? "pos" : "neg"}>
-                    {t?.pass == null ? "" : t.pass ? "pass" : "fail"}
+                  <td className={t?.pass == null ? "dim" : t.pass ? "pos" : "neg"}>
+                    {t?.verdict ?? (t?.pass == null ? "" : t.pass ? "pass" : "fail")}
                   </td>
                 </tr>
               );
@@ -180,12 +241,16 @@ function NameCard({
         <div className="item-tip-warn">The bank entry predates the company's latest report</div>
       )}
       {r.available && r.data_note && <div className="item-tip-warn">{r.data_note}</div>}
-      {r.bank?.provenance ? (
+      {r.record?.source ? (
+        <div className="item-tip-source">
+          {r.record.source.split("/").pop()}{r.record.as_of && ` · read ${r.record.as_of}`}
+        </div>
+      ) : r.bank?.provenance ? (
         <div className="item-tip-source">
           {r.bank.provenance.split("/").pop()}{r.bank.as_of && ` · as of ${r.bank.as_of}`}
         </div>
       ) : (
-        <div className="item-tip-source">No bank entry: scored from prices only</div>
+        <div className="item-tip-source">No record and no bank entry: prices only</div>
       )}
     </div>,
     document.body,
@@ -269,7 +334,7 @@ function Controls({
   );
 }
 
-export default function DefensiveBoard({
+export function BadDaysCheck({
   data, params, values, onParams,
 }: {
   data: DefensiveData;
@@ -304,15 +369,6 @@ export default function DefensiveBoard({
   const hover = tip.hover;
   // touch: the name the last tap landed on, whose card is up; a second tap opens its note
   const [openDoc, setOpenDoc] = useState<string | null>(null);
-
-  if (data?.available === false) {
-    return (
-      <p className="defensive-empty">
-        {data.reason ?? "The defensive view is unavailable."}
-        {data.hint && <span className="defensive-hint"> {data.hint}</span>}
-      </p>
-    );
-  }
 
   const ordered = (group: DefensiveRow[]) => {
     if (!sort) return group;
@@ -365,9 +421,17 @@ export default function DefensiveBoard({
           {rules.map((rule) => {
             const t = r.tests[rule.key];
             return (
-              <td key={rule.key} className={tone(t?.avg_pct)}>
+              <td key={rule.key} className={t?.verdict === "no clear move" ? "dim" : tone(t?.avg_pct)}>
                 {t?.avg_pct == null ? "—" : signed(t.avg_pct)}
                 {t?.pass != null && <span className={`defensive-verdict ${t.pass ? "ok" : "no"}`}>{t.pass ? "✓" : "✗"}</span>}
+                {t?.verdict === "no clear move" && (
+                  <span
+                    className="defensive-verdict unclear"
+                    title={`Inside the noise: ${t.days} days, ±${t.se_pct ?? "?"} standard error`}
+                  >
+                    no clear move
+                  </span>
+                )}
               </td>
             );
           })}
@@ -391,7 +455,7 @@ export default function DefensiveBoard({
   ));
 
   return (
-    <div className="defensive">
+    <div className="defensive-check-body">
       <p className="defensive-rules">
         {w && <span>{w.sessions} sessions · {w.start} → {w.end}</span>}
         {rules.map((r) => (
@@ -401,9 +465,8 @@ export default function DefensiveBoard({
       </p>
       {sleeve && (
         <p className="defensive-sleeve">
-          Defensive sleeve <b>{sleeve.held_weight_pct.toFixed(1)}%</b> held
-          {sleeve.target_pct != null && <> against a target of <b>{sleeve.target_pct}%</b></>}
-          {" · "}<span className="grade-strong"><b>{sleeve.passing_weight_pct.toFixed(1)}%</b> passes every test
+          Of the <b>{sleeve.held_weight_pct.toFixed(1)}%</b> held
+          {" · "}<span className="grade-strong"><b>{sleeve.passing_weight_pct.toFixed(1)}%</b> passes every clear test
           {sleeve.passing.length > 0 && <> ({sleeve.passing.join(", ")})</>}</span>
           {sleeve.weight_by_grade && (
             <>
@@ -449,7 +512,7 @@ export default function DefensiveBoard({
       {rows.filter((r) => r.available && r.data_note).map((r) => (
         <p key={r.symbol} className="defensive-warn">{r.symbol}: {r.data_note}</p>
       ))}
-      {[...(data.warnings ?? []), ...(data.notes ?? [])].map((n) => (
+      {(data.notes ?? []).map((n) => (
         <p key={n} className="defensive-note">{n}</p>
       ))}
       {hover && (() => {
@@ -480,5 +543,220 @@ function SortHead({
         {col.label}{active && <span aria-hidden="true">{sort.flip ? " ▴" : " ▾"}</span>}
       </button>
     </th>
+  );
+}
+
+// --- the criteria table -------------------------------------------------------------------------
+
+const TONE_CLASS: Record<Tone, string> = { good: "tone-good", watch: "tone-watch", bad: "tone-bad", neutral: "tone-neutral" };
+const FALL_SCALE = 60; // a fall this deep fills the bar; deeper ones are clipped to it
+const minus = (text: string) => text.replace(/-/g, "−");
+
+function Debt({ v }: { v: number | null | undefined }) {
+  if (v == null) return <>—</>;
+  return <>{v < 0 ? "net cash" : `${v.toFixed(1)}x`}</>;
+}
+
+function CoverCell({ c }: { c: DefensiveRecord["dividend_cover"] }) {
+  if (!c) return <>—</>;
+  const text = c.pct != null ? `${c.pct.toFixed(0)}%${c.text ? `, ${c.text}` : ""}` : c.text || "—";
+  return <span className={TONE_CLASS[c.tone]}>{text}</span>;
+}
+
+function Fall({ v, title }: { v: number | null | undefined; title?: string }) {
+  if (v == null) return <span className="dim" title={title}>—</span>;
+  const width = Math.min(Math.abs(v), FALL_SCALE) / FALL_SCALE * 100;
+  return (
+    <span className="defensive-fall" title={title}>
+      <i style={{ width: `${width}%` }} aria-hidden="true" />
+      <span>{minus(`${Math.round(v)}%`)}</span>
+    </span>
+  );
+}
+
+// Today's multiple as a tick on a track, with the name's own range shaded; the scale is the row's own.
+function Range({ m }: { m: NonNullable<DefensiveRow["multiple"]> }) {
+  const { now, low, high } = m;
+  const caption = low != null && high != null ? `${now}x · own range ${low}–${high}x` : `${now}x`;
+  if (low == null || high == null) return <span className="defensive-range-caption">{caption}</span>;
+  const lo = Math.min(low, now) * 0.9;
+  const hi = Math.max(high, now) * 1.05;
+  const at = (x: number) => `${((x - lo) / (hi - lo)) * 100}%`;
+  return (
+    <div className="defensive-range" title={`${m.basis} earnings, ${m.fiscal_year}${m.range_from ? `; range from ${m.range_from}` : ""}`}>
+      <div className="defensive-range-track" aria-hidden="true">
+        <span className="defensive-range-band" style={{ left: at(low), width: `calc(${at(high)} - ${at(low)})` }} />
+        <span className="defensive-range-now" style={{ left: at(now) }} />
+      </div>
+      <span className="defensive-range-caption">{caption}</span>
+    </div>
+  );
+}
+
+export default function DefensiveBoard({
+  data, params, values, onParams,
+}: {
+  data: DefensiveData;
+  // the widget's declared parameters (types, defaults, bounds); absent = no controls
+  params?: Record<string, WidgetParam> | null;
+  // the values this run was made with (empty = the widget's defaults)
+  values?: ParamValues;
+  onParams?: (next: ParamValues | null) => void;
+}) {
+  const rows = data?.rows ?? [];
+  const bySymbol = useMemo(() => new Map(rows.map((r) => [r.symbol, r])), [rows]);
+  const tip = useTipCard(TIP_WIDTH);
+  const [openDoc, setOpenDoc] = useState<string | null>(null);
+
+  if (data?.available === false) {
+    return (
+      <p className="defensive-empty">
+        {data.reason ?? "The defensive view is unavailable."}
+        {data.hint && <span className="defensive-hint"> {data.hint}</span>}
+      </p>
+    );
+  }
+
+  const hist = data.history;
+  const startYear = hist?.start?.slice(0, 4) ?? "the start";
+  const earningsYear = hist?.earnings_since ?? startYear;
+  const stress = hist?.stress_year;
+  // older engines send no groups: one group in the engine's order
+  const groups = data.groups ?? [{ kind: "", symbols: rows.map((r) => r.symbol) }];
+  const docFor = (r: DefensiveRow) => r.record?.source || r.bank?.provenance || null;
+  const show = tip.show;
+  const cols = 8;
+
+  const line = (r: DefensiveRow) => {
+    const rec = r.record;
+    const fallTitle = r.falls?.from_why
+      ? `From ${r.falls.from}: ${r.falls.from_why}`
+      : r.falls?.short_history ? `Prices only from ${r.falls.from}` : undefined;
+    return (
+      <tr key={r.symbol} className={r.screened_out ? "screened" : undefined}>
+        <th
+          scope="row"
+          onMouseEnter={(e) => show(r.symbol, e.currentTarget)}
+          onMouseLeave={tip.hide}
+        >
+          <button
+            type="button"
+            className="defensive-name"
+            aria-label={[r.symbol, r.profile?.name, docFor(r) && "open the research note"].filter(Boolean).join(", ")}
+            onClick={(e) => {
+              const th = e.currentTarget.closest("th") as HTMLElement;
+              if (tip.armOnTouch(r.symbol, th)) return;
+              tip.reset();
+              const doc = docFor(r);
+              if (doc) setOpenDoc(doc);
+            }}
+            onFocus={(e) => show(r.symbol, e.currentTarget.closest("th") as HTMLElement)}
+            onBlur={tip.reset}
+          >
+            {r.symbol}
+          </button>
+          <span className="defensive-company">
+            {r.profile?.name}
+            {r.falls?.from_why && <span className="dim"> (since {r.falls.from?.slice(0, 7)})</span>}
+          </span>
+          {r.screened_out && <span className="defensive-mark">⊘</span>}
+          {r.held_weight_pct != null && <span className="defensive-held">HELD</span>}
+        </th>
+        {rec ? (
+          <>
+            <td className="defensive-earnings">
+              {rec.earnings ? <span className={TONE_CLASS[rec.earnings.tone]}>{minus(rec.earnings.text)}</span> : "—"}
+            </td>
+            <td className="num"><Debt v={rec.net_debt_ebitda} /></td>
+            <td className="num"><CoverCell c={rec.dividend_cover} /></td>
+          </>
+        ) : (
+          <td colSpan={3} className="defensive-unread">not read yet</td>
+        )}
+        <td className="num">
+          <Fall v={r.falls?.since_pct} title={fallTitle} />
+          {r.falls?.short_history && <sup className="dim" title={fallTitle}>*</sup>}
+        </td>
+        <td className="num"><Fall v={r.falls?.year_pct} title={fallTitle} /></td>
+        <td>{r.multiple ? <Range m={r.multiple} /> : <span className="dim">{rec ? "—" : ""}</span>}</td>
+        <td className="num">{r.held_weight_pct == null ? "—" : `${r.held_weight_pct.toFixed(1)}%`}</td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="defensive">
+      {(data.sleeves?.length ?? 0) > 0 && (
+        <div className="defensive-sleeves">
+          {data.sleeves!.map((s) => (
+            <div key={s.key} className="defensive-sleeve-stat">
+              <div>
+                <b>{s.held_weight_pct.toFixed(1)}%</b> held
+                {s.target_pct != null && <> · target {s.target_pct}%</>}
+              </div>
+              <div className="dim">
+                {s.label}{s.held.length > 0 && ` (${s.held.join(", ")})`}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="defensive-scroll">
+        <table className="defensive-table defensive-criteria">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Earnings since {earningsYear}</th>
+              <th scope="col" className="num">Debt / EBITDA</th>
+              <th scope="col" className="num">Dividend, share of free cash</th>
+              <th scope="col" className="num">Worst fall since {startYear}</th>
+              <th scope="col" className="num">Worst fall in {stress ?? "the stress year"}</th>
+              <th scope="col">Price against its own history</th>
+              <th scope="col" className="num">Held</th>
+            </tr>
+          </thead>
+          {groups.map((g) => {
+            const members = g.symbols.map((s) => bySymbol.get(s)).filter((r): r is DefensiveRow => !!r);
+            if (members.length === 0) return null;
+            return (
+              <tbody key={g.kind || "all"} className={g.screened_out ? "defensive-gated" : undefined}>
+                {g.kind && (
+                  <tr className="defensive-group">
+                    <td colSpan={cols}>
+                      {g.screened_out ? "Screened out — shown for the record, not candidates" : g.kind}
+                    </td>
+                  </tr>
+                )}
+                {members.map(line)}
+              </tbody>
+            );
+          })}
+        </table>
+      </div>
+      <details className="defensive-check" aria-label="Final check: bad days">
+        <summary>
+          <b>Final check: bad days</b>
+          <span className="dim">
+            {(data.rules ?? []).map((r) => r.label.replace(/ days$/, "")).join(", ")} days over the last
+            {data.window ? ` ${data.window.sessions} sessions` : " year"}
+          </span>
+        </summary>
+        <BadDaysCheck data={data} params={params} values={values} onParams={onParams} />
+      </details>
+      {(data.warnings ?? []).map((n) => (
+        <p key={n} className="defensive-warn">{n}</p>
+      ))}
+      <p className="defensive-note">
+        {data.records?.as_of
+          ? `Company figures read from filings ${data.records.as_of}`
+          : "No company records yet"}
+        {hist?.through && `; price history through ${hist.through}`}. Click a name for its research note.
+      </p>
+      {tip.hover && (() => {
+        const r = bySymbol.get(tip.hover.key);
+        return r ? <NameCard r={r} rules={data.rules ?? []} corrTo={data.corr_to} pos={tip.hover.pos} /> : null;
+      })()}
+      {openDoc && <DocPopup doc={openDoc} onClose={() => setOpenDoc(null)} />}
+    </div>
   );
 }

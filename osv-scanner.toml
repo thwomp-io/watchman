@@ -18,12 +18,11 @@ reason = "zbus_names via zbus (Linux-only D-Bus under the notification/single-in
 id = "RUSTSEC-2026-0372"
 reason = "zvariant_derive via zbus (Linux-only D-Bus under the notification/single-instance plugins); no fix published"
 
-# chrono 0.4.45 (RUSTSEC-2026-0543, "chrono is unmaintained", every version affected, no fixed version)
-# — ACCEPTED 2026-11-19. It is in Cargo.lock only as an OPTIONAL dependency of serde_with (under
-# tauri-utils) that no feature turns on: `cargo metadata` lists no package depending on it and
-# `cargo tree --target all -i chrono` prints nothing, so it is never compiled into any build. Re-check
-# when either command starts naming a dependent, or when serde_with drops the optional dependency (then
-# a lockfile bump removes the entry).
+# pillow (GHSA-rr9w-vmjp-9cg9, published 2026-12-21, every version through 13.0.0, no fixed version):
+# ImageMath's integer divide and modulo crash the process on INT32_MIN by -1. ACCEPTED: nothing here
+# uses ImageMath (`grep -rn ImageMath src` is empty; tests/test_no_imagemath.py keeps it so), and the
+# operators run only when a caller evaluates an expression. Remove this entry and bump the lock as soon
+# as a release above 13.0.0 exists.
 [[IgnoredVulns]]
-id = "RUSTSEC-2026-0543"
-reason = "chrono unmaintained — in Cargo.lock only as an optional dependency of serde_with that no feature enables; not compiled into any build (cargo tree -i chrono is empty)"
+id = "GHSA-rr9w-vmjp-9cg9"
+reason = "pillow ImageMath divide/modulo crash; ImageMath is never used here (a test enforces it); no fix published"

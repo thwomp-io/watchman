@@ -58,6 +58,21 @@ describe("Dash — pack-described dashboards", () => {
     expect(screen.getByRole("button", { name: "Travel" })).toBeInTheDocument();
   });
 
+  it("lets a loaded title value that begins with the title stand in for it, and appends any other", async () => {
+    const lane = oneWidgetDash("finance", "Finance", "Core", statWidget("fund", "ACME sleeve"));
+    lane.widgets = [
+      { ...statWidget("fund", "ACME sleeve"), title_path: "fund" },
+      { ...statWidget("home", "Weather"), title_path: "city" },
+    ];
+    mockTauri.setValue("list_dashboards", [lane]);
+    mockTauri.setValue("run_widget", JSON.stringify({ total: 5, fund: "ACME sleeve (NAV 2026-01-05)", city: "Springfield" }));
+    const { container } = render(<Dash reloadKey="real" />);
+    await waitFor(() => {
+      const titles = [...container.querySelectorAll(".widget-title")].map((t) => t.textContent?.trim());
+      expect(titles).toEqual(["ACME sleeve (NAV 2026-01-05)", "Weather · Springfield"]);
+    });
+  });
+
   // THE REGRESSION (bug 2): a bars/position widget keeps its selected-symbol
   // STATE across a pack swap (same widget id → same component instance). Without reconciliation it
   // refetches with the prior persona's ticker against the new portfolio → "<sym> not in config". The

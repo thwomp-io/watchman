@@ -3,6 +3,7 @@
 // (PocketSnapshot), never hand-written twins.
 
 import type { PocketEntry, PocketStatus } from "./generated/contracts";
+import { InvokeError } from "./transport";
 
 export interface Step { tool: string; text: string; ok: boolean | null; result: string; denied: boolean }
 
@@ -11,7 +12,9 @@ export type ChatItem =
   | { kind: "assistant"; seq: number; ts: string; text: string }
   | { kind: "steps"; seq: number; steps: Step[] }
   | { kind: "error"; seq: number; ts: string; text: string }
-  | { kind: "notice"; seq: number; ts: string; text: string };
+  | { kind: "notice"; seq: number; ts: string; text: string }
+  // a handoff note: what the last conversation covered, which the agent starts this one from
+  | { kind: "summary"; seq: number; ts: string; text: string };
 
 /** Tool calls, their results and any refusals between two messages collapse into ONE "working…
     (N steps)" row — the phone never shows a terminal dump. A result pairs with its call by id. A
@@ -52,7 +55,8 @@ export function groupEntries(entries: PocketEntry[]): ChatItem[] {
     }
     flush();
     if (e.role === "user") turnSteps = [];
-    if (e.role === "user" || e.role === "assistant" || e.role === "error" || e.role === "notice") {
+    if (e.role === "user" || e.role === "assistant" || e.role === "error" || e.role === "notice"
+        || e.role === "summary") {
       out.push({ kind: e.role, seq: e.seq, ts: e.ts, text: e.text });
     }
   }
@@ -61,6 +65,44 @@ export function groupEntries(entries: PocketEntry[]): ChatItem[] {
 }
 
 export type Tone = "ok" | "warn" | "alert" | "offline";
+
+/** How long a chat call may take before the console counts as unreachable: a sleeping or cut-off
+    machine leaves a request hanging instead of failing. */
+export const REACH_TIMEOUT_MS = 15_000;
+
+/** Thrown when a chat call gets no answer in time. */
+export class NoAnswerError extends Error {
+  constructor() {
+    super("no answer in time");
+    this.name = "NoAnswerError";
+  }
+}
+
+/** `p`, or a NoAnswerError after `ms`. */
+export function withTimeout<T>(p: Promise<T>, ms: number = REACH_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new NoAnswerError()), ms);
+    p.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
+  });
+}
+
+/** True when a failed call means the console could not be reached at all, rather than the console
+    answering with a refusal: no answer in time, a request the browser could not deliver (it rejects
+    with a TypeError), or a proxy in front answering 502/503/504 for a server that is down. */
+export function isUnreachable(e: unknown): boolean {
+  if (e instanceof NoAnswerError) return true;
+  if (e instanceof InvokeError) return e.status === 502 || e.status === 503 || e.status === 504;
+  return e instanceof TypeError;
+}
+
+/** "just now", "3 min ago", "2 h ago": how long since the console last answered. */
+export function agoText(sinceMs: number | null, nowMs: number): string {
+  if (sinceMs == null) return "not yet this visit";
+  const s = Math.max(0, Math.round((nowMs - sinceMs) / 1000));
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  return `${Math.round(s / 3600)} h ago`;
+}
 
 export interface Pill {
   tone: Tone;
@@ -81,12 +123,14 @@ export function shortModel(model: string | null | undefined): string {
 
 /** amber past ~80% of context or of a plan window; red when the plan says rejected, the seal failed,
     or the runner is gone. The thresholds are the status line's "am I near a wall?" intent. */
-export function derivePill(status: PocketStatus, online: boolean): Pill {
+export function derivePill(status: PocketStatus, online: boolean, reachable = true): Pill {
   const ctxPct = status.context_used != null && status.context_max
     ? Math.round((status.context_used / status.context_max) * 100) : null;
   const fivePct = pct(status.limits?.five_hour?.utilization);
   const sevenPct = pct(status.limits?.seven_day?.utilization);
   const model = shortModel(status.model);
+  // the last state the console reported is stale once the console itself cannot be reached
+  if (!reachable) return { tone: "offline", model, ctxPct, fivePct, sevenPct, word: "unreachable" };
   if (!online) return { tone: "offline", model, ctxPct, fivePct, sevenPct, word: "offline" };
   if (status.seal && status.seal.checked_at && !status.seal.ok) {
     return { tone: "alert", model, ctxPct, fivePct, sevenPct, word: "seal failed" };

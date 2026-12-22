@@ -118,7 +118,8 @@ def daygl(
     if as_json:
         console.print_json(d.model_dump_json())
         return
-    table = Table(title="Day G/L — full book (est)")
+    estimated = d.est_day_gl is not None  # a fund still on its proxy estimate
+    table = Table(title="Day G/L — full book" + (" (est)" if estimated else ""))
     for col in ("Sleeve", "Value", "Day $", "Day %", "Basis"):
         table.add_column(col)
     for r in d.rows:
@@ -127,13 +128,14 @@ def daygl(
             f"${r.value:,.2f}",
             signed(r.day_gl, money=True) if r.day_gl is not None else "[dim]flat[/dim]",
             signed(r.day_pct) if r.day_pct is not None else "[dim]—[/dim]",
-            f"{r.kind}" + (f" · {r.detail}" if r.detail else ""),
+            ("nav" if r.basis == "nav" else f"{r.kind}") + (f" · {r.detail}" if r.detail else ""),
         )
     console.print(table)
     if d.total_day_gl is not None:
         console.print(
             f"\n[bold]Day G/L {signed(d.total_day_gl, money=True)} "
-            f"({signed(d.total_day_pct) if d.total_day_pct is not None else '—'}) est[/bold]  "
+            f"({signed(d.total_day_pct) if d.total_day_pct is not None else '—'})"
+            f"{' est' if estimated else ''}[/bold]  "
             f"[dim]of net worth ${d.net_worth:,.2f}[/dim]"
         )
         if d.accounts:

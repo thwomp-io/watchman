@@ -15,6 +15,10 @@ The work tree is tarred once and encrypted with `age -r <recipient>` BEFORE it t
 folder — the sync provider's own encryption is the second layer, never the only one. The private
 identity is never on this machine; the job holds only the public recipient.
 
+A nightly (`nightly-<stamp>.tar.age`) sits between two snapshots: each repo's commits since the last
+snapshot, fresh sqlite copies and the few small dirs that change daily. It is cumulative, so a restore is
+the newest snapshot plus the newest nightly, never a chain.
+
 Restore needs no harness: `age -d` + `tar -x` + `git clone <bundle>` (the operator runbook's
 restore script). The only subprocesses here are `git` and `age`.
 """
@@ -48,10 +52,20 @@ SNAPSHOT_SUFFIX = ".tar.age"
 SNAPSHOT_GLOB = f"backup-*{SNAPSHOT_SUFFIX}"
 AGE_HEADER = b"age-encryption.org/v1"
 RUN_LOG = "backup-json.log"
+NIGHTLY_GLOB = f"nightly-*{SNAPSHOT_SUFFIX}"
+NIGHTLIES_KEPT = 3  # each holds everything since the snapshot, so the older ones are spares
+BASIS_FILE = "backup-basis.json"  # what the last snapshot's bundles already hold
 
 
 class BackupConfigError(ValueError):
     """The overlay is missing a value the job cannot proceed without."""
+
+
+class NightlyConfig(BaseModel):
+    """The `nightly` key of the overlay block. Present means the nightly is expected to run."""
+
+    dirs: list[Path] = Field(default_factory=list)
+    max_age_days: int = 2
 
 
 class BackupConfig(BaseModel):
@@ -68,6 +82,11 @@ class BackupConfig(BaseModel):
     sqlite: list[Path] = Field(default_factory=list)
     exclude: list[str] = Field(default_factory=list)
     sync_process: str | None = None
+    # Directories whose git checkouts must each be in `repos` or, with a reason, in `skip_repos`.
+    repo_roots: list[Path] = Field(default_factory=list)
+    skip_repos: dict[Path, str] = Field(default_factory=dict)
+
+    nightly: NightlyConfig | None = None
 
     @property
     def snapshot_dir(self) -> Path:
@@ -102,6 +121,8 @@ def load_config(settings: BaseToolkitSettings | None = None) -> BackupConfig:
             "backup.recipient must be an age PUBLIC key (age1…) — the private identity never belongs here"
         )
     proc = get("sync_process")
+    skipped = get("skip_repos", default={})
+    nightly = get("nightly")
     return BackupConfig(
         sync_dir=Path(str(sync_dir)).expanduser(),
         recipient=str(recipient),
@@ -113,6 +134,11 @@ def load_config(settings: BaseToolkitSettings | None = None) -> BackupConfig:
         sqlite=_paths(get("sqlite", default=[])),
         exclude=_strs(get("exclude", default=[])),
         sync_process=str(proc) if proc else None,
+        repo_roots=_paths(get("repo_roots", default=[])),
+        skip_repos={Path(str(p)).expanduser(): str(why) for p, why in skipped.items()}
+        if isinstance(skipped, dict) else {},
+        nightly=NightlyConfig(dirs=_paths(nightly.get("dirs")), max_age_days=nightly.get("max_age_days", 2))
+        if isinstance(nightly, dict) else None,
     )
 
 
@@ -168,10 +194,34 @@ class Manifest(BaseModel):
         return "\n".join(lines) + "\n"
 
 
-def bundle_repo(repo: Path, dest: Path) -> str:
-    """`git bundle create --all` + verify; returns the short HEAD for the manifest."""
+def uncovered_repos(cfg: BackupConfig) -> list[Path]:
+    """Checkouts under `repo_roots` that are neither backed up nor skipped with a reason. A linked
+    worktree (`.git` is a file) is not listed: its commits are in its main repository's bundle."""
+    known = {*cfg.repos, *cfg.skip_repos}
+    return [d for root in cfg.repo_roots if root.is_dir()
+            for d in sorted(root.iterdir()) if (d / ".git").is_dir() and d not in known]
+
+
+def repo_tips(repo: Path) -> list[str]:
+    """The commit or tag every ref points at."""
+    git = which_tool("git") or "git"
+    out = subprocess.run([git, "-C", str(repo), "for-each-ref", "--format=%(objectname)"],
+                         check=True, capture_output=True, text=True)
+    return sorted(set(out.stdout.split()))
+
+
+def bundle_repo(repo: Path, dest: Path, since: list[str] | None = None) -> str | None:
+    """`git bundle create --all` + verify; returns the short HEAD for the manifest. With `since` (the
+    tips an earlier bundle holds) it carries only what is newer, or None when nothing is."""
     run = [which_tool("git") or "git", "-C", str(repo)]
-    subprocess.run([*run, "bundle", "create", str(dest), "--all"], check=True, capture_output=True, text=True)
+    # a tip that was rebased away and collected can no longer be named; the rest still bound the bundle
+    known = [t for t in since or []
+             if subprocess.run([*run, "cat-file", "-e", t], capture_output=True).returncode == 0]
+    span = ["--all", *(["--not", *known] if known else [])]
+    if known and not subprocess.run([*run, "rev-list", "-1", *span], check=True, capture_output=True,
+                                    text=True).stdout.strip():
+        return None
+    subprocess.run([*run, "bundle", "create", str(dest), *span], check=True, capture_output=True, text=True)
     # verify checks prerequisites against the CURRENT repo, so it must run inside one (a
     # scheduler's cwd is not a checkout)
     subprocess.run([*run, "bundle", "verify", str(dest)], check=True, capture_output=True, text=True)
@@ -208,9 +258,11 @@ def tar_dir(src: Path, dest: Path, exclude: list[str]) -> tuple[int, list[str]]:
     return count, warnings
 
 
-def build_snapshot(cfg: BackupConfig, work: Path, now: datetime | None = None) -> Manifest:
+def build_snapshot(cfg: BackupConfig, work: Path, now: datetime | None = None,
+                   basis: dict[str, list[str]] | None = None) -> Manifest:
     """Populate `work` with repos/ sqlite/ dirs/ + the manifest. Missing sources are warnings, not
-    failures — one absent optional dir must never cost the whole snapshot."""
+    failures — one absent optional dir must never cost the whole snapshot. With `basis` (repo → the tips
+    the last snapshot holds) the bundles carry only what is newer."""
     when = now or clock.real_now().astimezone()
     manifest = Manifest(created=when.isoformat(timespec="seconds"), host=platform.node())
     for sub in ("repos", "sqlite", "dirs"):
@@ -221,7 +273,9 @@ def build_snapshot(cfg: BackupConfig, work: Path, now: datetime | None = None) -
             manifest.warnings.append(f"repo missing or not a git checkout: {repo}")
             continue
         dest = work / "repos" / f"{slug_for(repo)}.bundle"
-        head = bundle_repo(repo, dest)
+        head = bundle_repo(repo, dest, (basis or {}).get(str(repo)))
+        if head is None:
+            continue  # nothing since the snapshot
         manifest.entries.append(
             ManifestEntry(
                 kind="repo",
@@ -231,6 +285,9 @@ def build_snapshot(cfg: BackupConfig, work: Path, now: datetime | None = None) -
                 note=f"HEAD {head}",
             )
         )
+
+    for repo in uncovered_repos(cfg):
+        manifest.warnings.append(f"repo not backed up: {repo} (list it in repos or skip_repos)")
 
     for db in cfg.sqlite:
         if not db.is_file():
@@ -281,16 +338,17 @@ def stamp_for(now: datetime) -> str:
     return now.strftime("%Y-%m-%d-%H%M")
 
 
-def seal_and_land(work: Path, cfg: BackupConfig, stamp: str, age_bin: str = "age") -> Path:
+def seal_and_land(work: Path, cfg: BackupConfig, stamp: str, age_bin: str = "age",
+                  prefix: str = "backup") -> Path:
     """Tar the work tree, encrypt it to the recipient, then MOVE the sealed file into the sync
     folder (plaintext never enters the synced tree). Writes the `.sha256` + `.manifest.txt`
     sidecars beside it. Returns the sealed snapshot path."""
     cfg.snapshot_dir.mkdir(parents=True, exist_ok=True)
     scratch = work.parent
-    tar_path = scratch / f"backup-{stamp}.tar"
+    tar_path = scratch / f"{prefix}-{stamp}.tar"
     with tarfile.open(tar_path, "w") as tf:
         tf.add(work, arcname=".")
-    sealed_tmp = scratch / f"backup-{stamp}{SNAPSHOT_SUFFIX}"
+    sealed_tmp = scratch / f"{prefix}-{stamp}{SNAPSHOT_SUFFIX}"
     subprocess.run(
         [age_bin, "-r", cfg.recipient, "-o", str(sealed_tmp), str(tar_path)],
         check=True,
@@ -300,10 +358,10 @@ def seal_and_land(work: Path, cfg: BackupConfig, stamp: str, age_bin: str = "age
     tar_path.unlink()
     final = cfg.snapshot_dir / sealed_tmp.name
     shutil.move(str(sealed_tmp), str(final))
-    (cfg.snapshot_dir / f"backup-{stamp}.sha256").write_text(
+    (cfg.snapshot_dir / f"{prefix}-{stamp}.sha256").write_text(
         f"{sha256_of(final)}  {final.name}\n", encoding="utf-8"
     )
-    shutil.copyfile(work / "MANIFEST.txt", cfg.snapshot_dir / f"backup-{stamp}.manifest.txt")
+    shutil.copyfile(work / "MANIFEST.txt", cfg.snapshot_dir / f"{prefix}-{stamp}.manifest.txt")
     return final
 
 
@@ -325,7 +383,43 @@ def prune(snapshot_dir: Path, keep: int) -> list[Path]:
     return removed
 
 
+def prune_nightlies(snapshot_dir: Path, basis_stamp: str) -> list[Path]:
+    """Drop nightlies made against an earlier snapshot, then all but the newest few."""
+    stamp_at = len("nightly-")
+    nightlies = sorted(snapshot_dir.glob(NIGHTLY_GLOB))
+    current = [n for n in nightlies if n.name[stamp_at:-len(SNAPSHOT_SUFFIX)] >= basis_stamp]
+    removed: list[Path] = []
+    for snap in [n for n in nightlies if n not in current[-NIGHTLIES_KEPT:]]:
+        for p in (snap, *sidecars(snap)):
+            if p.exists():
+                p.unlink()
+                removed.append(p)
+    return removed
+
+
 # ————— the run + its record —————
+
+
+class Basis(BaseModel):
+    """What the last snapshot's bundles hold: its stamp, and each repo's ref tips."""
+
+    stamp: str
+    repos: dict[str, list[str]]
+
+
+def load_basis() -> Basis | None:
+    try:
+        return Basis.model_validate_json((harness_state_dir() / BASIS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _save_basis(basis: Basis) -> None:
+    path = harness_state_dir() / BASIS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(basis.model_dump_json(), encoding="utf-8")
+    tmp.replace(path)
 
 
 class BackupResult(BaseModel):
@@ -390,10 +484,12 @@ def plan(cfg: BackupConfig) -> list[tuple[str, str, bool]]:
 
 
 def run_backup(
-    cfg: BackupConfig, now: datetime | None = None, notify: bool = False, age_bin: str = "age"
+    cfg: BackupConfig, now: datetime | None = None, notify: bool = False, age_bin: str = "age",
+    nightly: bool = False,
 ) -> BackupResult:
     """The whole job: build → seal → land → prune → log (+ bus). A failure is logged + published
-    as an ALERT (when notify) and re-raised, so launchd's exit code and the Inbox both say so."""
+    as an ALERT (when notify) and re-raised, so launchd's exit code and the Inbox both say so. A nightly
+    that lands is logged and not published: it is routine, and `status` watches its age."""
     when = now or clock.real_now().astimezone()
     stamp = stamp_for(when)
     t0 = time.monotonic()
@@ -405,12 +501,28 @@ def run_backup(
             raise BackupConfigError(f"`{age_bin}` not found (PATH + {', '.join(TOOL_DIRS)}) — "
                                     "install it (e.g. `brew install age`)")
         age_bin = resolved_age
+        basis = load_basis() if nightly else None
+        if nightly:
+            if basis is None or not (cfg.snapshot_dir / f"backup-{basis.stamp}{SNAPSHOT_SUFFIX}").is_file():
+                raise BackupConfigError("a nightly builds on a snapshot, and the last one's record or file "
+                                        "is gone — run `hn backup snapshot`")
+            cfg = cfg.model_copy(update={"dirs": cfg.nightly.dirs if cfg.nightly else []})
+        tips = {} if nightly else {str(r): repo_tips(r) for r in cfg.repos if (r / ".git").exists()}
         with tempfile.TemporaryDirectory(prefix="harness-backup-") as tmp:
             work = Path(tmp) / "work"
             work.mkdir()
-            manifest = build_snapshot(cfg, work, when)
-            sealed = seal_and_land(work, cfg, stamp, age_bin=age_bin)
-        pruned = prune(cfg.snapshot_dir, cfg.keep)
+            manifest = build_snapshot(cfg, work, when, basis=basis.repos if basis else None)
+            if basis:
+                (work / "MANIFEST.txt").write_text(
+                    f"nightly: restore on top of backup-{basis.stamp}{SNAPSHOT_SUFFIX}\n" + manifest.text(),
+                    encoding="utf-8")
+            sealed = seal_and_land(work, cfg, stamp, age_bin=age_bin,
+                                   prefix="nightly" if nightly else "backup")
+        if basis:
+            pruned = prune_nightlies(cfg.snapshot_dir, basis.stamp)
+        else:
+            _save_basis(Basis(stamp=stamp, repos=tips))  # only once the bundles that hold it have landed
+            pruned = prune(cfg.snapshot_dir, cfg.keep) + prune_nightlies(cfg.snapshot_dir, stamp)
         result = BackupResult(
             snapshot=str(sealed),
             bytes=sealed.stat().st_size,
@@ -422,7 +534,7 @@ def run_backup(
     except Exception as exc:
         _append_run_log({"ts": when.isoformat(timespec="seconds"), "status": "fail", "error": str(exc)})
         if notify:
-            _publish(False, "backup snapshot FAILED", str(exc)[:400], stamp)
+            _publish(False, f"backup {'nightly' if nightly else 'snapshot'} FAILED", str(exc)[:400], stamp)
         raise
     _append_run_log(
         {
@@ -435,7 +547,7 @@ def run_backup(
             "warnings": len(result.warnings),
         }
     )
-    if notify:
+    if notify and not nightly:
         mb = result.bytes / 1_048_576
         _publish(
             True,
@@ -526,6 +638,12 @@ def status(cfg: BackupConfig, now: datetime | None = None, age_bin: str = "age")
                 fix=f"open -a '{cfg.sync_process}' — and make it a login item",
             )
         )
+    if cfg.repo_roots:
+        missed = uncovered_repos(cfg)
+        checks.append(Check(
+            name="every repo is backed up or skipped with a reason", ok=not missed,
+            detail=", ".join(p.name for p in missed), fix="add to backup.repos or backup.skip_repos",
+        ))
     snaps = sorted(cfg.snapshot_dir.glob(SNAPSHOT_GLOB)) if cfg.snapshot_dir.is_dir() else []
     newest = inspect_snapshot(snaps[-1], when) if snaps else None
     if newest is None:
@@ -545,6 +663,15 @@ def status(cfg: BackupConfig, now: datetime | None = None, age_bin: str = "age")
                 name="age header present", ok=newest.header_ok, fix="the file is not an age archive — re-run"
             )
         )
+    if cfg.nightly is not None:
+        copies = [*snaps, *(sorted(cfg.snapshot_dir.glob(NIGHTLY_GLOB)) if cfg.snapshot_dir.is_dir() else [])]
+        latest = inspect_snapshot(max(copies, key=lambda p: p.stat().st_mtime), when) if copies else None
+        checks.append(Check(
+            name=f"newest copy of either kind fresh (< {cfg.nightly.max_age_days}d)",
+            ok=bool(latest and latest.age_days < cfg.nightly.max_age_days and latest.sha_ok
+                    and latest.header_ok),
+            detail=f"{latest.name} · {latest.age_days}d" if latest else "", fix="hn backup nightly",
+        ))
     last = last_run()
     if last is not None:
         checks.append(

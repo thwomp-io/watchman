@@ -50,11 +50,17 @@ from harness.bus.store import connect as bus_connect
 Handler = Callable[[Request], Awaitable[Response]]
 
 DEFAULT_PORT = 8787
+MAX_EVENTS = 500  # one listing's ceiling
+MAX_BODY_BYTES = 2 * 1024 * 1024  # a batch of events with their payloads; anything larger is not one
 
 
 class _BadRequest(Exception):
     """The request can't be acted on as sent. A handler raises it with the reason; the route wrapper
     answers 400 with that reason, so validation reads as straight-line checks."""
+
+
+class _TooLarge(Exception):
+    """The body is over the route's cap; answered 413."""
 
 
 def _error(message: str, status: int) -> JSONResponse:
@@ -64,7 +70,8 @@ def _error(message: str, status: int) -> JSONResponse:
 def _authorized(request: Request, token: str) -> bool:
     header = request.headers.get("authorization", "")
     supplied = header.removeprefix("Bearer ").strip() if header.startswith("Bearer ") else ""
-    return bool(supplied) and hmac.compare_digest(supplied, token)
+    # as bytes: compare_digest refuses a str holding a non-ASCII character
+    return bool(supplied) and hmac.compare_digest(supplied.encode(), token.encode())
 
 
 def require_token(token: str) -> Callable[[Handler], Handler]:
@@ -80,20 +87,41 @@ def require_token(token: str) -> Callable[[Handler], Handler]:
                 return await handler(request)
             except _BadRequest as e:
                 return _error(str(e), 400)
+            except _TooLarge:
+                return _error("request body too large", 413)
 
         return endpoint
 
     return guard
 
 
+def clamp_limit(value: object, default: int) -> int:
+    """A listing's row limit from outside: 1 to MAX_EVENTS. SQLite reads a negative LIMIT as none.
+    Raises ValueError for something that is not a whole number."""
+    return max(1, min(int(str(default if value in (None, "") else value)), MAX_EVENTS))
+
+
+async def read_body(request: Request, cap: int) -> bytes:
+    """The request's body, refused as soon as it passes `cap` instead of after it is all in memory."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > cap:
+        raise _TooLarge
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > cap:
+            raise _TooLarge
+    return bytes(body)
+
+
 async def _json(request: Request, *, optional: bool = False) -> Any:
     """The request's JSON body. With `optional`, an empty body is an empty object."""
-    raw = await request.body()
+    raw = await read_body(request, MAX_BODY_BYTES)
     if not raw and optional:
         return {}
     try:
         return json.loads(raw)
-    except json.JSONDecodeError:
+    except ValueError:  # not JSON, or not text
         raise _BadRequest("body must be JSON") from None
 
 
@@ -199,7 +227,7 @@ class _BusApi:
     async def list_events(self, request: Request) -> JSONResponse:
         q = request.query_params
         try:
-            limit = min(int(q.get("limit", "50")), 500)
+            limit = clamp_limit(q.get("limit"), 50)
         except ValueError:
             raise _BadRequest("limit must be an integer") from None
         with self._service() as svc:

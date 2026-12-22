@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from harness import clock
@@ -55,6 +56,8 @@ from harness.finance.models import (
 from harness.finance.providers import get_fundamentals_provider, get_market_data_provider
 from harness.finance.providers.base import FundamentalsProvider, MarketDataProvider, ProviderError
 from harness.finance.providers.news_provider import fetch_recent_filings, fetch_yahoo_headlines
+
+BARS_BATCH = 10  # symbols per price-history request: about two pages each over eight years
 
 
 class FinanceService:
@@ -460,16 +463,48 @@ class FinanceService:
 
     # ---- correlate (the "is this a real diversifier?" surface) ----
     def held_symbols(self) -> list[str]:
-        """Quotable portfolio symbols, largest cost basis first, deduped across lots (no network)."""
+        """Quotable portfolio symbols, largest cost basis first, deduped across lots (no network). A sold
+        name the ledger keeps with no shares is not held."""
         basis: dict[str, float] = {}
         for h in self.reader.read_portfolio().holdings:
-            if h.quotable:
+            if h.quotable and h.shares:
                 basis[h.symbol] = basis.get(h.symbol, 0.0) + (h.cost_basis or 0.0)
         return sorted(basis, key=lambda s: -basis[s])
 
     def _daily_closes(self, symbol: str, start: date, end: date | None = None) -> list[tuple[date, float]]:
         bars = self.history(symbol, start=start.isoformat(), end=end.isoformat() if end else None)
         return [(date.fromisoformat(b.t[:10]), b.c) for b in bars]
+
+    def _daily_closes_many(
+        self, symbols: list[str], start: date, end: date
+    ) -> dict[str, list[tuple[date, float]] | ProviderError]:
+        """`_daily_closes` for each symbol, or the error that stood in its way. Symbols are asked for in
+        batches where the provider takes them; a batch that fails is asked for again one by one, so one
+        bad symbol costs only itself."""
+        from harness.finance.scan import run_parallel
+
+        def one(symbol: str) -> list[tuple[date, float]] | ProviderError:
+            try:
+                return self._daily_closes(symbol, start, end)
+            except ProviderError as e:
+                return e
+
+        many = getattr(self._provider(), "get_bars_many", None)
+        if many is None or len(symbols) < 2:
+            return {s: one(s) for s in symbols}
+        batches = [symbols[i:i + BARS_BATCH] for i in range(0, len(symbols), BARS_BATCH)]
+
+        def ask(batch: list[str]) -> dict[str, list[Bar]]:
+            got: dict[str, list[Bar]] = many(batch, start=start.isoformat(), end=end.isoformat())
+            return got
+
+        fetched = run_parallel([(",".join(b), partial(ask, b)) for b in batches])
+        out: dict[str, list[tuple[date, float]] | ProviderError] = {}
+        for batch, got in zip(batches, fetched, strict=True):
+            for s in batch:
+                out[s] = one(s) if got.value is None else [
+                    (date.fromisoformat(b.t[:10]), b.c) for b in got.value.get(s.upper(), [])]
+        return out
 
     def moves(self, symbols: list[str], start: date, end: date,
               groups: dict[str, list[str]] | None = None) -> MovesTable:
@@ -486,12 +521,10 @@ class FinanceService:
         series: dict[str, list[tuple[date, float]]] = {}
         sources: dict[str, str] = {}
         failed: dict[str, str] = {}
-        for sym in wanted:
-            try:
-                closes = self._daily_closes(sym, lead, end)
-            except ProviderError as e:
-                closes, failed[sym] = [], str(e).split(" — ")[0]
-            if closes:
+        for sym, closes in self._daily_closes_many(wanted, lead, end).items():
+            if isinstance(closes, ProviderError):
+                failed[sym] = str(closes).split(" — ")[0]
+            elif closes:
                 series[sym] = closes
             else:
                 failed.setdefault(sym, "no bars on the exchange feed")

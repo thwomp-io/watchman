@@ -25,8 +25,8 @@ Gating (the door is read-only by design):
 Security model (inherits the bus server's): bearer token on every call (the caller mounts these
 routes into `create_app()`, one server / one token / one bind); the tailnet is the perimeter.
 Spawns are DOUBLY constrained: the client passes only (lane, id) — commands come from the
-operator-owned config, exactly like commands.rs — and a belt-and-braces allowlist rejects any
-resolved command that isn't the `hn` engine on a known lane.
+dashboards and registry, and `console/verbs.py` refuses any that is not a listed reading verb of the
+`hn` engine, since a client allowed to save a dashboard writes that config.
 
 ⚠ Demo-seal caveat: these read paths serve the REAL corpus and
 config; the demo-pack seal (TRACKER_PATH/WEIGHTS_PACK/state redirects) is NOT yet applied here.
@@ -56,14 +56,12 @@ from starlette.routing import Route
 
 from harness import __version__, clock
 from harness.bus.service import BusService
-from harness.console import dashboards, scenario
+from harness.console import dashboards, scenario, verbs
 from harness.paths import augmented_path
 from harness.settings import BaseToolkitSettings
 
 # ————— roots + shared config reads ————————————————————————————————————————————————————————————
 
-# Lanes the spawn allowlist accepts — the read-only engine surface the dashboards/surfaces use.
-ALLOWED_LANES = {"finance", "career", "travel", "bus", "beads"}
 # Mirrors commands.rs VAULT_SKIP/VAULT_MAX_DEPTH/IMG_EXT — keep in sync (the native app, the served
 # console and the webview must list the same files).
 VAULT_SKIP = {"node_modules", "__pycache__", "target", "dist", "screenshots", "tmp"}
@@ -147,30 +145,6 @@ def _read_vault_file(path: str) -> str:
 # ————— spawn allowlist + helpers (the run_json_command port) ———————————————————————————————————
 
 
-def _validate_tool(cmd: str, args: list[str]) -> None:
-    """Belt-and-braces over config trust: the only spawnable tool is the `hn` engine (bare or via
-    `uv run`), on an allowlisted lane. Config is operator-owned (same trust model as commands.rs),
-    but a server should still refuse to become a generic command runner."""
-    if cmd == "hn":
-        tool_args = args
-    elif cmd == "uv" and args[:1] == ["run"] and "hn" in args:
-        tool_args = args[args.index("hn") + 1 :]
-    else:
-        raise CommandError(f"command not allowlisted: {cmd} {' '.join(args[:2])}")
-    lane = tool_args[0] if tool_args else ""
-    if lane not in ALLOWED_LANES and lane not in _private_lanes():
-        raise CommandError(f"lane not allowlisted: {lane or '(none)'}")
-
-
-def _private_lanes() -> list[str]:
-    """Lanes mounted by the private extension seam (`harness.cli.PRIVATE_LANES`) are trusted by
-    construction — the operator's own branch put them there — so the door accepts their spawns
-    without the public allowlist naming them. Lazy import: cli imports the lanes, not the door."""
-    from harness.cli import PRIVATE_LANES
-
-    return PRIVATE_LANES
-
-
 _TODAY_RE = re.compile(r"\{today(?:\+(\d+))?\}")
 
 
@@ -248,7 +222,7 @@ def _run_json_command(cmd: str, args: list[str], cwd: str, label: str) -> str:
     """Spawn a registered read-only command and return its validated JSON stdout — the shared
     engine behind surfaces and command-widgets, now cached + deduped. A registered
     command MUST emit JSON; config errors surface loudly, never as blank panels."""
-    _validate_tool(cmd, args)
+    verbs.check_read(cmd, args)
     args = _substitute_dates(args)
     key = _spawn_key(cmd, args, cwd)
     return _cached_spawn(key, lambda: _execute_json_command(cmd, args, cwd, label))
@@ -320,15 +294,19 @@ def _event_wire(e: Any) -> dict[str, Any]:
 
 
 def _h_list_events(args: dict[str, Any]) -> list[dict[str, Any]]:
+    from harness.bus.server import clamp_limit
+
+    try:
+        limit = clamp_limit(args.get("limit"), 100)  # the bus route's own ceiling
+    except ValueError as exc:
+        raise CommandError("limit must be a whole number") from exc
     svc = BusService(scenario.bus_db())
     try:
         events = svc.list_events(
             unread_only=bool(args.get("unreadOnly", False)),
             lane=args.get("lane") or None,
             kind=args.get("kind") or None,
-            # Same ceiling as the bus route (`/api/bus/events` caps at 500): the door mirrors the
-            # native command, but a browser-side caller must not be able to pull the whole store.
-            limit=min(int(args.get("limit") or 100), MAX_EVENTS_LIMIT),
+            limit=limit,
         )
         return [_event_wire(e) for e in events]
     finally:
@@ -877,8 +855,8 @@ def _h_set_active_pack(args: dict[str, Any]) -> None:
 
 def _h_run_producer(args: dict[str, Any]) -> str:
     """Re-run a registered producer (a standing agent's `hn` verb) under the active scenario. The
-    client names a producer id; the command comes from the operator's registry and passes the same
-    `hn`-on-a-known-lane allowlist as every spawn. Returns "<label> → exit <code>" (the native
+    client names a producer id; the command comes from the operator's registry and must be a
+    producer verb of `console/verbs.py`. Returns "<label> → exit <code>" (the native
     contract); producers publish to the bus, they don't answer with JSON."""
     import os
     import shutil
@@ -889,7 +867,7 @@ def _h_run_producer(args: dict[str, Any]) -> str:
     if producer is None:
         raise CommandError(f"unknown producer: {pid}")
     cmd, argv = str(producer.get("cmd", "")), [str(a) for a in producer.get("args", [])]
-    _validate_tool(cmd, argv)
+    verbs.check_producer(cmd, argv)
     argv = _substitute_dates(argv)
     env = scenario.spawn_env({**os.environ, "PATH": augmented_path(os.environ.get("PATH", ""))})
     hn = shutil.which("hn", path=env["PATH"])
@@ -912,6 +890,7 @@ def _h_save_dashboard(args: dict[str, Any]) -> None:
     dash = args.get("dashboard")
     if not isinstance(dash, dict):
         raise CommandError('"dashboard" must be an object')
+    verbs.check_dashboard(dash)
     try:
         dashboards.save_to(_config_dir() / "dashboards", dash)
     except (ValueError, OSError) as exc:
@@ -985,7 +964,6 @@ from harness.pocket.door import HANDLERS as _POCKET_HANDLERS  # noqa: E402
 
 HANDLERS.update(_POCKET_HANDLERS)
 MAX_BODY_BYTES = 64 * 1024  # invoke args are tiny; see the check in invoke()
-MAX_EVENTS_LIMIT = 500  # the bus route's ceiling, mirrored on the door
 
 # Writes answer 403 unless the serve enables them (`console_routes(writes=…)`): the door is
 # read-only by default. set_bus_config/test_bus_connection stay gated everywhere — connection
@@ -1057,7 +1035,7 @@ def console_routes(token: str, writes: frozenset[str] = frozenset()) -> list[Rou
     writes = frozenset(writes) & WRITE_GATED - {"set_bus_config", "test_bus_connection"}
     _serve_writes = writes
     clock.use(scenario.pinned_instant)  # this process follows the loaded sample pack's moment
-    from harness.bus.server import require_token
+    from harness.bus.server import read_body, require_token
 
     async def invoke(request: Request) -> JSONResponse:
         cmd = request.path_params["cmd"]
@@ -1073,16 +1051,11 @@ def console_routes(token: str, writes: frozenset[str] = frozenset()) -> list[Rou
             return JSONResponse({"error": f"unknown command: {cmd}"}, status_code=404)
         # Invoke bodies are small arg objects (a path, a lane+id, a list of ids). Anything past the
         # cap is not a console call — refuse before parsing rather than JSON-decode an arbitrary
-        # upload on the event loop. Header first (cheap), then the read body as the real check.
-        declared = request.headers.get("content-length")
-        if declared and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
-            return JSONResponse({"error": "request body too large"}, status_code=413)
-        body = await request.body()
-        if len(body) > MAX_BODY_BYTES:
-            return JSONResponse({"error": "request body too large"}, status_code=413)
+        # upload on the event loop.
+        body = await read_body(request, MAX_BODY_BYTES)
         try:
             args: Any = json.loads(body) if body else {}
-        except json.JSONDecodeError:
+        except ValueError:
             return JSONResponse({"error": "body must be JSON"}, status_code=400)
         if not isinstance(args, dict):
             return JSONResponse({"error": "body must be a JSON object of args"}, status_code=400)

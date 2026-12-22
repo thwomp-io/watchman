@@ -28,19 +28,28 @@ def defensive(
                              help="delayed_sip (consolidated closes, default) | iex"),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
-    """The defensive view: what protected the book on its bad days, and what that protection costs.
+    """The defensive view: what each defensive name is, and how it has behaved.
 
-    Scores the defensive roster (the user config's `finance.global_settings.defensive`: `roster`,
-    `screened_out`, `target_pct`, optionally `rules`, `sessions`, `pass_line`) from daily closes. A
-    day-set is every session in the window on which a rule's symbol closed at or below its
-    threshold. Per name: the average close-to-close move on each day-set with pass or fail, the
-    correlation to the first rule's symbol, annualized volatility, the distance from the window's
-    high close, the projections bank's 12-month low corner and forward multiple when the name is
-    banked, and the held weight. Each name also carries a profile: the company's name, and the
-    one-line description and tags its roster entry gives (`{symbol, name, about, tags}` in place of
-    a bare symbol); a name with no tags shows the SEC's industry label. The sleeve line gives the
-    roster's held weight, the part of it that passes every test, and the target. Price returns
-    only. No forecast and no ranking by upside."""
+    Leads with one table grouped by kind of business, from the user config's
+    `finance.global_settings.defensive` (`roster`, `screened_out`, `target_pct`; optionally
+    `records`, `sleeves`, `history_start`, `stress_year`, `earnings_since`, `rules`, `sessions`,
+    `pass_line`). Per
+    name: the record's earnings line, debt / EBITDA and dividend cover (`records` is a path in the
+    corpus to a YAML file the user writes from filings; a name without one reads "not read yet");
+    the worst fall since `history_start` (default 2018-01-01) and the worst fall inside
+    `stress_year` (default 2022; peak and trough both in that year), from daily closes, with a
+    record's `history_from` moving the start past a spin-off; today's multiple on the record's own
+    earnings basis beside its own range, taken on the last daily close (outside regular hours, the
+    official close); and the held weight. Above it, each sleeve's held weight against its own target
+    (`sleeves`: a list of {key, label, target_pct, symbols}; a record names its sleeve, `symbols`
+    adds names without one, such as a fund). No score and no ranking.
+
+    The bad-day tests follow as a final check: a day-set is every session in the window on which a
+    rule's symbol closed at or below its threshold, and a name's number is its average move on those
+    sessions, judged pass or fail only when it is more than two standard errors from zero ("no clear
+    move" inside that band). Also correlation to the first rule's symbol, volatility, distance from
+    the window's high, and the projections bank's 12-month low corner and forward multiple. Price
+    returns only."""
     import datetime as dt
 
     from harness.finance import defensive as bl
@@ -54,13 +63,18 @@ def defensive(
         known = {**{r.key: r for r in bl.DEFAULT_RULES}, **{r.key: r for r in base}}
         rules = bl.merge_rules(base, [bl.parse_rule(r, known) for r in rule])
         last = dt.date.fromisoformat(end) if end else None
+        extra = bl.view_settings(cfg)
         svc = finance_service(feed)
         view = bl.build_view(
             svc, roster, rules,
             sessions=sessions or int(cfg.get("sessions") or bl.DEFAULT_SESSIONS),
             pass_line=pass_line if pass_line is not None else float(cfg.get("pass_line") or 0.0),
-            end=last, industries=bl.industry_lookup(svc),
+            end=last, industries=bl.industry_lookup(svc), records=extra["records"],
+            sleeves=extra["sleeves"], history_start=extra["history_start"],
+            stress_year=extra["stress_year"], earnings_since=extra["earnings_since"],
         )
+        if extra["warnings"]:
+            view.setdefault("warnings", []).extend(extra["warnings"])
     except bl.DefensiveError as e:
         hint = ("add finance.global_settings.defensive to harness.yaml: roster: [SYM, …], "
                 "screened_out: [SYM, …], target_pct: N") if "roster" in str(e) else None
@@ -110,9 +124,87 @@ def _sorted(rows: list[dict[str, Any]], sort: str, rule_keys: list[str]) -> list
 
 
 def _render(view: dict[str, Any]) -> None:
+    _render_criteria(view)
+    _render_bad_days(view)
+
+
+_TONE = {"good": "green", "watch": "yellow", "bad": "red", "neutral": "dim"}
+
+
+def _toned(reading: dict[str, Any] | None, text: str | None = None) -> str:
+    if not reading:
+        return "—"
+    color = _TONE.get(reading.get("tone") or "neutral", "")
+    return f"[{color}]{text if text is not None else reading.get('text') or '—'}[/{color}]"
+
+
+def _cover_text(cover: dict[str, Any] | None) -> str | None:
+    if not cover:
+        return None
+    if cover.get("pct") is None:
+        return str(cover.get("text") or "—")
+    return f"{cover['pct']:.0f}%" + (f", {cover['text']}" if cover.get("text") else "")
+
+
+def _render_criteria(view: dict[str, Any]) -> None:
+    hist = view.get("history") or {}
+    start, year = (hist.get("start") or "")[:4], hist.get("stress_year")
+    since = hist.get("earnings_since") or start
+    console.print("\n[bold]DEFENSIVE NAMES[/bold]")
+    for s in view.get("sleeves") or []:
+        target = "" if s["target_pct"] is None else f" · target {s['target_pct']:g}%"
+        held = f" ({', '.join(s['held'])})" if s["held"] else ""
+        console.print(f"  {s['held_weight_pct']:.1f}% held{target}  [dim]{s['label']}{held}[/dim]",
+                      highlight=False)
+    t = Table(pad_edge=False)
+    for col, just in (("", "left"), (f"Earnings since {since}", "left"), ("Debt/EBITDA", "right"),
+                      ("Div / FCF", "right"), (f"Fall since {start}", "right"), (f"Fall {year}", "right"),
+                      ("Multiple · own range", "left"), ("Held", "right")):
+        t.add_column(col, justify=just, no_wrap=col != f"Earnings since {since}")  # type: ignore[arg-type]
+    rows = {r["symbol"]: r for r in view["rows"]}
+    for g in view.get("groups") or [{"kind": "", "symbols": list(rows)}]:
+        t.add_section()
+        if g["kind"]:
+            t.add_row(f"[dim]{g['kind']}[/dim]")
+        for sym in g["symbols"]:
+            r = rows[sym]
+            rec, falls, m = r.get("record"), r.get("falls") or {}, r.get("multiple")
+            name = sym + (" ⊘" if r["screened_out"] else "")
+            if rec:
+                debt = rec.get("net_debt_ebitda")
+                cover = rec.get("dividend_cover")
+                cover_text = _cover_text(cover)
+                cells = [_toned(rec.get("earnings")),
+                         "—" if debt is None else ("net cash" if debt < 0 else f"{debt:.1f}x"),
+                         _toned(cover, cover_text)]
+            else:
+                cells = ["[dim italic]not read yet[/dim italic]", "", ""]
+            short = "*" if falls.get("short_history") else ""
+            since = "—" if falls.get("since_pct") is None else f"{falls['since_pct']:.0f}%{short}"
+            in_year = "—" if falls.get("year_pct") is None else f"{falls['year_pct']:.0f}%"
+            mult = "—" if not m else (f"{m['now']:g}x · {m['low']:g}–{m['high']:g}x" if m["low"] is not None
+                                      else f"{m['now']:g}x")
+            held = "—" if r["held_weight_pct"] is None else f"{r['held_weight_pct']:.1f}%"
+            t.add_row(name, *cells, since, in_year, mult, held)
+    console.print(t)
+    for r in view["rows"]:
+        falls = r.get("falls") or {}
+        if falls.get("from_why"):
+            console.print(f"[dim]  {r['symbol']}: prices from {falls['from']} ({falls['from_why']})[/dim]")
+        elif falls.get("short_history"):
+            console.print(f"[dim]  {r['symbol']}*: prices only from {falls['from']}[/dim]")
+    recs = view.get("records") or {}
+    read = f"company figures read {recs['as_of']}" if recs.get("as_of") else "no company records configured"
+    console.print(f"[dim]  {read}; price history through {hist.get('through') or '—'}[/dim]")
+    for w in view.get("warnings", []):
+        console.print(f"[yellow]  {w}[/yellow]")
+
+
+def _render_bad_days(view: dict[str, Any]) -> None:
     w = view["window"]
-    console.print(f"\n[bold]DEFENSIVE VIEW[/bold] · {w['sessions']} sessions {w['start']} → {w['end']} · "
-                  f"pass = average move ≥ {view['pass_line']:g}%")
+    console.print(f"\n[bold]FINAL CHECK: BAD DAYS[/bold] · {w['sessions']} sessions {w['start']} → "
+                  f"{w['end']} · pass = average move ≥ {view['pass_line']:g}%, judged when clear of "
+                  "the noise")
     for r in view["rules"]:
         judged = "" if r["test"] else " (shown, not a test)"
         console.print(f"  {r['label']}: {r['rule']} · {r['days']} days{judged}", highlight=False)
@@ -134,7 +226,9 @@ def _render(view: dict[str, Any]) -> None:
         cells = []
         for r in view["rules"]:
             tst = row["tests"][r["key"]]
-            mark = "" if tst["pass"] is None else ("[green]✓[/green]" if tst["pass"] else "[red]✗[/red]")
+            verdict = tst.get("verdict")
+            mark = {"pass": "[green]✓[/green]", "fail": "[red]✗[/red]", "no clear move": "[dim]~[/dim]"}.get(
+                verdict or "", "")
             cells.append("—" if tst["avg_pct"] is None else f"{signed(tst['avg_pct'])}{mark}")
         bank = row["bank"] or {}
         low = bank.get("low_12mo_pct")
@@ -153,15 +247,16 @@ def _render(view: dict[str, Any]) -> None:
         )
     console.print(t)
     s = view["sleeve"]
-    target = "" if s["target_pct"] is None else f" against a target of {s['target_pct']:g}%"
     g = s["weight_by_grade"]
-    console.print(f"  Sleeve: {s['held_weight_pct']:.1f}% held{target} · [green]{g['strong']:.1f}% passes "
-                  f"every test[/green] ({', '.join(s['passing']) or 'none'}) · [yellow]{g['mixed']:.1f}% "
-                  f"fails one[/yellow] · [red]{g['weak']:.1f}% fails two or more[/red]", highlight=False)
+    console.print(f"  Of {s['held_weight_pct']:.1f}% held: [green]{g['strong']:.1f}% passes every clear "
+                  f"test[/green] ({', '.join(s['passing']) or 'none'}) · "
+                  f"[yellow]{g['mixed']:.1f}% fails one[/yellow] · "
+                  f"[red]{g['weak']:.1f}% fails two or more[/red]", highlight=False)
     for row in view["rows"]:
         if row["available"] and row["data_note"]:
             console.print(f"[yellow]  {row['symbol']}: {row['data_note']}[/yellow]")
-    console.print(f"[dim]  Corr = correlation of daily moves to {view['corr_to']} · ⊘ screened out · "
-                  "* the bank entry predates the company's latest report[/dim]")
-    for n in [*view["notes"], *view.get("warnings", [])]:
+    console.print(f"[dim]  ~ no clear move (inside two standard errors of zero) · Corr = correlation of "
+                  f"daily moves to {view['corr_to']} · ⊘ screened out · * the bank entry predates the "
+                  "company's latest report[/dim]")
+    for n in view["notes"]:
         console.print(f"[dim]  {n}[/dim]")

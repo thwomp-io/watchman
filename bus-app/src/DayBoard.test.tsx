@@ -4,12 +4,13 @@ import DayBoard, { barScale } from "./DayBoard";
 import type { DayGL, DayGLPosition } from "./generated/contracts";
 
 const pos = (symbol: string, day_gl: number, over: Partial<DayGLPosition> = {}): DayGLPosition => ({
-  symbol, name: "", account: "brokerage", kind: "exact", market_value: 1000, day_gl, day_pct: day_gl / 10,
+  symbol, name: "", account: "brokerage", kind: "exact", basis: "quote", market_value: 1000, day_gl, day_pct: day_gl / 10,
   total_gl_pct: 25, group: "other", ...over,
 });
 const day = (positions: DayGLPosition[]): DayGL => ({
   total_day_gl: positions.reduce((a, p) => a + p.day_gl, 0), total_day_pct: -2.5, exact_day_gl: 0,
-  est_day_gl: null, est_coverage_pct: null, flat_value: 0, net_worth: 0, quoted_positions: 0,
+  est_day_gl: null, est_coverage_pct: null, fund_day_gl: null, fund_basis: null, fund_title: "",
+  flat_value: 0, net_worth: 0, quoted_positions: 0,
   quote_gaps: [], accounts: {}, rows: [], notes: [], positions,
   groups: [{ id: "chips", label: "Chips", day_gl: -400, value: 2000, count: 1 }, { id: "FUND", label: "FUND (est)", day_gl: -100, value: 5000, count: 1 }, { id: "other", label: "Other", day_gl: 50, value: 1000, count: 1 }],
 });
@@ -42,6 +43,17 @@ describe("DayBoard", () => {
     expect(container.querySelector(".day-group.total")!.textContent).toContain("(est)");
     fireEvent.mouseEnter(container.querySelector('.day-bar-row[data-symbol="FUND"]')!);
     expect(screen.getByRole("tooltip").textContent).toContain("estimated from its proxy basket");
+  });
+
+  it("draws a fund whose session NAV is synced like any exact line, and says the NAV is published", () => {
+    const { container } = render(<DayBoard data={day([pos("AAA", -400), pos("FUND", 85, { kind: "exact", basis: "nav" })])} />);
+    expect(container.querySelector('[data-symbol="FUND"] .day-track i')!.className).not.toContain("est");
+    expect(container.querySelector(".day-group.total")!.textContent).not.toContain("(est)");
+    expect(container.querySelector('.book-tile.est')).toBeNull();
+    fireEvent.mouseEnter(container.querySelector('.day-bar-row[data-symbol="FUND"]')!);
+    const tip = screen.getByRole("tooltip").textContent;
+    expect(tip).toContain("the fund's published NAV");
+    expect(tip).not.toContain("estimated");
   });
 
   it("recolors the map by gain against cost, where no tile is an estimate", () => {

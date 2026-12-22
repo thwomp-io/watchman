@@ -5,6 +5,49 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-21
+
+A security pass over the served console and the pocket agent, and a Defensive view that leads with each
+company's record.
+
+### Security
+- The console runs a listed set of reading commands (`console/verbs.py`), without the flags that write a
+  file, publish, commit or submit. Before, a serve that allowed saving dashboards let a client save a
+  widget over any command in an allowed lane, and run it. The check is made when a dashboard is saved and
+  again when it runs. If a dashboard of yours is refused, the error names the command or the flag.
+- The pocket agent could write a file through a flag on a reading command (`git log --output=FILE`). Those
+  flags are refused, and the OS sandbox now denies writes to everything the agent can read except the bead
+  database (`pocket.write_dirs`). The self-test at start attempts the write and refuses to serve if it lands.
+- `serde_json` 1.0.157 in the desktop app, for RUSTSEC-2026-0649, -0650 and -0659.
+- The bus server answers 401 to any malformed token, holds its row ceiling for a negative `limit`, and
+  refuses an oversized body before reading all of it.
+
+### Added
+- **`hn finance shorts`**: FINRA short interest and daily short-sale volume per symbol, with days to cover,
+  the change between settlements, and FINRA's own publication schedule. Keyless.
+- **`hn travel typical`**: typical temperatures and wet or snow days for dates past the forecast, from the
+  same calendar days in the last ten years. `hn travel weather` answers far-off dates the same way, labeled.
+- **`hn backup nightly`**: what changed since the last snapshot, sealed beside it, so a restore is the newest
+  snapshot plus the newest nightly. `repo_roots` makes `hn backup status` fail on a checkout nothing backs up.
+- **Chat**: a new conversation starts from a short handoff note on the last one, and the tab says plainly when
+  the console can't be reached, keeping an unsent message with Resend.
+
+### Changed
+- **The Defensive view** leads with one table of what makes a name defensive: earnings record, debt, dividend
+  cover, its falls since 2018, and today's multiple against its own range. The bad-day tests are a closed
+  final check, judged only when an average clears two standard errors. Each sleeve is measured against its
+  own target. It builds in about a quarter of the time.
+- The day's gain or loss uses a fund's published NAV once it is in, and its proxy estimate until then; each
+  figure says which.
+- Every dashboard panel's content is inset from its border by the same amount.
+- Dependencies updated in every ecosystem.
+
+### Fixed
+- The day board shows every position; on a full book the largest gain sat below the panel's edge.
+- The trap map's rungs are readable: a style for the career ladders had halved their height.
+- A pulse that fails before it publishes offers the same headlines again on its next run.
+- An agent that exits before reading its prompt is an error in the chat; it stopped the runner.
+
 ## [0.20.0] - 2026-12-07
 
 Seven tabs draw their data where they used to list it. Each new view is a widget kind over a

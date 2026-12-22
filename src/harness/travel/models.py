@@ -340,10 +340,70 @@ class DailyWeather(BaseModel):
     sunset: str = ""
 
 
+class WeatherHistory(BaseModel):
+    """Past daily weather for a point, always °F and inches: what typical conditions are read from."""
+
+    days: list[DailyWeather] = Field(default_factory=list)
+    timezone: str = ""
+    elevation_m: float | None = None  # the ground height the temperatures are for
+
+
+class TypicalConditions(BaseModel):
+    """The same calendar days in past years: history, not a forecast. See `harness.travel.typical`."""
+
+    basis: str = "past years, not a forecast"
+    # The archive is a weather model's record of the past, not a thermometer's (see the provider's header).
+    accuracy: str = "modeled, not station readings: temperatures can be several degrees off"
+    start: str  # YYYY-MM-DD, the dates being planned
+    end: str
+    first_year: int
+    last_year: int
+    years: int
+    days_sampled: int
+    high_avg: float
+    high_min: float  # the coldest and warmest high in the sample
+    high_max: float
+    low_avg: float
+    low_min: float
+    low_max: float
+    wet_days_pct: int | None = None  # share of days with 0.1 in (2.5 mm) or more of rain or melted snow
+    snow_days_pct: int | None = None  # share of days with 0.1 in or more of new snow
+    # The ground height the temperatures are for. Rain and snow describe the surrounding area and are not
+    # adjusted for height, so a summit or a canyon floor nearby can be very different.
+    elevation: int | None = None
+    elevation_unit: str = "ft"
+    temperature_unit: str = "°F"
+
+    def row(self) -> dict[str, str]:
+        """One table row, as a person reads it."""
+        def pct(v: int | None) -> str:
+            return "—" if v is None else f"{v}%"
+
+        return {
+            "dates": _date_span(self.start, self.end),
+            "high": f"{round(self.high_avg)}° ({round(self.high_min)} to {round(self.high_max)})",
+            "low": f"{round(self.low_avg)}° ({round(self.low_min)} to {round(self.low_max)})",
+            "wet_days": pct(self.wet_days_pct),
+            "snow_days": pct(self.snow_days_pct),
+            "elevation": "—" if self.elevation is None else f"{self.elevation:,} {self.elevation_unit}",
+            "sample": f"{self.first_year}–{self.last_year}, {self.days_sampled} days",
+        }
+
+
+class TypicalPlace(BaseModel):
+    """One place in a comparison, with a summary per window in the order asked."""
+
+    city: str  # as asked
+    location: str = ""  # as resolved
+    windows: list[TypicalConditions] = Field(default_factory=list)
+    error: str = ""  # why this place has no answer; the others still do
+
+
 class WeatherForecast(BaseModel):
     """A live daily forecast for a place over a window — the harness's weather *sense*.
 
     The dynamic counterpart to the corpus's climate-averages: real conditions on the trip dates.
+    `typical` covers the part of the window no forecast reaches, and only when the caller asked for it.
     """
 
     location: str  # resolved display name, e.g. "Denver, Colorado, US"
@@ -353,7 +413,9 @@ class WeatherForecast(BaseModel):
     temperature_unit: str = "°F"
     precipitation_unit: str = "inch"
     wind_unit: str = "mph"  # gusts unit (mph with imperial, km/h with metric)
-    days: list[DailyWeather] = Field(default_factory=list)
+    days: list[DailyWeather] = Field(default_factory=list)  # forecast days only
+    typical: TypicalConditions | None = None
+    note: str = ""  # why `typical` is missing when it was asked for and the forecast days still came
 
     def rows(self) -> list[dict[str, str]]:
         """The days as a person reads them: whole degrees, the rain chance and amount, gusts with their
@@ -390,6 +452,19 @@ class WeatherForecast(BaseModel):
                 "daylight": f"{clock(d.sunrise)}–{clock(d.sunset)}" if d.sunrise and d.sunset else "",
             })
         return out
+
+
+def _date_span(start: str, end: str) -> str:
+    """`Jan 8–11, 2027`, or both halves in full when the span crosses a month or a year."""
+    from datetime import date as _date
+
+    a, b = _date.fromisoformat(start), _date.fromisoformat(end)
+    if a == b:
+        return f"{a:%b} {a.day}, {a.year}"
+    if a.year != b.year:
+        return f"{a:%b} {a.day}, {a.year} – {b:%b} {b.day}, {b.year}"
+    tail = f"{b.day}" if a.month == b.month else f"{b:%b} {b.day}"
+    return f"{a:%b} {a.day}–{tail}, {b.year}"
 
 
 def _weekday(iso: str) -> str:

@@ -4,6 +4,7 @@
   "context_window": 1000000,
   "cwd": "~/corpus",
   "limits": {"five_hour": 0.31, "seven_day": 0.12},
+  "carried_over": "The user asked when the Cloudflare onsite is and what to review first; the prep list was given. Still open: a practice run of the systems-design round.",
   "turns": [
     {
       "user": "When is my Cloudflare onsite, and what should I review tonight?",

@@ -133,6 +133,7 @@ export default function DayBoard({ data, initialMode = "day" }: { data: DayGL; i
           `${usd0(hovered.market_value)} · today ${signedUsd(hovered.day_gl)} (${signedPct(hovered.day_pct)})`,
           hovered.total_gl_pct != null && `against cost ${signedPct(hovered.total_gl_pct)}`,
           hovered.kind === "est" && "today's move is estimated from its proxy basket",
+          hovered.basis === "nav" && "today's move is the fund's published NAV",
         ]} />
       )}
     </div>

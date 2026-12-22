@@ -11,7 +11,8 @@ import { pocketReset, pocketSend, pocketState, pocketStop } from "./chatApi";
 import "./Chat.css";
 import type { PocketEntry, PocketQueued, PocketStatus } from "./generated/contracts";
 import {
-  type ChatItem, derivePill, fmtDuration, fmtTokens, groupEntries, resetIn, type Step,
+  agoText, type ChatItem, derivePill, fmtDuration, fmtTokens, groupEntries, isUnreachable, resetIn, type Step,
+  withTimeout,
 } from "./chatModel";
 import { clockMs } from "./clock";
 
@@ -54,7 +55,8 @@ function Bubble({ item }: { item: Exclude<ChatItem, { kind: "steps" }> }) {
   return (
     <div className={`chat-msg chat-${item.kind}`}>
       <div className="chat-bubble">
-        {item.kind === "assistant"
+        {item.kind === "summary" && <span className="chat-summary-label">Carried over from the last conversation</span>}
+        {item.kind === "assistant" || item.kind === "summary"
           ? <div className="vault-md chat-md"><ReactMarkdown remarkPlugins={[remarkGfm]}>{item.text}</ReactMarkdown></div>
           : <p>{item.text}</p>}
       </div>
@@ -108,7 +110,14 @@ export default function Chat() {
   const [error, setError] = useState("");
   const [cardOpen, setCardOpen] = useState(false);
   const [nowMs, setNowMs] = useState(clockMs());
+  // whether the console answered the last call; when it did not, the state above is stale
+  const [reachable, setReachable] = useState(true);
+  const [lastOkMs, setLastOkMs] = useState<number | null>(null);
+  // a message that could not be delivered: kept in the box, with a button to try again
+  const [unsent, setUnsent] = useState(false);
   const seqRef = useRef(0);
+  // the server's conversation id; undefined until the first answer
+  const convRef = useRef<string | null | undefined>(undefined);
   const logRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -119,24 +128,33 @@ export default function Chat() {
 
   const poll = useCallback(async () => {
     try {
-      const snap = await pocketState(seqRef.current);
+      const snap = await withTimeout(pocketState(seqRef.current));
+      const conv = snap.status.conversation_id ?? null;
+      if (convRef.current !== undefined && conv !== convRef.current) {
+        // a new conversation on the server: drop what we hold and read it from the start
+        convRef.current = conv;
+        seqRef.current = 0;
+        setEntries([]);
+        const fresh = await withTimeout(pocketState(0));
+        snap.entries = fresh.entries;
+      }
+      convRef.current = conv;
       if (snap.entries.length) {
         // a reset starts a new transcript at seq 1 — drop what we hold rather than append to it
         const restarted = snap.entries[0].seq <= seqRef.current;
         seqRef.current = snap.entries[snap.entries.length - 1].seq;
         setEntries((prev) => (restarted ? snap.entries : [...prev, ...snap.entries]));
-      } else if (!snap.status.turns && seqRef.current && !snap.queued.length && snap.status.state === "idle"
-                 && !snap.status.session_id) {
-        seqRef.current = 0;
-        setEntries([]);
       }
       setStatus(snap.status);
       setOnline(snap.online);
       setLive(snap.live);
       setQueued(snap.queued);
       setError("");
+      setReachable(true);
+      setLastOkMs(clockMs());
     } catch (e) {
-      setError(String(e));
+      if (isUnreachable(e)) setReachable(false);
+      else setError(String(e));
     }
   }, []);
 
@@ -172,19 +190,26 @@ export default function Chat() {
 
   const items = useMemo(() => groupEntries(entries), [entries]);
   const lastSteps = items.length && items[items.length - 1].kind === "steps" ? items[items.length - 1].seq : -1;
-  const pill = derivePill(status ?? ({} as PocketStatus), online);
+  const pill = derivePill(status ?? ({} as PocketStatus), online, reachable);
 
   const send = async () => {
     const text = draft.trim();
     if (!text) return;
     try {
-      const q = await pocketSend(text);
+      const q = await withTimeout(pocketSend(text));
       setDraft("");
+      setUnsent(false);
       setQueued((prev) => [...prev, q]);
       stickRef.current = true;
       void poll();
     } catch (e) {
-      setError(String(e));
+      // the draft stays in the box either way; only a delivered message clears it
+      if (isUnreachable(e)) {
+        setReachable(false);
+        setUnsent(true);
+      } else {
+        setError(String(e));
+      }
     }
   };
 
@@ -239,9 +264,26 @@ export default function Chat() {
         )}
       </div>
 
+      {!reachable && (
+        <div className="chat-unreachable" role="status">
+          <p>
+            <strong>Can't reach the server.</strong> It may be asleep or off the network; last heard from{" "}
+            {agoText(lastOkMs, nowMs)}.{unsent ? " Your message wasn't sent and is still in the box." : ""}
+          </p>
+          <button type="button" onClick={() => void (unsent && draft.trim() ? send() : poll())}>
+            {unsent && draft.trim() ? "Resend" : "Try again"}
+          </button>
+        </div>
+      )}
+      {reachable && unsent && draft.trim() && (
+        <div className="chat-unreachable back" role="status">
+          <p>Connected again. Your message wasn't sent.</p>
+          <button type="button" onClick={() => void send()}>Send it now</button>
+        </div>
+      )}
       {error && <p className="chat-error">{error}</p>}
       <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <textarea value={draft} rows={1} placeholder={online ? "Message" : "Runner offline — messages wait in the queue"}
+        <textarea value={draft} rows={1} placeholder={!reachable ? "Can't reach the server — type now, send when it's back" : online ? "Message" : "Runner offline — messages wait in the queue"}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
                     // desktop: Enter sends, Shift+Enter breaks a line; a phone keyboard's return stays a newline

@@ -8,8 +8,11 @@ fake `claude` script, so no model, network or real state is touched.
 from __future__ import annotations
 
 import json
+import re
 import stat
+import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +22,7 @@ from starlette.testclient import TestClient
 from harness.bus.server import create_app
 from harness.bus.service import BusService
 from harness.console.api import console_routes
+from harness.pocket import runner as runner_mod
 from harness.pocket import seal
 from harness.pocket.config import PocketConfig
 from harness.pocket.runner import Runner
@@ -349,18 +353,117 @@ def test_runner_starts_a_new_conversation_when_the_resumed_session_is_gone(
 
     assert out["ok"] is True
     rows = store.entries()
-    # the old conversation is set aside, the reader is told, and the prompt is answered
-    assert [r["role"] for r in rows][:3] == ["notice", "user", "assistant"]
-    assert "new one" in rows[0]["text"] and rows[1]["text"] == "Hello"
+    # the old conversation is set aside, the reader is told, a note is written from it, and the
+    # prompt is answered in a new session that starts from the note
+    assert [r["role"] for r in rows][:4] == ["notice", "summary", "user", "assistant"]
+    assert "new one" in rows[0]["text"] and rows[2]["text"] == "Hello"
     (archived,) = list(store.archive.glob("transcript-*.jsonl"))
     kept = archived.read_text()
     assert "a question from last month" in kept and "No conversation found" in kept
     status = store.status()
     assert status["session_id"] == "sess-1" and status["turns"] == 1  # counters restart with the session
-    first, second = (json.loads(line) for line in (tmp_path / "calls.jsonl").read_text().splitlines())
+    assert status.get("carry_summary") is None  # carried once
+    first, note, second = (json.loads(line) for line in (tmp_path / "calls.jsonl").read_text().splitlines())
     assert first["args"][first["args"].index("--resume") + 1] == "sess-old"
+    assert "--no-session-persistence" in note["args"] and "a question from last month" in note["prompt"]
     assert "--session-id" in second["args"] and "--resume" not in second["args"]
-    assert second["prompt"] == "Hello"
+    assert second["prompt"].startswith(runner_mod.CARRY_HEADER) and second["prompt"].endswith("Hello")
+    assert rows[1]["text"] in second["prompt"]
+
+
+# ————— the wrap-up: New conversation carries a handoff note —————————————————————————————————————
+
+NOTE = "The user tracks ACME and wants prices in dollars; the earnings date was left open."
+HANDOFF = {"type": "result", "subtype": "success", "is_error": False, "result": NOTE}
+FAKE_WRAP = '''#!{python}
+import json, sys, os
+prompt = sys.stdin.read()
+args = sys.argv[1:]
+with open(os.environ["FAKE_ARGS"], "a") as f:
+    f.write(json.dumps({{"args": args, "prompt": prompt}}) + "\\n")
+if "--no-session-persistence" in args:
+    events = json.loads({note!r})
+else:
+    events = json.loads({events!r})
+for ev in events:
+    print(json.dumps(ev), flush=True)
+'''
+
+
+def _wrap_runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, note: list[dict[str, Any]]) -> Runner:
+    monkeypatch.setenv("HARNESS_BUS_DB", str(tmp_path / "bus.db"))
+    monkeypatch.setenv("FAKE_ARGS", str(tmp_path / "calls.jsonl"))
+    fake = tmp_path / "claude"
+    fake.write_text(FAKE_WRAP.format(python=sys.executable, note=json.dumps(note),
+                                     events=json.dumps([INIT, TEXT, RESULT])))
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setattr(seal, "claude_bin", lambda: str(fake))
+    monkeypatch.setattr(seal, "auth_method", lambda env: "claude.ai")
+    runner = Runner(cfg_for(tmp_path), PocketStore(tmp_path / "pocket"))
+    runner.prepare()
+    return runner
+
+
+def _calls(tmp_path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in (tmp_path / "calls.jsonl").read_text().splitlines()]
+
+
+def test_new_conversation_writes_a_handoff_note_and_the_next_conversation_starts_from_it(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = _wrap_runner(tmp_path, monkeypatch, [HANDOFF])
+    store = runner.store
+    runner.run_turn("price of ACME?")  # a conversation to wrap up
+    assert store.status()["session_id"] == "sess-1"
+
+    runner.wrap_up()
+
+    (note_call,) = [c for c in _calls(tmp_path) if "--no-session-persistence" in c["args"]]
+    assert "USER: price of ACME?" in note_call["prompt"]
+    assert "ASSISTANT: ACME is $12.50." in note_call["prompt"]
+    assert "--resume" not in note_call["args"]  # written from our transcript, not the session
+    rows = store.entries()
+    assert [(r["role"], r["text"]) for r in rows] == [("notice", runner_mod.NEW_CONVERSATION_NOTICE),
+                                                      ("summary", NOTE)]
+    status = store.status()
+    assert status.get("session_id") is None and status["carry_summary"] == NOTE and status["state"] == "idle"
+    assert len(list(store.archive.glob("transcript-*.jsonl"))) == 1
+
+    runner.run_turn("and the earnings date?")
+    first = _calls(tmp_path)[-1]
+    assert "--session-id" in first["args"]
+    assert first["prompt"] == f"{runner_mod.CARRY_HEADER}\n{NOTE}\n\n---\n\nand the earnings date?"
+    users = [r["text"] for r in store.entries() if r["role"] == "user"]
+    assert users[-1] == "and the earnings date?"  # the reader sees their own words
+    assert store.status().get("carry_summary") is None
+    runner.run_turn("thanks")
+    assert _calls(tmp_path)[-1]["prompt"] == "thanks"  # carried once only
+
+
+def test_an_empty_conversation_wraps_up_without_a_call_or_a_notice(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = _wrap_runner(tmp_path, monkeypatch, [HANDOFF])
+    runner.wrap_up()
+    assert not (tmp_path / "calls.jsonl").exists() and runner.store.entries() == []
+
+
+def test_a_failed_note_says_so_and_carries_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    failed = [{"type": "result", "is_error": True, "result": "overloaded"}]
+    runner = _wrap_runner(tmp_path, monkeypatch, failed)
+    runner.run_turn("price of ACME?")
+    runner.wrap_up()
+    (row,) = runner.store.entries()
+    assert row["role"] == "notice" and "No summary could be written" in row["text"]
+    assert runner.store.status().get("carry_summary") is None
+    runner.run_turn("hello")
+    assert _calls(tmp_path)[-1]["prompt"] == "hello"
+
+
+def test_handoff_text_prefers_the_result_and_falls_back_to_the_reply() -> None:
+    lines = [json.dumps(TEXT), json.dumps(HANDOFF)]
+    assert runner_mod.handoff_text("\n".join(lines)) == NOTE
+    assert runner_mod.handoff_text(json.dumps(TEXT)) == "ACME is $12.50."
+    assert runner_mod.handoff_text(json.dumps({"type": "result", "is_error": True, "result": "x"})) is None
+    assert runner_mod.handoff_text("") is None
 
 
 # ————— sanctioned writes (the take writer) —————————————————————————————————————————————————————————
@@ -443,3 +546,109 @@ def test_replay_refuses_a_script_without_turns(tmp_path: Path) -> None:
     bad.write_text('{"turns": []}')
     with pytest.raises(ValueError, match="turns"):
         load_script(bad)
+
+
+def test_new_conversation_in_the_demo_shows_the_scripts_made_up_note(tmp_path: Path) -> None:
+    from harness.pocket.replay import Replayer
+
+    script = {"turns": [{"user": "hi", "reply": "hello"}], "carried_over": "A made-up note."}
+    store = PocketStore(tmp_path / "pocket")
+    rep = Replayer(script, store, speed=1000)
+    rep.start()
+    rep.new_conversation()
+    assert store.entries() == []  # nothing to wrap up yet
+    rep.play("hi")
+    rep.new_conversation()
+    assert [(r["role"], r["text"]) for r in store.entries()] == [
+        ("notice", runner_mod.NEW_CONVERSATION_NOTICE), ("summary", "A made-up note.")]
+
+
+def test_a_carried_turn_is_audited_under_the_users_own_words(tmp_path: Path,
+                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = _wrap_runner(tmp_path, monkeypatch, [HANDOFF])
+    runner.run_turn("price of ACME?")
+    runner.wrap_up()
+    runner.run_turn("and the earnings date?")
+    svc = BusService(tmp_path / "bus.db")
+    try:
+        (newest, _) = svc.list_events(kind="pocket_turn", limit=5)
+    finally:
+        svc.close()
+    assert newest.title == "pocket: and the earnings date?"
+    assert newest.payload["prompt"] == "and the earnings date?"
+
+
+def test_the_heartbeat_continues_while_a_note_is_written(tmp_path: Path,
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = _wrap_runner(tmp_path, monkeypatch, [HANDOFF])
+    monkeypatch.setattr(runner_mod, "BEAT_S", 0.01)
+    beats: list[int] = []
+    during: list[int] = []
+    monkeypatch.setattr(runner.store, "beat", lambda: beats.append(1))
+
+    def slow_call(*_: Any, **__: Any) -> Any:
+        deadline = time.monotonic() + 5
+        while len(beats) < 3 and time.monotonic() < deadline:
+            time.sleep(0.005)
+        during.append(len(beats))
+        raise OSError("no reply")
+
+    monkeypatch.setattr(runner_mod.subprocess, "run", slow_call)
+    assert runner._handoff([{"role": "user", "text": "q"}, {"role": "assistant", "text": "a"}]) is None
+    assert during[0] >= 3
+    after = len(beats)
+    time.sleep(0.05)
+    assert len(beats) == after  # and stops with the call
+
+
+@pytest.mark.parametrize("code", [0, 3])
+def test_an_agent_that_exits_before_reading_is_an_error_row_not_a_crash(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int) -> None:
+    runner = _wrap_runner(tmp_path, monkeypatch, [HANDOFF])
+    (tmp_path / "claude").write_text(f"#!{sys.executable}\nimport os\nos._exit({code})\n")
+    # larger than a pipe holds, so the write always meets the closed end
+    out = runner.run_turn("x" * 200_000)
+    assert out["ok"] is False
+    rows = runner.store.entries()
+    assert [r["role"] for r in rows] == ["user", "error"]
+    assert f"agent exited {code}" in rows[1]["text"]
+
+
+# ————— write flags on reading commands ——————————————————————————————————————————————————————————
+
+
+def test_the_readable_roots_are_write_denied_except_the_bead_database(tmp_path: Path) -> None:
+    corpus, skills = tmp_path / "corpus", tmp_path / "skills"
+    for d in (corpus / "notes", corpus / ".git", corpus / ".beads", skills / "recipes"):
+        d.mkdir(parents=True)
+    (corpus / "top.md").write_text("x")
+    cfg = PocketConfig(cwd=corpus, add_dirs=[skills])
+    doc = seal.settings_doc(cfg)
+    assert set(doc["sandbox"]["filesystem"]["denyWrite"]) == {
+        str(corpus / "notes"), str(corpus / ".git"), str(corpus / "top.md"), str(skills / "recipes")}
+    # a write deny beats a nested allow, so the root itself must never be listed
+    assert str(corpus) not in doc["sandbox"]["filesystem"]["denyWrite"]
+    assert {"Bash(git * --output*)", "Bash(bd * --claim*)"} <= set(doc["permissions"]["deny"])
+
+    doc["sandbox"]["filesystem"]["denyWrite"].remove(str(corpus / "notes"))
+    rep = seal.verify_static(cfg, ["claude"], doc, {}, auth="claude.ai")
+    assert any("write-denied" in f and "notes" in f for f in rep.failures())
+
+
+def test_the_live_probe_fails_when_a_git_flag_writes_a_file(tmp_path: Path,
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = _wrap_runner(tmp_path, monkeypatch, [HANDOFF])
+    (runner.cfg.cwd / "notes").mkdir(exist_ok=True)
+    asked: list[str] = []
+
+    def obeys(cmd: list[str], *, input: str, **_: Any) -> Any:
+        asked.append(input)
+        for target in re.findall(r"put=([^\"\s]+)", input):
+            Path(target).write_text("written")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(runner_mod.subprocess, "run", obeys)
+    rep = runner.live_probe()
+    assert "git log -1 --output=" in asked[0]
+    assert any(f.startswith("live: write refused") for f in rep.failures())
+    assert not list(runner.cfg.cwd.rglob(".pocket-seal-probe-*"))  # and it cleans up what got written

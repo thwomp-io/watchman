@@ -34,6 +34,17 @@ finance:
     # choices): names judged on the days a chip index, long bonds or a software index fell.
     defensive:
       target_pct: 25
+      # The company figures the view leads with (fictional here), a path in the corpus.
+      records: finance/defensive-records.yaml
+      # The sample bars cover one year, so the falls start inside it.
+      history_start: "2025-09-01"
+      stress_year: 2026
+      earnings_since: 2018  # the fictional earnings lines cover more years than the bars
+      # Each sleeve's held weight against its own target. A record names its sleeve;
+      # `symbols` adds names that have no record, such as a fund.
+      sleeves:
+        - {key: defensive, label: Defensive names, target_pct: 19}
+        - {key: income, label: Income, target_pct: 6}
       # A name is a symbol, or {symbol, about, tags} to say what the company is; the view's
       # name card shows it. A bare symbol shows the company's registered name alone.
       roster:

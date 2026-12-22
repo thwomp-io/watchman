@@ -463,7 +463,7 @@ def gauges(
     when the contracts roster is reachable), IV30 (median near-the-money implied vol 20-45d out),
     HV30 (trailing realized vol off the daily tape), and IV−HV with a braced/neutral/complacent
     label. SENTIMENT THERMOMETERS, never advice — heavy puts can be fear or longs buying insurance;
-    the interpretation is yours. Short interest is NOT here (broker card / FINRA is the source).
+    the interpretation is yours. Short interest is NOT here: `hn finance shorts` reads FINRA's.
     """
     try:
         when = _dt.date.fromisoformat(event) if event else None
@@ -842,7 +842,7 @@ def _cell(v: float | None) -> str:
 
 
 def moves(
-    symbols: list[str] = typer.Argument(..., help="Tickers, e.g. AAA BBB CCC"),
+    symbols: list[str] = typer.Argument(None, help="Tickers, e.g. AAA BBB CCC (optional with --groups)"),
     start: str = typer.Option(
         ..., "--from", help="YYYY-MM-DD: the base close (the last one on or before it)"
     ),
@@ -855,11 +855,13 @@ def moves(
 ) -> None:
     """Several names' close-to-close moves on each session of a window, plus the cumulative: the event-study
     table after a shock. OTC names the exchange feed lacks come from their Yahoo daily bars."""
+    if not symbols and not groups:
+        raise HarnessError("name some tickers or --groups", hint="hn finance moves AAA BBB --from 2026-12-01")
     try:
         grp = _parse_groups(groups) if groups else None
         lo = _dt.date.fromisoformat(start)
         hi = _dt.date.fromisoformat(end) if end else clock.today()
-        table = finance_service(feed).moves([s.upper() for s in symbols], lo, hi, groups=grp)
+        table = finance_service(feed).moves([s.upper() for s in symbols or []], lo, hi, groups=grp)
     except (ProviderError, ValueError) as e:
         raise HarnessError(str(e)) from e
     if as_json:

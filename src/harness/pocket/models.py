@@ -17,7 +17,7 @@ class PocketSeal(BaseModel):
 
 
 class PocketStatus(BaseModel):
-    state: str | None = None  # idle | working | sealed_fail
+    state: str | None = None  # idle | working | wrapping up | sealed_fail
     actor: str | None = None  # the lane name the runner answers as
     mode: str | None = None  # None/"live" = the sealed runner; "replay" = a scripted demo, no agent
     model: str | None = None
@@ -31,6 +31,7 @@ class PocketStatus(BaseModel):
     duration_ms: int | None = None
     turns: int | None = None
     session_id: str | None = None
+    conversation_id: str | None = None  # changes at every new conversation (the console's reset signal)
     started_at: str | None = None
     turn_started_at: str | None = None
     cwd: str | None = None
@@ -45,7 +46,7 @@ class PocketStatus(BaseModel):
 class PocketEntry(BaseModel):
     seq: int
     ts: str
-    role: str  # user | assistant | tool | result | denied | error | notice
+    role: str  # user | assistant | tool | result | denied | error | notice | summary (a handoff note)
     text: str = ""
     tool: str | None = None
     id: str | None = None

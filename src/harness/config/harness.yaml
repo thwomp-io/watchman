@@ -84,6 +84,9 @@ backup:
     recipient: null          # e.g. "age1…" — the age PUBLIC key (age-keygen -y identity.txt)
     keep: 8                  # snapshots retained (oldest pruned after each run)
     max_age_days: 9          # `status` flags the newest snapshot stale past this
+    repo_roots: []           # e.g. [~/projects] — `status` fails on a checkout here that nothing backs up
+    skip_repos: {}           # path: reason, for a checkout left out on purpose
+    nightly: null            # e.g. {dirs: ["~/notes"], max_age_days: 2} — `hn backup nightly` runs between snapshots
     sync_process: null       # e.g. "Dropbox" — `status` checks the sync app is running
     repos: []                # git checkouts to bundle, e.g. ["~/projects/corpus"]
     dirs: []                 # dirs to tar, e.g. ["~/.config/harness", "~/.local/state/harness"]

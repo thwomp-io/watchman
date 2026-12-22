@@ -118,6 +118,10 @@ def _ratio_label(r: float) -> str:
     return f"{f.numerator}:{f.denominator}"
 
 
+def _bars(rows: object) -> list[Bar]:
+    return [Bar.model_validate(b) for b in rows if isinstance(b, dict)] if isinstance(rows, list) else []
+
+
 class AlpacaProvider:
     name = "alpaca"
 
@@ -481,6 +485,26 @@ class AlpacaProvider:
     def get_bars(
         self, symbol: str, *, start: str, end: str | None = None, timeframe: str = "1Day"
     ) -> list[Bar]:
+        raw = self._raw_get(f"/v2/stocks/{symbol.upper()}/bars", self._bars_params(start, end, timeframe))
+        return _bars(raw.get("bars"))
+
+    def get_bars_many(
+        self, symbols: list[str], *, start: str, end: str | None = None, timeframe: str = "1Day"
+    ) -> dict[str, list[Bar]]:
+        """`get_bars` for many symbols in one paged request → symbol: bars. A symbol the feed does not
+        carry is absent; one it cannot parse (BRK-B) fails the whole request (verified 2026-12-21)."""
+        params = {**self._bars_params(start, end, timeframe), "symbols": ",".join(s.upper() for s in symbols)}
+        out: dict[str, list[Bar]] = {}
+        while True:
+            raw = self._raw_get("/v2/stocks/bars", params)
+            for symbol, rows in (raw.get("bars") or {}).items():
+                out.setdefault(symbol, []).extend(_bars(rows))  # a symbol can run across pages
+            token = raw.get("next_page_token")
+            if not token:
+                return out
+            params["page_token"] = str(token)
+
+    def _bars_params(self, start: str, end: str | None, timeframe: str) -> dict[str, str | int]:
         params: dict[str, str | int] = {
             "timeframe": timeframe,
             "start": start,
@@ -495,11 +519,7 @@ class AlpacaProvider:
             end = delayed_end(end, clock.now(UTC))
         if end:
             params["end"] = end
-        raw = self._raw_get(f"/v2/stocks/{symbol.upper()}/bars", params)
-        bars_raw = raw.get("bars") or []
-        if not isinstance(bars_raw, list):
-            return []
-        return [Bar.model_validate(b) for b in bars_raw if isinstance(b, dict)]
+        return params
 
     # --- seam for tests: the trading API (contracts roster) mirrors _raw_get on its own base ---
     def get_crypto_snapshots(self, pairs: list[str]) -> dict[str, dict[str, Any]]:

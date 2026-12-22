@@ -152,8 +152,11 @@ def pulse(
     # In timer mode a run that cannot work reaches the run log and the bus, then exits non-zero.
     with unattended(PULSE_JOB, report=notify):
         rep = finance_service().pulse(mark_seen=not no_mark_seen)
+        bus_note = _publish_to_bus(rep) if notify else ""
+        if not bus_note.startswith("bus ERROR"):
+            rep.reported()
         if notify:
-            _pulse_notify(rep, bus_note=_publish_to_bus(rep))
+            _pulse_notify(rep, bus_note=bus_note)
     if as_json:
         console.print_json(rep.model_dump_json(exclude={"digest"}))
         return

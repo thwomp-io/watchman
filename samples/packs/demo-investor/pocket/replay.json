@@ -4,6 +4,7 @@
   "context_window": 1000000,
   "cwd": "~/corpus",
   "limits": {"five_hour": 0.14, "seven_day": 0.06},
+  "carried_over": "The user checked the day (+0.61%, led by MSFT and AAPL), had tonight's market take written for the Market tab, and asked to move $5k from cash into VXUS, which this chat cannot place: it is noted for the user to do. Still open: the Barcelona lodging shortlist (demo-12) and the international sleeve's band review (demo-15).",
   "turns": [
     {
       "user": "Quick check before dinner: how did the book do today, and is anything waiting on me?",

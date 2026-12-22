@@ -77,6 +77,9 @@ class PocketConfig(BaseModel):
     add_dirs: list[Path] = Field(default_factory=list)
     # extra paths no tool may read (on top of seal.MANDATORY_DENY_READ)
     deny_read: list[Path] = Field(default_factory=list)
+    # top-level entries of cwd a shell command may write (the bead tracker's own database); every other
+    # entry of cwd and add_dirs is write-denied in the OS sandbox
+    write_dirs: list[str] = Field(default_factory=lambda: [".beads"])
     # hosts sandboxed commands may reach (the providers the allowlisted read verbs call). Commands
     # stay sandboxed — `excludedCommands` is never used, since an excluded command also loses the
     # filesystem denyRead.
@@ -122,6 +125,8 @@ def load(settings: BaseToolkitSettings | None = None) -> PocketConfig:
         cfg.mcp_tools = tools
     if (writes := _strings(get("mcp_writes"))) is not None:
         cfg.mcp_writes = writes
+    if (writable := _strings(get("write_dirs"))) is not None:
+        cfg.write_dirs = writable
     if (net := _strings(get("network_domains"))) is not None:
         cfg.network_domains = net
     cfg.add_dirs = [p.resolve() for p in _paths(get("add_dirs"))]

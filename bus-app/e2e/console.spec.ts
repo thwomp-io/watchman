@@ -52,8 +52,51 @@ for (const d of lanes) {
       return visible < want ? [`${w.querySelector("header")?.textContent?.slice(0, 40)}: ${visible}/${rows.length} rows visible`] : [];
     }));
     expect(clipped, "clipped tables").toEqual([]);
+    // no panel's text sits on its own border: a kind that forgets its inset reads as broken
+    const flush = await page.$$eval(".widget", (ws) => ws.flatMap((w) => {
+      const box = w.getBoundingClientRect();
+      for (const root of w.querySelectorAll(":scope > :not(header)")) {
+        const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!n.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);  // the glyphs, not the element: a centered caption spans its panel
+          const b = range.getBoundingClientRect();
+          if (b.width && b.top < box.bottom && b.left >= box.left - 1 && b.left - box.left < 6) {
+            return [`${w.className.match(/kind-[\w-]+/)?.[0]}: "${n.textContent.trim().slice(0, 30)}"`];
+          }
+        }
+      }
+      return [];
+    }));
+    expect(flush, "text on a panel's border").toEqual([]);
   });
 }
+
+test("Finance ▸ Core shows every position of the day, the largest gain included", async ({ page }) => {
+  await open(page, "Finance", "Core");
+  const rows = page.locator(".day-bar-row");
+  await expect(rows.first()).toBeVisible({ timeout: 60_000 });
+  const cut = await page.$eval(".day-board", (board) => {
+    const box = board.getBoundingClientRect();
+    return [...board.querySelectorAll(".day-bar-row")]
+      .filter((r) => r.getBoundingClientRect().bottom > box.bottom + 1).map((r) => r.getAttribute("data-symbol"));
+  });
+  expect(cut, "rows below the panel's edge").toEqual([]);
+});
+
+test("Finance ▸ Tickets shows the first rung of each ladder", async ({ page }) => {
+  await open(page, "Finance", "Tickets");
+  await expect(page.locator(".ladder-bank").first()).toBeVisible({ timeout: 60_000 });
+  const hidden = await page.$eval(".ladder-bank", (bank) => {
+    const floor = bank.closest(".widget")!.getBoundingClientRect().bottom;
+    return [...bank.querySelectorAll(".ladder-col")].filter((c) => {
+      const rung = c.querySelector(".ladder-rung-row");
+      return rung && rung.getBoundingClientRect().bottom > floor;
+    }).length;
+  });
+  expect(hidden, "ladders with no rung in view").toBe(0);
+});
 
 // The bank tile's photo arrows page the gallery in a real browser. A transform-centred arrow once
 // jumped off the pointer on mousedown (the global button:active nudge), so the click landed on the
@@ -127,37 +170,52 @@ test("Travel ▸ Calendar shows the trips, personal dates and followed team, wit
 });
 
 // The Defensive view runs a year of daily closes through the scoreboard. The demo has no market-data
-// key, so every number here comes from the pack's fixture bars: the view must work fully offline.
-test("Finance ▸ Projections toggles to the Defensive view and grades the roster", async ({ page }) => {
+// key, so every number here comes from the pack's fixture bars and fictional records: the view must
+// work fully offline.
+test("Finance ▸ Projections toggles to the Defensive view: the criteria table, then the bad-day check", async ({ page }) => {
   await open(page, "Finance", "Projections");
   await expect(page.locator(".viewstrip button")).toHaveText(["Growth", "Defensive"]);
   await expect(page.locator(".projection-tile").first()).toBeVisible();
   await page.locator(".viewstrip button", { hasText: "Defensive" }).click();
   await expect(page.locator(".projection-tile")).toHaveCount(0);
-  const rows = page.locator(".defensive-table tbody tr[class*='grade-']");
-  await expect(rows.first()).toBeVisible({ timeout: 90_000 });
-  for (const g of ["strong", "mixed", "weak"]) {
-    expect(await page.locator(`.defensive-table tr.grade-${g}`).count(), `${g} rows`).toBeGreaterThan(0);
-  }
-  await expect(page.locator(".defensive-rules")).toContainText(/AI days SOXX -4% or worse · \d+ days/);
-  await expect(page.locator(".defensive-sleeve")).toContainText(/Defensive sleeve [\d.]+% held against a target of \d+%/);
-  await expect(page.locator(".defensive-table tr.screened")).toHaveCount(1);
+  // the lead table: sleeves against their own targets, groups, records, falls, multiples; no grades
+  const lead = page.locator(".defensive-criteria");
+  await expect(lead.locator("tbody th").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator(".defensive-sleeve-stat").first()).toContainText(/[\d.]+% held · target \d+%/);
+  await expect(lead.locator("tr[class*='grade-']")).toHaveCount(0);
+  expect(await lead.locator(".defensive-group").count()).toBeGreaterThan(1);
+  await expect(lead.locator(".defensive-unread").first()).toHaveText("not read yet");
+  expect(await lead.locator(".defensive-range").count()).toBeGreaterThan(0);
+  expect(await lead.locator(".defensive-fall").count()).toBeGreaterThan(0);
   // the name card: the pack's roster entry says what the company is, and a bare symbol still has a name
-  await page.locator(".defensive-table tbody th", { hasText: /^KO/ }).hover();
+  await lead.locator("tbody th", { hasText: /^KO/ }).hover();
   const card = page.locator(".defensive-tip");
   await expect(card).toContainText("Coca Cola Co");
   await expect(card.locator(".defensive-tip-tags span")).toHaveText(["Consumer staples", "Beverages"]);
   await expect(card.locator(".defensive-tip-about")).toContainText("beverage concentrate");
-  await page.locator(".defensive-table tbody th", { hasText: /^GIS/ }).hover();
+  await lead.locator("tbody th", { hasText: /^GIS/ }).hover();
   await expect(card).toContainText("General Mills Inc");
   await expect(card.locator(".defensive-tip-about")).toHaveCount(0);
   await page.mouse.move(0, 0);
+  // the final check is closed until asked for, and keeps the grades and every control
+  const check = page.locator("details.defensive-check");
+  await expect(check).not.toHaveAttribute("open", "");
+  await check.locator("summary").click();
+  const rows = check.locator(".defensive-table tbody tr[class*='grade-']");
+  await expect(rows.first()).toBeVisible();
+  for (const g of ["strong", "mixed", "weak"]) {
+    expect(await check.locator(`.defensive-table tr.grade-${g}`).count(), `${g} rows`).toBeGreaterThan(0);
+  }
+  await expect(check.locator(".defensive-rules")).toContainText(/AI days SOXX -4% or worse · \d+ days/);
+  await expect(check.locator(".defensive-sleeve")).toContainText(/Of the [\d.]+% held · [\d.]+% passes every clear test/);
+  await expect(check.locator(".defensive-table tr.screened")).toHaveCount(1);
   // a rule change goes through the door and comes back with a different day count
-  const before = await page.locator(".defensive-rules").textContent();
+  const before = await check.locator(".defensive-rules").textContent();
   await page.getByLabel("AI days threshold %").fill("-6");
   await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.locator(".defensive-rules")).toContainText("SOXX -6% or worse", { timeout: 90_000 });
-  expect(await page.locator(".defensive-rules").textContent()).not.toEqual(before);
+  await expect(check.locator(".defensive-rules")).toContainText("SOXX -6% or worse", { timeout: 90_000 });
+  expect(await check.locator(".defensive-rules").textContent()).not.toEqual(before);
+  await expect(check).toHaveAttribute("open", "");  // the re-run leaves the check open where it was
   await page.locator(".viewstrip button", { hasText: "Growth" }).click();
   await expect(page.locator(".projection-tile").first()).toBeVisible();
 });

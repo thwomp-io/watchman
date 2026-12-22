@@ -253,3 +253,128 @@ def test_tools_resolve_under_a_launchd_minimal_path(monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")  # exactly what launchd hands a job
     assert shutil.which("age") is None or shutil.which("age", path="/usr/bin:/bin") is not None
     assert which_tool("age") is not None  # found via the tool dirs, not the process PATH
+
+
+def test_a_repo_nobody_listed_is_named_in_the_manifest_and_the_status(sealed: Path) -> None:
+    root = sealed / "code"
+    for name in ("kept", "skipped", "forgotten"):
+        _git_repo(root / name)
+    (root / "notes").mkdir()  # not a checkout
+    (root / "worktree").mkdir()
+    (root / "worktree" / ".git").write_text("gitdir: elsewhere")
+    cfg = _cfg(sealed, repos=[root / "kept"], repo_roots=[root], skip_repos={root / "skipped": "public"})
+    assert svc.uncovered_repos(cfg) == [root / "forgotten"]
+    work = sealed / "work"
+    work.mkdir()
+    assert any("forgotten" in w for w in svc.build_snapshot(cfg, work).warnings)
+    check = next(c for c in svc.status(cfg).checks if c.name.startswith("every repo"))
+    assert not check.ok and check.detail == "forgotten"
+    cfg.repos.append(root / "forgotten")
+    assert next(c for c in svc.status(cfg).checks if c.name.startswith("every repo")).ok
+
+
+def test_load_config_reads_the_skipped_repos_with_their_reasons(sealed: Path) -> None:
+    cfg_dir = sealed / "tracker" / "config"
+    cfg_dir.mkdir(parents=True)
+    (cfg_dir / "harness.yaml").write_text(
+        "backup:\n  global_settings:\n    sync_dir: ~/Sync\n    recipient: " + RECIPIENT + "\n"
+        "    repo_roots: [~/code]\n    skip_repos: {~/code/old: archived}\n"
+    )
+    cfg = svc.load_config(BaseToolkitSettings())
+    assert cfg.repo_roots == [Path.home() / "code"]
+    assert cfg.skip_repos == {Path.home() / "code" / "old": "archived"}
+
+
+# ————— the nightly ——————————————————————————————————————————————————————————————————————————————
+
+
+def _commit(repo: Path, name: str) -> None:
+    (repo / name).write_text(name)
+    for args in (["add", "."], ["commit", "-q", "-m", name]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True)
+
+
+@pytest.fixture
+def plain_seal(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Land the tar unencrypted, so a restore can be followed without the private key."""
+    monkeypatch.setattr(svc, "which_tool", lambda name: shutil.which(name) or name)
+    real = subprocess.run
+
+    def run(cmd: list[str], **kw: object) -> object:
+        if "-r" in cmd and "-o" in cmd and cmd[1] == "-r":
+            shutil.copyfile(cmd[-1], cmd[cmd.index("-o") + 1])
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        return real(cmd, **kw)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(svc.subprocess, "run", run)
+
+
+def _unpack(snap: Path, into: Path) -> Path:
+    into.mkdir()
+    with tarfile.open(snap) as tf:
+        tf.extractall(into, filter="data")
+    return into
+
+
+def test_a_snapshot_plus_the_newest_nightly_restores_every_commit(sealed: Path, plain_seal: None) -> None:
+    repo, quiet, notes = sealed / "work", sealed / "quiet", sealed / "notes"
+    _git_repo(repo)
+    _git_repo(quiet)
+    notes.mkdir()
+    (notes / "a.md").write_text("one")
+    cfg = _cfg(sealed, repos=[repo, quiet], nightly=svc.NightlyConfig(dirs=[notes]))
+    cfg.sync_dir.mkdir()
+    day = datetime(2026, 1, 6, 7, 0).astimezone()
+    full = Path(svc.run_backup(cfg, now=day).snapshot)
+    _commit(repo, "monday")
+    svc.run_backup(cfg, now=day + timedelta(days=1), nightly=True)
+    _commit(repo, "tuesday")
+    subprocess.run(["git", "-C", str(repo), "tag", "v1"], check=True)
+    (notes / "a.md").write_text("two")
+    night = Path(svc.run_backup(cfg, now=day + timedelta(days=2), nightly=True).snapshot)
+
+    base, inc = _unpack(full, sealed / "u1"), _unpack(night, sealed / "u2")
+    assert "restore on top of backup-2026-01-06-0700" in (inc / "MANIFEST.txt").read_text()
+    (bundle,) = (inc / "repos").glob("*.bundle")  # the repo with nothing new sends none
+    clone = sealed / "clone"
+    subprocess.run(["git", "clone", "-q", str(base / "repos" / bundle.name), str(clone)], check=True)
+    git = ["git", "-C", str(clone)]
+    subprocess.run([*git, "fetch", "-q", "--tags", str(bundle), "+refs/heads/*:refs/remotes/nightly/*"],
+                   check=True)
+    subprocess.run([*git, "merge", "-q", "--ff-only", "nightly/main"], check=True)
+    assert (clone / "monday").exists() and (clone / "tuesday").exists()
+    assert subprocess.run([*git, "tag"], capture_output=True, text=True).stdout.split() == ["v1"]
+    with tarfile.open(next((inc / "dirs").glob("*.tar"))) as tf:
+        assert tf.extractfile("notes/a.md").read() == b"two"  # type: ignore[union-attr]
+
+
+def test_a_new_snapshot_retires_the_nightlies_before_it(sealed: Path, plain_seal: None) -> None:
+    repo = sealed / "work"
+    _git_repo(repo)
+    cfg = _cfg(sealed, repos=[repo], nightly=svc.NightlyConfig())
+    cfg.sync_dir.mkdir()
+    day = datetime(2026, 1, 6, 7, 0).astimezone()
+    svc.run_backup(cfg, now=day)
+    for n in range(1, 6):
+        _commit(repo, f"c{n}")
+        svc.run_backup(cfg, now=day + timedelta(days=n), nightly=True)
+    names = [p.name[:18] for p in sorted(cfg.snapshot_dir.glob(svc.NIGHTLY_GLOB))]
+    assert names == ["nightly-2026-01-09", "nightly-2026-01-10", "nightly-2026-01-11"]
+    svc.run_backup(cfg, now=day + timedelta(days=7))
+    assert not list(cfg.snapshot_dir.glob("nightly-*"))
+
+
+def test_a_nightly_without_its_snapshot_fails_and_says_what_to_run(sealed: Path, plain_seal: None) -> None:
+    cfg = _cfg(sealed, nightly=svc.NightlyConfig())
+    cfg.sync_dir.mkdir()
+    with pytest.raises(svc.BackupConfigError, match="hn backup snapshot"):
+        svc.run_backup(cfg, nightly=True)
+
+
+def test_status_watches_the_age_of_the_newest_copy_of_either_kind(sealed: Path) -> None:
+    cfg = _cfg(sealed, max_age_days=9, nightly=svc.NightlyConfig(max_age_days=2))
+    cfg.sync_dir.mkdir()
+    snap = _fake_snapshot(cfg.snapshot_dir, "2026-01-06-0700")
+    now = datetime.fromtimestamp(snap.stat().st_mtime).astimezone() + timedelta(days=4)
+    check = next(c for c in svc.status(cfg, now=now, age_bin="git").checks if "either kind" in c.name)
+    assert not check.ok and check.fix == "hn backup nightly"

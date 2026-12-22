@@ -472,6 +472,11 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
     return null;
   }
 
+  // A value from the data shown accented in the title (the resolved home city, a fund's basis), so the
+  // title reflects what was loaded. One that already begins with the title stands in for it.
+  const titled = state.status === "ok" && widget.title_path ? pluck(state.data, widget.title_path) : null;
+  const titleValue = titled != null && titled !== "" ? String(titled) : null;
+
   return (
     <section className={`widget bezel span-${widget.span} rows-${widget.rows ?? 1} kind-${widget.kind}`}>
       <header>
@@ -480,14 +485,13 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
                 ? { role: "button", tabIndex: 0, title: "Expand to full view",
                     onClick: () => nav.navigate({ zone: "dash", widget: widget.id }) }
                 : {})}>
-          {widget.title}
+          {titleValue?.startsWith(widget.title) ? null : widget.title}
           {expandable && <span className="expand-glyph"> ⤢</span>}
-          {state.status === "ok" && widget.title_path && (() => {
-            // surface a value from the data (e.g. the resolved home city) accented in the title, so
-            // the title reflects the loaded persona instead of a hardcoded place
-            const v = pluck(state.data, widget.title_path);
-            return v != null && v !== "" ? <span className="widget-title-accent"> · {String(v)}</span> : null;
-          })()}
+          {titleValue && (
+            <span className="widget-title-accent">
+              {titleValue.startsWith(widget.title) ? titleValue : ` · ${titleValue}`}
+            </span>
+          )}
         </span>
         {!pickerScope && (symbolList?.length ?? 0) > 0 && (
           <span className="symbol-pills">

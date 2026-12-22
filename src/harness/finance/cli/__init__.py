@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import typer
 
-from harness.finance.cli import bank, defensive, history, ledger, market, ops, research
+from harness.finance.cli import bank, defensive, history, ledger, market, ops, research, shorts
 from harness.packs import PackGroup
 
 app = typer.Typer(
@@ -66,6 +66,7 @@ app.command()(research.scorecards)
 app.command()(research.projections)
 app.add_typer(bank.bank_app, name="bank")
 app.command()(defensive.defensive)
+app.command()(shorts.shorts)
 app.command()(ledger.holdings)
 app.command()(ops.viz)
 app.command(name="global")(market.global_markets)

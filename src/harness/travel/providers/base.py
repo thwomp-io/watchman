@@ -21,6 +21,7 @@ from harness.travel.models import (
     HourlyWeather,
     ImageCandidate,
     PriceInsight,
+    WeatherHistory,
 )
 
 __all__ = [
@@ -109,6 +110,12 @@ class WeatherProvider(Protocol):
         fahrenheit: bool = True,
     ) -> tuple[list[DailyWeather], str]:
         """Daily forecast over [start_date, end_date]. Returns (days, resolved_timezone)."""
+        ...
+
+    def daily_history(
+        self, latitude: float, longitude: float, start_date: date, end_date: date
+    ) -> WeatherHistory:
+        """Past daily highs, lows, precipitation and snowfall, in °F and inches."""
         ...
 
     def hourly_forecast(

@@ -196,10 +196,18 @@ def _news(
             found.extend(seen.filter_new(scan.value))
 
     fresh, filtered = catalysts.triage(found, catalysts.config_rules())
-    if mark_seen and (fresh or filtered):
-        seen.mark(fresh + filtered)
-        seen.save()
+    if mark_seen:
+        mark_reported(fresh + filtered)
     return fresh, filtered
+
+
+def mark_reported(items: list[NewsItem]) -> None:
+    """Record headlines as reported, so later runs leave them out. Reloads the cache, since another run
+    may have written it since these were read."""
+    if items:
+        seen = SeenCache.load()
+        seen.mark(items)
+        seen.save()
 
 
 def _watchlist_moves(

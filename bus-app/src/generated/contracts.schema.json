@@ -910,6 +910,32 @@
           "default": 0.0,
           "type": "number"
         },
+        "fund_basis": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fund_day_gl": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fund_title": {
+          "default": "",
+          "type": "string"
+        },
         "groups": {
           "items": {
             "$ref": "#/$defs/DayGLGroup"
@@ -977,6 +1003,9 @@
         "est_day_gl",
         "exact_day_gl",
         "flat_value",
+        "fund_basis",
+        "fund_day_gl",
+        "fund_title",
         "groups",
         "net_worth",
         "notes",
@@ -1029,6 +1058,10 @@
           "default": "",
           "type": "string"
         },
+        "basis": {
+          "default": "quote",
+          "type": "string"
+        },
         "day_gl": {
           "default": 0.0,
           "type": "number"
@@ -1077,6 +1110,7 @@
       },
       "required": [
         "account",
+        "basis",
         "day_gl",
         "day_pct",
         "group",
@@ -1092,6 +1126,10 @@
     "DayGLRow": {
       "description": "One sleeve of the full-book day-G/L decomposition.",
       "properties": {
+        "basis": {
+          "default": "",
+          "type": "string"
+        },
         "day_gl": {
           "anyOf": [
             {
@@ -1130,6 +1168,7 @@
         }
       },
       "required": [
+        "basis",
         "day_gl",
         "day_pct",
         "detail",
@@ -3980,6 +4019,17 @@
           ],
           "default": null
         },
+        "conversation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "cost_usd": {
           "anyOf": [
             {
@@ -4167,6 +4217,7 @@
         "claude_version",
         "context_max",
         "context_used",
+        "conversation_id",
         "cost_usd",
         "cwd",
         "duration_ms",

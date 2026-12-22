@@ -4,6 +4,7 @@
   "context_window": 1000000,
   "cwd": "~/corpus",
   "limits": {"five_hour": 0.22, "seven_day": 0.09},
+  "carried_over": "The user looked for new platform and SRE roles and got a shortlist, then asked to add Grafana to the applications list; this chat cannot write, so it was filed for the main session to do.",
   "turns": [
     {
       "user": "On the train. Any new platform/SRE roles worth a look, and where's HashiCorp at?",

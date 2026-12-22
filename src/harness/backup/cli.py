@@ -1,5 +1,5 @@
-"""CLI adapter for the backup lane. Two verbs: `snapshot` (the standing job the
-launchd timer runs) + `status` (the deterministic health read). Logic lives in service.py."""
+"""CLI adapter for the backup lane: `snapshot` and `nightly` (the standing jobs the
+launchd timers run) + `status` (the deterministic health read). Logic lives in service.py."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def snapshot(
 ) -> None:
     """Build one snapshot (git bundles + consistent sqlite copies + config/state tars), seal it with
     age to the overlay's recipient, land it in the sync folder, prune past `keep`, log the run."""
-    from harness.backup.service import plan, run_backup
+    from harness.backup.service import plan
 
     cfg = _cfg()
     if dry_run:
@@ -52,8 +52,24 @@ def snapshot(
             mark = "[green]ok[/green]" if present else "[red]MISSING[/red]"
             console.print(f"  {mark}  {kind:<6} {source}")
         return
+    _run(cfg, notify=notify, as_json=as_json, nightly=False)
+
+
+@app.command()
+def nightly(
+    notify: bool = typer.Option(False, "--notify", help="Publish a failure to the bus as an ALERT"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Seal and land what changed since the last snapshot: each repo's newer commits, fresh sqlite
+    copies, the overlay's `nightly.dirs`. Restore = the newest snapshot, then the newest nightly."""
+    _run(_cfg(), notify=notify, as_json=as_json, nightly=True)
+
+
+def _run(cfg: BackupConfig, *, notify: bool, as_json: bool, nightly: bool) -> None:
+    from harness.backup.service import run_backup
+
     try:
-        res = run_backup(cfg, notify=notify)
+        res = run_backup(cfg, notify=notify, nightly=nightly)
     except Exception as exc:  # the run logged + published already; surface it and exit non-zero
         console.print(f"[red]backup FAILED:[/red] {exc}")
         raise typer.Exit(1) from None

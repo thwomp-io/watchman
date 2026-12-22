@@ -49,7 +49,7 @@ export async function start(pack = PACK) {
   const s = stage(pack);
   const env = sealedEnv(s, pack);
   const proc = spawn("uv", ["run", "hn", "bus", "serve", "--host", "127.0.0.1", "--port", String(PORT),
-    "--token-file", join(s.root, "token"), "--ui", join(APP, "dist")], { cwd: REPO, env, stdio: "ignore" });
+    "--token-file", join(s.root, "token"), "--ui", process.env.E2E_DIST ?? join(APP, "dist")], { cwd: REPO, env, stdio: "ignore" });
   for (let i = 0; i < 60; i++) {
     try {
       const r = await fetch(`${BASE}health`);

@@ -247,7 +247,8 @@ class DayGLRow(BaseModel):
     """One sleeve of the full-book day-G/L decomposition."""
 
     label: str
-    kind: str  # "exact" (live quotes) | "est" (proxy-estimated) | "flat" (static by definition)
+    kind: str  # "exact" (live quotes, a synced NAV) | "est" (proxy-estimated) | "flat" (static by definition)
+    basis: str = ""  # for a fund row: "nav" (the published NAV for the session) | "proxy" (the estimate)
     value: float = 0.0  # the sleeve's market value
     day_gl: float | None = None  # $ move on the day (None = flat/no estimate)
     day_pct: float | None = None
@@ -349,7 +350,10 @@ class DayGLPosition(BaseModel):
     symbol: str
     name: str = ""
     account: str = ""
-    kind: str = "exact"  # "exact" (a live quote) | "est" (a fund's proxy estimate)
+    kind: str = "exact"  # "exact" (a live quote, or a fund's published NAV) | "est" (a fund's proxy estimate)
+    # what the move is measured from: "quote" (a live quote) | "nav" (the fund's published NAV for the
+    # session, once synced) | "proxy" (the fund's proxy basket, before the sync)
+    basis: str = "quote"
     market_value: float = 0.0
     day_gl: float = 0.0
     day_pct: float | None = None
@@ -376,8 +380,13 @@ class DayGL(BaseModel):
     total_day_gl: float | None = None  # exact + est (None only if nothing priced at all)
     total_day_pct: float | None = None  # vs the implied prior-day total
     exact_day_gl: float = 0.0  # live-quoted sleeve (cross-brokerage)
-    est_day_gl: float | None = None  # proxy-estimated fund sleeve ($); None = no proxy available
+    est_day_gl: float | None = None  # proxy-estimated fund sleeve ($); None = no proxy, or the NAV is in
     est_coverage_pct: float | None = None  # % of the fund the proxy basket represents
+    # The fund sleeve's move on whichever basis applies: the published NAV once the session's NAV is
+    # synced (`fund_basis` "nav"), else the proxy estimate ("proxy"); a tile reads these.
+    fund_day_gl: float | None = None
+    fund_basis: str | None = None
+    fund_title: str = ""  # a caption naming the basis: "<FUND> sleeve (NAV <session>)" / "(proxy est)"
     flat_value: float = 0.0  # statics + no-estimate last-knowns (day move assumed 0)
     net_worth: float = 0.0
     quoted_positions: int = 0
@@ -931,6 +940,10 @@ class MoveRow(BaseModel):
     moves: list[float | None] = Field(default_factory=list)  # None = no close that session
     cumulative: float | None = None  # from the last close on or before the window's start
     reason: str = ""  # why it's blank, when it is
+    # The last close in the window and its session: a daily bar's close, so outside regular hours it
+    # is the official close, never an overnight print.
+    last_close: float | None = None
+    last_date: str | None = None
 
 
 class MoveGroup(BaseModel):

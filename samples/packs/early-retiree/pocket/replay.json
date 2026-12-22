@@ -4,6 +4,7 @@
   "context_window": 1000000,
   "cwd": "~/corpus",
   "limits": {"five_hour": 0.08, "seven_day": 0.04},
+  "carried_over": "The user checked whether the cash runway is still on plan; it is, with the same withdrawal rate. Nothing was left open.",
   "turns": [
     {
       "user": "Good morning. Is the cash runway still on plan, and what's the weather looking like for the cruise?",

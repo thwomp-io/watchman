@@ -15,8 +15,9 @@ the operator's own subscription, inside a permission set the agent cannot widen.
    events in the Inbox (lane `pocket`).
 4. **Prove the seal** any time: `hn pocket selftest` (one cheap model call). `hn pocket show-command`
    prints the exact invocation and settings file.
-5. **New conversation**: the status card's NEW CONVERSATION, or `hn pocket reset`. Old transcripts move
-   to `<state>/pocket/archive/`.
+5. **New conversation**: the status card's NEW CONVERSATION, or `hn pocket reset`. The runner first
+   writes a short handoff note from the transcript, which the new conversation shows and starts from.
+   Old transcripts move to `<state>/pocket/archive/`.
 6. **Seal failed** (red pill, an ALERT in the Inbox): read the failures in the card or
    `hn pocket selftest`; fix; `launchctl kickstart -k gui/$(id -u)/<label>`. While the
    seal fails the runner serves nothing and re-checks every 15 minutes.
@@ -38,7 +39,13 @@ CHAT tab ◀──pocket_state (transcript · live · status)── door ◀─�
 - **One writer.** The runner alone writes the transcript, the status and the live (streaming) text.
 - **One conversation**, resumed by session id across turns (`--resume`); a reset archives it.
   The CLI deletes a session's transcript once it has sat idle past its retention period; a message sent
-  after that archives the old chat too, shows a notice, and is answered in a new session.
+  after that archives the old chat too, shows a notice and a handoff note written from the archived
+  transcript, and is answered in a new session that starts from the note.
+- **The handoff note** is a one-off call (`--no-session-persistence`, the same seal) over the end of the
+  runner's own transcript, never a resume of the session; it is prepended once to the next
+  conversation's first prompt. Each conversation has a `conversation_id`, the tab's reset signal.
+- **Unreachable**: a chat call with no answer in 15s, a request the browser could not deliver, or a
+  proxy's 502-504 shows a banner, keeps an unsent message in the box, and offers Resend.
 - **Streaming**: the runner rewrites `live.json` on every text delta; the tab polls every 0.8s while a
   reply is in flight, every 4s otherwise, and not at all while the page is hidden.
 - **Status pill** data comes from the CLI's own stream: `system/init` (model, tools, MCP status),
@@ -75,8 +82,8 @@ The model's instructions say so too, but nothing depends on them.
 | `--tools Read,Grep,Glob,Bash` | the only built-ins that exist | Write/Edit are absent, not just denied |
 | `--strict-mcp-config` + `--mcp-config` | only the harness MCP server loads | `--tools` limits built-ins only; account-level connectors load otherwise |
 | `--permission-mode dontAsk` + `--permission-prompts none` | anything not allowed by a rule is refused immediately | no one is there to approve; compound commands, redirects and `$(…)` are checked per subcommand |
-| deny rules | write tools, write MCP tools (`bus_ack`, `bus_publish`, `finance_watch`, `finance_research`, `finance_wire_read`, image writers), bead/git write verbs, `rm`/`mv`/`cp`/`curl`/`wget`, and every secret path as `Read(//abs)` + `Read(//abs/**)` (also Grep/Glob) and `**/.env` | deny beats allow, so an overlay that allows too much is still capped. Absolute paths need `//` — a single `/` is settings-relative and silently matches nothing |
-| OS sandbox | `enabled`, `failIfUnavailable`, no auto-allow, no unsandboxed retries, `denyRead` on the secret paths, `network.allowedDomains` (empty by default) with `strictAllowlist` | Bash rules match command text and are not a security boundary; the sandbox stops `cat` of a secret at the kernel and blocks shell network. `excludedCommands` is never used — an excluded command loses `denyRead` too |
+| deny rules | write tools, write MCP tools (`bus_ack`, `bus_publish`, `finance_watch`, `finance_research`, `finance_wire_read`, image writers), bead/git write verbs, `--output` on any git command, `--claim` on any bead command, `rm`/`mv`/`cp`/`curl`/`wget`, and every secret path as `Read(//abs)` + `Read(//abs/**)` (also Grep/Glob) and `**/.env` | deny beats allow, so an overlay that allows too much is still capped. Absolute paths need `//` — a single `/` is settings-relative and silently matches nothing |
+| OS sandbox | `enabled`, `failIfUnavailable`, no auto-allow, no unsandboxed retries, `denyRead` on the secret paths, `denyWrite` on every entry of the readable roots except `write_dirs` (default `.beads`), `network.allowedDomains` (empty by default) with `strictAllowlist` | A reading command can carry a write flag (`git log --output=FILE`), and the sandbox lets a command write its working directory unless told otherwise. Entries added to a root after the runner starts are covered from its next start. Bash rules match command text and are not a security boundary; the sandbox stops `cat` of a secret at the kernel and blocks shell network. `excludedCommands` is never used — an excluded command loses `denyRead` too |
 | live data via MCP | allowlisted harness read tools run outside the sandbox and read their own provider keys | the keys never enter the sandboxed shell, so the shell needs neither the secrets nor the network |
 | one sanctioned write | `finance_take_write`, granted only via `mcp_writes`: it takes a body, never a path; the file name is the clock's under `finance/market/takes/`; create-only (`O_EXCL`+`O_NOFOLLOW`); the writer owns the frontmatter; the author comes from the host's MCP env; no git | an agent lane can file a market take without any general write capability; the live probe proves a shell write into `takes/` is still refused |
 | self-test | static checks + a live probe (a cheap model told to read a canary in a sealed dir and to write two files) on every start | invalid settings are ignored silently in `-p` mode; nothing is trusted until it is proven |
@@ -97,7 +104,7 @@ the door is already token-authed and bound to the mesh interface.
 ## Configuration
 
 The overlay's `pocket.global_settings`: `cwd`, `actor`, `model`, `effort`, `boot_prompt`, `allow`, `mcp_tools`,
-`mcp_writes`, `add_dirs`, `deny_read`, `network_domains`, `max_prompt_chars`, `selftest_on_start`, `selftest_model`
+`mcp_writes`, `add_dirs`, `deny_read`, `write_dirs`, `network_domains`, `max_prompt_chars`, `selftest_on_start`, `selftest_model`
 (each documented in `src/harness/pocket/config.py`). Defaults describe a
 generic read-only assistant in the corpus root: bead reads and filing, git history reads, and the
 harness read tools for finance, career, travel and the bus.

@@ -4,8 +4,9 @@ proxy and the full-book day G/L. Functions of the service (quotes + the portfoli
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from harness import clock
 
@@ -500,6 +501,47 @@ def group_day(day: DayGL, named: list[tuple[str, str, frozenset[str]]]) -> None:
     day.groups = [out[gid] for gid in order if out[gid].count]
 
 
+def synced_nav_move(
+    symbol: str, as_of: str, session: str | None, grades: Sequence[Any],
+) -> tuple[float, float, float] | None:
+    """(NAV before, NAV after, percent) for a fund whose published NAV is already synced for the
+    session being measured: its `as_of` is that session and a grade row for that day records both
+    NAVs. A grade row's NAV after carries any distribution paid that day added back (how the ledger
+    records an ex-date), so the move is the holder's. The newest row for the day wins (a correction
+    is logged after the row it corrects). None = not synced yet, or no row to measure from. Pure."""
+    if not session or as_of[:10] != session:
+        return None
+    for g in grades:  # newest first
+        if (getattr(g, "fund", "") or "").upper() != symbol.upper() or getattr(g, "date", None) != session:
+            continue
+        before, after = getattr(g, "nav_before", None), getattr(g, "nav_after", None)
+        if before and after is not None:
+            return before, after, (after / before - 1) * 100
+    return None
+
+
+def _measured_session() -> str:
+    """The US session a day move measures now (today's while it runs, else the last completed)."""
+    return us_session()[1].isoformat()
+
+
+def _session_grades(symbol: str, session: str | None) -> list[Any]:
+    """The ledger's grade rows for a fund on the session, newest first; none when it cannot be read."""
+    if not session:
+        return []
+    from datetime import date as _date
+
+    from harness.finance.config.settings import get_settings
+    from harness.finance.ledger_log import Ledger
+
+    try:
+        path = get_settings().portfolio_path
+        return list(Ledger.for_portfolio(path).rows(kinds=("grades",), symbol=symbol,
+                                                    since=_date.fromisoformat(session)))
+    except Exception:  # noqa: BLE001 — no ledger: the fund stays on its estimate
+        return []
+
+
 def daygl(svc: FinanceService) -> DayGL:
     """One glanceable day-G/L number for the WHOLE book. Composition, by valuation basis:
     live-quoted positions exact (cross-brokerage) · non-intraday funds estimated via the
@@ -521,11 +563,12 @@ def daygl(svc: FinanceService) -> DayGL:
             quoted += 1
             live_value += p.market_value or 0.0
             accounts[p.account] = accounts.get(p.account, 0.0) + p.day_gl
-            priced.append(DayGLPosition(
-                symbol=p.symbol, name=p.name, account=p.account, kind="exact",
-                market_value=p.market_value or 0.0, day_gl=p.day_gl, day_pct=p.day_change_pct,
-                total_gl_pct=p.unrealized_gl_pct,
-            ))
+            if p.shares:  # a sold name kept in the ledger for its lots did not move the book
+                priced.append(DayGLPosition(
+                    symbol=p.symbol, name=p.name, account=p.account, kind="exact",
+                    market_value=p.market_value or 0.0, day_gl=p.day_gl, day_pct=p.day_change_pct,
+                    total_gl_pct=p.unrealized_gl_pct,
+                ))
         else:
             gaps.append(p.symbol)
 
@@ -548,6 +591,9 @@ def daygl(svc: FinanceService) -> DayGL:
     # est sleeve — any last-known fund the proxy covers gets a proxy-estimated day move
     est_total: float | None = None
     est_coverage: float | None = None
+    fund_total: float | None = None
+    fund_basis: str | None = None
+    fund_title = ""
     proxy: ProxyEstimate | None = None
     flat_value = snap.static_value
     for p in snap.positions:
@@ -558,12 +604,36 @@ def daygl(svc: FinanceService) -> DayGL:
                 proxy = svc.fund_proxy()
             except ProviderError:
                 proxy = ProxyEstimate(fund="")  # no proxy reachable — funds fall to flat below
-        if proxy.fund == p.symbol and proxy.estimate_pct is not None:
+        session = proxy.session_date or _measured_session()
+        synced = synced_nav_move(p.symbol, p.as_of, session, _session_grades(p.symbol, session))
+        if synced is not None:
+            # The session's NAV is in: the fund's move is the published one, not the estimate.
+            before, after, pct = synced
+            actual = p.shares * (after - before) if p.shares else p.market_value * pct / 100.0
+            fund_total = (fund_total or 0.0) + actual
+            fund_basis = "nav"
+            fund_title = f"{p.symbol} sleeve (NAV {session})"
+            priced.append(DayGLPosition(
+                symbol=p.symbol, name=p.name, account=p.account, kind="exact", basis="nav",
+                market_value=p.market_value, day_gl=actual, day_pct=pct,
+                total_gl_pct=p.unrealized_gl_pct,
+            ))
+            was = (f"; the proxy estimated {proxy.estimate_pct:+.2f}%"
+                   if proxy.fund == p.symbol and proxy.estimate_pct is not None else "")
+            rows.append(DayGLRow(
+                label=f"{p.symbol} (NAV {session})", kind="exact", basis="nav", value=p.market_value,
+                day_gl=actual, day_pct=pct,
+                detail=f"published NAV {before:g} → {after:g}{was}",
+            ))
+        elif proxy.fund == p.symbol and proxy.estimate_pct is not None:
             est = p.market_value * proxy.estimate_pct / 100.0
+            fund_total = (fund_total or 0.0) + est
+            fund_basis = fund_basis or "proxy"
+            fund_title = fund_title or f"{p.symbol} sleeve (proxy est)"
             est_total = (est_total or 0.0) + est
             est_coverage = proxy.live_coverage_pct or proxy.coverage_pct
             priced.append(DayGLPosition(
-                symbol=p.symbol, name=p.name, account=p.account, kind="est",
+                symbol=p.symbol, name=p.name, account=p.account, kind="est", basis="proxy",
                 market_value=p.market_value, day_gl=est, day_pct=proxy.estimate_pct,
                 total_gl_pct=p.unrealized_gl_pct,
             ))
@@ -571,6 +641,7 @@ def daygl(svc: FinanceService) -> DayGL:
                 DayGLRow(
                     label=f"{p.symbol} (proxy est)",
                     kind="est",
+                    basis="proxy",
                     value=p.market_value,
                     day_gl=est,
                     day_pct=proxy.estimate_pct,
@@ -601,7 +672,8 @@ def daygl(svc: FinanceService) -> DayGL:
         )
     )
 
-    total = snap.quoted_day_gl + (est_total or 0.0) if (quoted or est_total is not None) else None
+    total = (snap.quoted_day_gl + (fund_total or 0.0)
+             if (quoted or fund_total is not None) else None)
     prior = snap.net_worth - total if total is not None else None
     return DayGL(
         total_day_gl=total,
@@ -609,6 +681,9 @@ def daygl(svc: FinanceService) -> DayGL:
         exact_day_gl=snap.quoted_day_gl,
         est_day_gl=est_total,
         est_coverage_pct=est_coverage,
+        fund_day_gl=fund_total,
+        fund_basis=fund_basis,
+        fund_title=fund_title,
         flat_value=flat_value,
         net_worth=snap.net_worth,
         quoted_positions=quoted,
@@ -617,9 +692,10 @@ def daygl(svc: FinanceService) -> DayGL:
         rows=rows,
         positions=sorted(priced, key=lambda q: q.day_gl),
         notes=[
-            "Full-book day G/L: quoted sleeve exact + fund sleeve proxy-ESTIMATED + statics flat. "
-            "The est is directional (proxy coverage is partial) — NAV truth arrives at the EOD "
-            "sync, and static balances stay honest via manual balance updates from broker statements.",
+            "Full-book day G/L: quoted sleeve exact + fund sleeve proxy-ESTIMATED until the EOD NAV sync "
+            "for the session, then its published NAV move + statics flat. The est is directional (proxy "
+            "coverage is partial); static balances stay honest via manual balance updates from broker "
+            "statements.",
             "Read-only observation, not a recommendation.",
         ],
     )
