@@ -179,7 +179,7 @@ def test_pack_provides_every_dashboard_read_source(pack: Path) -> None:
     assert any((pack / "career" / "companies").glob("*.md")), (
         f"{pack.name}: no career/companies/*.md — Hiring-Map deep-links would be dead"
     )
-    # the Career ▸ Pool + Ladders tabs read a persisted survey, cached ladders, the
+    # the Career ▸ Pool + Pay tabs read a persisted survey, cached ladders, the
     # modifier catalogue and the overlay's comp anchor — regenerate with scripts/gen_demo_comp.py.
     # Every pack ladder is FICTION and says so (`source: sample-pack`): a levels.fyi-sourced ladder
     # inside a pack would be real data on a demo board.
@@ -187,7 +187,7 @@ def test_pack_provides_every_dashboard_read_source(pack: Path) -> None:
         f"{pack.name}: no career/pool/*.json — the Pool tab would be honest-empty"
     )
     ladders = list((pack / "career" / "comp").glob("*.json"))
-    assert ladders, f"{pack.name}: no career/comp/*.json — the Ladders tab would be honest-empty"
+    assert ladders, f"{pack.name}: no career/comp/*.json — the Pay tab would be honest-empty"
     for lf in ladders:
         for entry in json.loads(lf.read_text())["ladders"].values():
             assert entry.get("source") == "sample-pack", f"{pack.name}/{lf.name}: not marked sample-pack"
@@ -309,7 +309,7 @@ def test_pack_bars_end_on_the_static_quote_and_its_dashboard_carries_both_views(
         if q.get("prev_close"):
             assert closes[sym][-2] == pytest.approx(q["prev_close"]), f"{name}: {sym}'s day move disagrees"
     dash = json.loads((pack / "dashboards" / "finance-projections.json").read_text())
-    assert [(w["kind"], w.get("view")) for w in dash["widgets"]] == [("projections", "Growth"),
+    assert [(w["kind"], w.get("view")) for w in dash["widgets"]] == [("projections", "All names"),
                                                                     ("defensive", "Defensive")]
 
 
@@ -642,3 +642,75 @@ def test_a_packs_global_tab_reads_its_file_and_asks_nothing(
     tickers = next(w for w in widgets if w["kind"] == "ticker")["tickers"]
     known = {q["symbol"] for rows in whole["rails"].values() for q in rows}
     assert set(tickers) <= known
+
+
+def test_the_committed_house_files_match_a_fresh_generation() -> None:
+    script = PACKS.parent.parent / "scripts" / "gen_sample_house.py"
+    cmd = [sys.executable, str(script), "--check"]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stderr
+
+
+def test_the_packs_house_tab_is_whole_and_asks_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The House tab over the invented town: every panel has something in it, and no request is made."""
+    import httpx
+
+    from harness.finance.config.settings import get_settings
+    from harness.house import config, view
+
+    def refuse(*a: object, **k: object) -> None:
+        raise AssertionError("the sample House tab reached the network")
+
+    monkeypatch.setenv("WEIGHTS_PACK", str(PACKS / "demo-investor"))
+    monkeypatch.setenv("ALPACA_API_KEY_ID", "")
+    monkeypatch.setenv("ALPACA_API_SECRET_KEY", "")
+    get_settings.cache_clear()
+    for verb in ("get", "head", "post", "stream"):
+        monkeypatch.setattr(httpx, verb, refuse)
+    try:
+        v = view.build(config.load(), today=dt.date(2026, 8, 24))
+    finally:
+        get_settings.cache_clear()
+    assert len(v.zips) > 20 and {z.has_sales for z in v.zips} == {True, False}
+    assert len(v.sales) > 400 and v.rate and len(v.payments) > 100 and len(v.market) == 4
+    assert v.money is not None, v.money_status.error
+    assert v.money.usable > 0
+    assert len(v.listings) == 6 and any(r.similar_median for r in v.listings)
+    assert any(r.was for r in v.listings)  # a price cut to show
+    assert any(r.open_day and r.open_day > "2026-08-24" for r in v.listings)
+    assert any(r.lot is None for r in v.listings)
+    assert all(r.photo and (PACKS / "demo-investor" / r.photo).is_file() and not r.link for r in v.listings)
+
+
+@pytest.mark.parametrize("pack", sorted(p.name for p in PACKS.iterdir() if (p / "pack.yaml").is_file()))
+def test_a_packs_holdings_tab_is_whole_and_reads_no_ledger(
+    pack: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from harness import clock
+    from harness.finance import ledger_log
+    from harness.finance.config.settings import get_settings
+    from harness.finance.reads import holdings_view_payload
+    from harness.packs import pin_clock
+
+    def not_this_machines(*args: object) -> None:
+        raise AssertionError("a pack read the machine's own ledger")
+
+    root = PACKS / pack
+    monkeypatch.setenv("WEIGHTS_PACK", str(root))
+    monkeypatch.setenv("ALPACA_API_KEY_ID", "")
+    monkeypatch.setenv("ALPACA_API_SECRET_KEY", "")
+    monkeypatch.setenv(clock.ENV, "")
+    monkeypatch.setattr(ledger_log.Ledger, "for_portfolio", not_this_machines)
+    pin_clock(root)
+    get_settings.cache_clear()
+    try:
+        view = holdings_view_payload()
+    finally:
+        get_settings.cache_clear()
+    assert not view["warnings"] and not view["risk_error"]
+    assert all(lane["count"] for lane in view["lanes"] if lane["id"] != "decide")
+    assert all(p["job"] and p["day_pct"] is not None and p["risk_pct"] is not None for p in view["positions"])
+    assert any(p["added"] for p in view["positions"])
+    assert view["fall"]["account_pct"] < 0 and view["moves"] and len(view["checks"]) >= 3
+    for ref in [m["ref"] for m in view["moves"]] + [p["source"] for p in view["positions"] if p["source"]]:
+        assert (root / ref).is_file(), ref

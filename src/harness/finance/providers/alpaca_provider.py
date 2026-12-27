@@ -560,6 +560,20 @@ class AlpacaProvider:
         data = resp.json()
         return data if isinstance(data, dict) else {}
 
+    def list_assets(self) -> list[dict[str, Any]]:
+        """Every active US stock: symbol, name, exchange, status (about 14,000 rows, 6 MB). Reference data;
+        nothing here reads or places an order."""
+        try:
+            resp = get_with_retry(
+                f"{_TRADING_BASE}/v2/assets", params={"status": "active", "asset_class": "us_equity"},
+                headers=self._headers(), timeout=60.0,
+            )
+        except httpx.HTTPError as e:
+            raise ProviderError(f"alpaca /v2/assets: {describe_http_error(e)}{_alpaca_reason(e)}") from None
+        self.request_count += 1
+        data = resp.json()
+        return [a for a in data if isinstance(a, dict)] if isinstance(data, list) else []
+
     def get_market_calendar(self, market: str, start: date, end: date) -> dict[str, Any]:
         """One market's trading days between two dates → the raw response: `market` (with its
         timezone) and `calendar`, one row per trading day with its core hours and, where the market

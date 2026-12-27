@@ -88,6 +88,8 @@ lane a pack omits would fall back to a real corpus on the machine, and the demo 
 
 ## The sample fundamentals
 
+- `house/` in demo-investor is generated: `python3 scripts/gen_sample_house.py` (`--check` verifies it) writes
+  an invented town, its values, sales and listings, for the House tab, and a drawing for each home's photo.
 - `finance/fundamentals.json` in each pack is generated: `python3 scripts/gen_sample_fundamentals.py`
   (`--check` verifies the committed files, and a test runs it). It holds made-up reported figures for
   the companies on that pack's own Compare tab, in the shape of the public filings data: three quarters
@@ -96,6 +98,13 @@ lane a pack omits would fall back to a real corpus on the machine, and the demo 
   Compare table's first note says the figures are sample data.
 - A fund on a Compare tab files no reports and has no entry (its multiples read `—`). A new company on
   a pack's Compare tab needs a row in the script's `FILERS` table; the script stops and says so.
+
+## The sample holding decisions
+
+- `finance/holdings-decisions.yaml` in each pack is written by hand: what the persona decided about each
+  holding, in made-up words, with planned moves and dates to check. The Holdings tab reads it.
+- Its dates sit around the pack's `as_of`; a check whose date has passed drops off the tab. Every symbol in
+  it is one the pack's `portfolio.yaml` holds, and a test says so.
 
 ## The sample conditions
 

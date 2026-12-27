@@ -4,12 +4,10 @@
 ("structured, bot-friendly data with proper attribution and licensing"). What this module knows
 about that surface, all verified live 2026-09:
 
-- **A company ladder** lives at `/companies/{slug}/salaries/{family}/locations/{geo}.md`. The
-  page carries a header block (`**Scope:**` / `**Location:**` / `**Currency:**`), an aggregate
-  median, a `### Levels Breakdown` table (level code → median TC) and a FAQ whose sentences hold
-  the per-level YOE, the median base/stock/bonus mix, the highest package and — when the site
-  states it — a title for a level ("A Senior Software Engineer at X is level IC5"). Everything the
-  parser reads is on that page; nothing is inferred.
+- **The company ladders moved.** Their `.md` pages (`/companies/{slug}/salaries/{family}/locations/
+  {geo}.md`) and the family pages (`/t/{family}.md`) refuse this tool: a verification page (405) to a
+  browser UA from 2026-10-28, a bare 403 to the descriptive one. Ladders now come from
+  the site's free MCP server (`levels_mcp`). The leaderboard and the year-end report still serve.
 - **Pin the geography.** The unpinned `/salaries/{family}.md` localizes on the requester's egress
   (the India ladder in INR came back for a US caller once) — every fetch here goes through the
   `locations/{geo}` form and the caller checks the `Currency` line. Never print a rupee ladder as
@@ -104,9 +102,9 @@ def request_headers() -> dict[str, str]:
     return headers
 
 
-def ladder_url(slug: str, family: str, location: str) -> str:
-    """The geo-pinned company ladder route (the only ladder form this lane fetches)."""
-    return f"{BASE}/companies/{slug}/salaries/{family}/locations/{location}.md"
+def ladder_page_url(slug: str, family: str, location: str) -> str:
+    """The page a person opens for a ladder: the link a render cites, never fetched."""
+    return f"{BASE}/companies/{slug}/salaries/{family}/locations/{location}"
 
 
 def fetch_levels_page(url: str) -> str:
@@ -134,7 +132,7 @@ def fetch_levels_page(url: str) -> str:
     return text
 
 
-# ————— the ladder page parser —————
+# ————— money —————
 
 _MONEY = re.compile(r"\$?([\d][\d,]*(?:\.\d+)?)\s*([KMkm])?")
 
@@ -151,67 +149,6 @@ def parse_money(s: str) -> int | None:
     elif unit == "M":
         n *= 1_000_000
     return int(round(n))
-
-
-_HEADER = re.compile(r"^\*\*(URL|Generated|Scope|Location|Currency):\*\*\s*(.+?)\s*$", re.M)
-_AGG = re.compile(r"^- ([A-Za-z][A-Za-z ]+?):\s*(.+?)\s*$", re.M)
-_LEVEL_ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*(\$[\d,\.]+[KMkm]?)\s*\|\s*$", re.M)
-_YOE = re.compile(
-    r"How many years of experience does an? .+? (\S+) have\?\s*\n"
-    r".*?typically have ([\d]+(?:[–-][\d]+)?\+?) years",
-    re.M,
-)
-# The pay-mix sentence drops the components a company has no data for ("…is $200,000 base
-# salary, $170,000 in stock per year." — no bonus clause, seen live 2026-09-09), so
-# base is the only required capture; stock + bonus are optional.
-_MIX = re.compile(
-    r"is \$([\d,]+) base salary(?:,? (?:and )?\$([\d,]+) in stock per year)?"
-    r"(?:,? (?:and )?\$([\d,]+) bonus)?"
-)
-_HIGH = re.compile(r"sits at a yearly total compensation of \$([\d,]+)")
-_TITLE = re.compile(r"What level is an? (.+?) at .+?\?\s*\n.*? is level (\S+?)[,.]", re.M)
-
-
-def parse_ladder_md(text: str) -> dict[str, Any]:
-    """Structure the `.md` ladder page. Returns the raw dict the comp model validates: header
-    fields, aggregates, the level rows (code → median TC), per-level YOE + site-stated titles,
-    the pay mix, the highest package. A page with no level rows is a THIN page (aggregate only) —
-    the caller says "no per-level data"; this never invents rows."""
-    out: dict[str, Any] = {"header": {}, "aggregates": {}, "levels": [], "yoe": {}, "titles": {}}
-    for k, v in _HEADER.findall(text):
-        out["header"][k.lower()] = v.strip()
-    m = re.search(r"^# (.+)$", text, re.M)
-    out["title"] = m.group(1).strip() if m else ""
-    for label, val in _AGG.findall(text):
-        money = parse_money(val) if "$" in val else None
-        out["aggregates"][label.strip()] = money if money is not None else val.strip()
-    # Level rows sit only under the Levels Breakdown heading; the FAQ tables (none today) would
-    # otherwise be swept in — scope the regex to that section.
-    section = text.split("### Levels Breakdown", 1)
-    if len(section) == 2:
-        body = section[1].split("\n---", 1)[0]
-        for level, money in _LEVEL_ROW.findall(body):
-            if level.lower() == "level":
-                continue
-            out["levels"].append({"level": level, "median_tc": parse_money(money)})
-    for level, yoe in _YOE.findall(text):
-        out["yoe"][level] = yoe.replace("-", "–")
-    for title, level in _TITLE.findall(text):
-        out["titles"][level] = title.strip()
-    mm = _MIX.search(text)
-    if mm:
-        out["mix"] = {
-            k: int(g.replace(",", ""))
-            for k, g in zip(("base", "stock", "bonus"), mm.groups(), strict=True) if g
-        }
-    hm = _HIGH.search(text)
-    out["high_tc"] = int(hm.group(1).replace(",", "")) if hm else None
-    return out
-
-
-def currency_code(field: str) -> str:
-    """'USD ($)' → 'USD'; the header's currency line, first token."""
-    return field.split()[0].strip().upper() if field.strip() else ""
 
 
 # ————— sitemaps (streamed) —————
@@ -280,7 +217,10 @@ _LB_SLUG = re.compile(r'href="/company/([^/"]+)/salaries/')
 _LB_NAME = re.compile(r'alt="([^"]*)"')
 _LB_LABEL = re.compile(r'<td class="d-none d-sm-table-cell">\s*<a[^>]*>([^<]*)</a>')
 _LB_HIDDEN = re.compile(r'class="d-none (total-comp|base-salary|stock-grant|yearly-bonus)" value="([^"]*)"')
-_LB_H1 = re.compile(r"<h1[^>]*>\s*Top Paying Companies in (.*?)\s*</h1>", re.S)
+# "Top Paying Companies in {Geo}", and since 2026-12 "Highest Paying Companies for {Title} Jobs in the {Geo}".
+_LB_H1 = re.compile(
+    r"<h1[^>]*>\s*(?:Top|Highest) Paying Companies (?:for .*? Jobs )?in (?:the )?(.*?)\s*</h1>", re.S
+)
 _LB_SELECTED = re.compile(r"<option[^>]*selected[^>]*>([^<]+)</option>")
 _LB_CANON = re.compile(r'<link rel="canonical" href="([^"]+)"')
 

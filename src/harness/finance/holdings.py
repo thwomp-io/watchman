@@ -113,6 +113,7 @@ def build_holdings_contract(
                 "fwd_multiple_now": round(live_price / p.fwd_eps, 1) if p.fwd_eps else None,
                 "stale": (today - p.as_of).days > STALE_AFTER_DAYS,
                 "screen_note": p.screen_note,
+                "ruling": p.ruling.to_dict() if p.ruling else None,
                 "eps_basis": p.eps_basis,
                 "as_of": p.as_of.isoformat(),
                 "provenance": p.provenance,

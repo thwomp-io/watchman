@@ -8,6 +8,7 @@ Compensation is structured here (`compensation.scrapeableCompensationSalarySumma
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import httpx
 
@@ -77,6 +78,19 @@ def fetch_ashby_posting(token: str, job_id: str) -> tuple[dict, dict]:  # type: 
     return job, form
 
 
+def _places(job: dict[str, Any]) -> str:
+    """Every place the posting lists. The first alone hides a seat offered elsewhere too."""
+    more = job.get("secondaryLocations") or []
+    names = [job.get("location") or "", *(s.get("location") or "" for s in more)]
+    return " | ".join(dict.fromkeys(n for n in names if n))
+
+
+def _is_remote(job: dict[str, Any]) -> bool | None:
+    """`isRemote` is also true on hybrid postings, so the workplace type decides when it is stated."""
+    kind = job.get("workplaceType")
+    return kind == "Remote" if kind else job.get("isRemote")
+
+
 def fetch_ashby(company: str, token: str) -> list[Opening]:
     try:
         resp = get_with_retry(
@@ -101,8 +115,8 @@ def fetch_ashby(company: str, token: str) -> list[Opening]:
                 company=company,
                 title=j.get("title", ""),
                 url=j.get("jobUrl") or j.get("applyUrl", ""),
-                location=j.get("location", ""),
-                remote=j.get("isRemote"),
+                location=_places(j),
+                remote=_is_remote(j),
                 salary=comp.get("scrapeableCompensationSalarySummary") or None,
                 department=j.get("department", ""),
                 updated=(j.get("publishedAt") or "")[:10],

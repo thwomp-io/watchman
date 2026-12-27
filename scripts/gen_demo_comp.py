@@ -1,6 +1,6 @@
 """Maintainer tool — generate the comp-sense fixtures for every sample pack.
 
-The Career ▸ Pool and Career ▸ Ladders tabs read `hn career pool --survey --json` and
+The Career ▸ Pool and Career ▸ Pay tabs read `hn career pool --survey --json` and
 `hn career comp --all --json` — both pure reads over the role-hunt corpus (`pool/` surveys,
 `comp/` ladders, the modifier catalogue, the overlay's comp anchor). A demo persona that lacks
 those rails renders two honest-empty tabs, so every bundled pack ships:
@@ -13,7 +13,7 @@ those rails renders two honest-empty tabs, so every bundled pack ships:
   watchlist.yml                         `pool_flags` for the fixture's screened-out name (the gated pane)
 
 Everything is FICTIONAL and says so: the ladders carry `source: "sample-pack"` and a fiction
-attribution (the Ladders contract never marks a sample-pack ladder stale, the merged pool's
+attribution (the ladders contract never marks a sample-pack ladder stale, the merged pool's
 attribution follows the data), the survey is the fixture leaderboard (Acme Cloud, Thin Co…) run
 through the real pool verb with the network replaced by the fixture, stamps are fixed so a regen
 is byte-identical (the publish determinism guard). Re-runnable; overwrites only what it owns.
@@ -57,6 +57,15 @@ ANCHORS = {
     "early-retiree": 260_000,
     "college-grad": 150_000,
 }
+
+# The liquid pay the persona is aiming for (the Pay tab's second line).
+TARGETS = {
+    "demo-investor": 480_000,
+    "demo-growth": 560_000,
+    "early-retiree": 300_000,
+    "college-grad": 230_000,
+}
+PLACES = {compmod.DEFAULT_LOCATION: 1.0, "lakeport-metro-area": 1.07}  # place → pay against the country
 
 # The modifier catalogue — the SAME keys the engine's machine tier emits (`pool.machine_modifiers`)
 # plus a neutral judged set; values are small signed ints. No personal nouns.
@@ -177,6 +186,7 @@ career:
     # anchor this persona negotiates from (FICTIONAL sample value).
     comp_anchor:
       anchor_tc: {anchor}
+      target_liquid: {target}
       bands: [staff, principal]
 """
 
@@ -190,11 +200,11 @@ def _h(s: str) -> int:
     return int(hashlib.sha1(s.encode()).hexdigest()[:8], 16)
 
 
-def ladder_for(company: str, slug: str, anchor: int) -> dict[str, object]:
+def ladder_for(company: str, slug: str, anchor: int, place: str) -> dict[str, object]:
     """A plausible fictional ladder: five level codes with a title on the three the band picker
-    reads, medians stepping up from ~60% of the anchor, a mix, YOE, a high package."""
+    reads, medians stepping up from ~60% of the anchor, each with a range and its own pay split."""
     seed = _h(slug)
-    base = int(anchor * (0.55 + (seed % 20) / 100))  # 55–74% of the anchor at L3
+    base = int(anchor * (0.55 + (seed % 20) / 100) * PLACES[place])  # 55–74% of the anchor at L3
     steps = [1.0, 1.35, 1.8, 2.4, 3.1]
     codes = ["L3", "L4", "L5", "L6", "L7"]
     titles = {
@@ -204,17 +214,24 @@ def ladder_for(company: str, slug: str, anchor: int) -> dict[str, object]:
         "L7": "Principal Software Engineer",
     }
     yoe = {"L3": "0–2", "L4": "2–5", "L5": "5–8", "L6": "8–12", "L7": "12+"}
-    levels = [
-        {"level": c, "median_tc": int(round(base * s, -3)), "yoe": yoe[c], "title": titles.get(c)}
-        for c, s in zip(codes, steps, strict=True)
-    ]
+    levels = []
+    for i, (c, s) in enumerate(zip(codes, steps, strict=True)):
+        m = int(round(base * s, -3))
+        stock = 0.12 + 0.09 * i + (seed % 7) / 100  # the stock share grows with the level
+        levels.append({
+            "level": c, "median_tc": m, "yoe": yoe[c], "title": titles.get(c),
+            "p10_tc": int(round(m * (0.80 - seed % 5 / 100), -3)),
+            "p90_tc": int(round(m * (1.22 + seed % 9 / 50), -3)),
+            "base": int(round(m * (0.92 - stock), -3)), "stock": int(round(m * stock, -3)),
+            "bonus": int(round(m * 0.08, -3)),
+        })
     median = levels[2]["median_tc"]
     assert isinstance(median, int)
     return {
         "company": company,
         "slug": slug,
         "family": compmod.DEFAULT_FAMILY,
-        "location": compmod.DEFAULT_LOCATION,
+        "location": place,
         "currency": "USD",
         "url": f"https://example.invalid/sample-pack/{slug}",
         "generated": FETCHED_AT,
@@ -240,9 +257,8 @@ def write_ladders(pack: Path, anchor: int) -> list[str]:
     slugs = []
     for c in wl.companies:
         slug = slugify(c.name)
-        lad = ladder_for(c.name, slug, anchor)
-        key = f"{compmod.DEFAULT_FAMILY}/{compmod.DEFAULT_LOCATION}"
-        cache = {"slug": slug, "company": c.name, "ladders": {key: lad}, "updated_at": FETCHED_AT}
+        lads = {f"{compmod.DEFAULT_FAMILY}/{p}": ladder_for(c.name, slug, anchor, p) for p in PLACES}
+        cache = {"slug": slug, "company": c.name, "ladders": lads, "updated_at": FETCHED_AT}
         (comp / f"{slug}.json").write_text(json.dumps(cache, indent=2) + "\n")
         slugs.append(slug)
     return slugs
@@ -252,7 +268,7 @@ def ensure_overlay(pack: Path, anchor: int) -> None:
     p = pack / "config" / "harness.yaml"
     p.parent.mkdir(parents=True, exist_ok=True)
     if not p.exists():
-        p.write_text(OVERLAY_NEW.format(name=pack.name, anchor=anchor))
+        p.write_text(OVERLAY_NEW.format(name=pack.name, anchor=anchor, target=TARGETS[pack.name]))
         return
     text = p.read_text()
     loaded = yaml.safe_load(text) or {}
@@ -260,7 +276,7 @@ def ensure_overlay(pack: Path, anchor: int) -> None:
         return
     if "career:" in text:
         raise SystemExit(f"{p}: has a career block without comp_anchor — add it by hand")
-    p.write_text(text.rstrip("\n") + "\n" + OVERLAY_CAREER.format(anchor=anchor))
+    p.write_text(text.rstrip("\n") + "\n" + OVERLAY_CAREER.format(anchor=anchor, target=TARGETS[pack.name]))
 
 
 def ensure_catalogue(pack: Path) -> None:

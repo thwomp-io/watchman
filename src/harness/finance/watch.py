@@ -295,25 +295,18 @@ def _print_dates(
             )
             for sym, day in offline if day is not None
         ]
-    cache = EarningsDateCache.load()
-    dirty = False
-    to_fetch = [h.symbol for h in stocks if not cache.known(h.symbol, today)]
-    unchecked: list[str] = []
-    jobs = [(sym, partial(nasdaq_provider.fetch_earnings_date, sym)) for sym in to_fetch]
-    for r in run_parallel(jobs):
-        if r.value is not None:
-            cache.put(r.value, today)
-        elif r.error is not None and r.error.transient:
-            unchecked.append(r.label)
-            continue
-        else:
-            cache.put_miss(r.label, today)  # an honest miss: ETF-shaped, or no date set yet
-        dirty = True
+    cache, unchecked = announced_dates([h.symbol for h in stocks], today)
     if unchecked:
         notes.append(
             f"Confirmed print dates weren't checked for {len(unchecked)} symbols (nasdaq refused the "
             f"requests): {', '.join(unchecked)}. Their dates below are estimates."
         )
+
+    # Nasdaq's own projected date is the same class of guess as the filing cadence; the cadence can be
+    # audited from the filings, so it is the one shown, labeled est.
+    need = [h.symbol for h in stocks
+            if (ed := cache.fresh(h.symbol, today)) is None or not ed.confirmed]
+    estimates = estimated_prints(svc, need, today)
 
     prints = []
     for h in stocks:
@@ -326,35 +319,60 @@ def _print_dates(
                 confirmed=True,
             ))
             continue
-        # Nasdaq's own projected date is the same class of guess; the filing-cadence one can be
-        # audited from the filings, so it is the one shown, labeled est.
-        estimate = _estimated_print(svc, h.symbol, today, notes)
+        estimate, problem = estimates.get(h.symbol) or (None, "")
         if estimate:
             prints.append(estimate)
-    if dirty:
-        cache.save()
+        if problem:
+            notes.append(problem)
     return prints
 
 
-def _estimated_print(
-    svc: FinanceService, symbol: str, today: date, notes: list[str]
-) -> PrintCountdown | None:
-    cik = svc.cik_for(symbol)
-    if not cik:
-        return None
+def announced_dates(symbols: list[str], today: date) -> tuple[EarningsDateCache, list[str]]:
+    """(the day's cache with every symbol looked up, the symbols the host refused). Shared by the
+    watch and the plan gates, so whichever runs first pays for the day."""
+    cache = EarningsDateCache.load()
+    dirty = False
+    unchecked: list[str] = []
+    jobs = [(sym, partial(nasdaq_provider.fetch_earnings_date, sym))
+            for sym in symbols if not cache.known(sym, today)]
+    for r in run_parallel(jobs):
+        if r.value is not None:
+            cache.put(r.value, today)
+        elif r.error is not None and r.error.transient:
+            unchecked.append(r.label)
+            continue
+        else:
+            cache.put_miss(r.label, today)  # an honest miss: ETF-shaped, or no date set yet
+        dirty = True
+    if dirty:
+        cache.save()
+    return cache, unchecked
+
+
+def estimated_prints(
+    svc: FinanceService, symbols: list[str], today: date
+) -> dict[str, tuple[PrintCountdown | None, str] | None]:
+    """Each symbol's next print by its filing cadence, with what went wrong. A symbol with no filer
+    number is absent."""
+    ciks = [(sym, cik) for sym in symbols if (cik := svc.cik_for(sym))]  # one read of the map, off the pool
+    return {r.label: r.value for r in run_parallel(
+        [(sym, partial(_estimated_print, sym, cik, today)) for sym, cik in ciks])}
+
+
+def _estimated_print(symbol: str, cik: str, today: date) -> tuple[PrintCountdown | None, str]:
+    """(the estimate, or None; what went wrong, or ""). Runs on the pool, so it returns its note."""
     try:
         est = estimate_next_print(fetch_recent_filings(cik, limit=14))
     except ProviderError as e:
-        notes.append(f"{symbol} print estimate failed: {e}")
-        return None
+        return None, f"{symbol} print estimate failed: {e}"
     if not est:
-        return None
+        return None, ""
     days: int | None = None
     try:
         days = (date.fromisoformat(est.split()[1]) - today).days
     except (ValueError, IndexError):
         pass
-    return PrintCountdown(symbol=symbol, estimate=est, days_out=days)
+    return PrintCountdown(symbol=symbol, estimate=est, days_out=days), ""
 
 
 def _rating_changes(seed: PortfolioSeed, today: date) -> list[NewsItem]:

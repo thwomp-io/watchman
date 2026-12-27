@@ -12,13 +12,13 @@ from pathlib import Path
 from typing import Any
 
 import typer
-from rich.console import Console
 from rich.table import Table
 
 from harness import clock
 from harness._cli import ReportingGroup
 from harness.bus.models import EventDraft, Severity
 from harness.bus.service import BusService
+from harness.console_out import VerbConsole
 from harness.errors import HarnessError, UsageError
 
 app = typer.Typer(
@@ -27,7 +27,7 @@ app = typer.Typer(
     help="The harness message bus — durable human-event layer for standing agents. "
     "Producers publish; the tray app (and future transports) deliver. Spec: docs/BUS.md.",
 )
-console = Console()
+console = VerbConsole()
 
 
 

@@ -9,10 +9,10 @@ import json
 from typing import TYPE_CHECKING
 
 import typer
-from rich.console import Console
 from rich.markup import escape
 
 from harness._cli import ReportingGroup
+from harness.console_out import VerbConsole
 
 if TYPE_CHECKING:
     from harness.places.service import PlacesService
@@ -21,7 +21,7 @@ app = typer.Typer(
     cls=ReportingGroup,
     no_args_is_help=True, help="Local place search near a ZIP / place / lat,lon (Google Maps via SerpAPI)."
 )
-console = Console()
+console = VerbConsole()
 
 
 def _svc() -> PlacesService:

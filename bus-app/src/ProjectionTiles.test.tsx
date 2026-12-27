@@ -74,11 +74,17 @@ function data(projections: Projection[]): ProjectionData {
 }
 
 describe("ProjectionTiles", () => {
+  it("names the close it is priced at once the session is over", () => {
+    render(<ProjectionTiles data={data([proj({ price_source: "close", price_basis: "close 2026-01-05" })])} />);
+    fireEvent.focus(screen.getByRole("button", { name: /AAA — item level/ }));
+    expect(screen.getByText("2026-01-05 close")).toBeInTheDocument();
+  });
+
   it("renders a rarity-classed tile with ilvl and the 12mo band headline", () => {
     render(<ProjectionTiles data={data([proj({})])} />);
     expect(screen.getByText("AAA")).toBeInTheDocument();
     expect(screen.getByText("ilvl 8")).toBeInTheDocument();
-    expect(screen.getByText("+8.0%")).toBeInTheDocument(); // 12mo mid (tooltip not mounted yet)
+    expect(screen.getByText("+8%")).toBeInTheDocument(); // 12mo mid, whole percents on the tile
     const tile = screen.getByRole("button", { name: /AAA — item level 8, rare/ });
     expect(tile.className).toContain("rarity-rare");
     // rarity chip row
@@ -366,5 +372,52 @@ describe("ProjectionTiles — computed range and splits", () => {
     expect(screen.getAllByText("split")).toHaveLength(1);
     fireEvent.mouseEnter(screen.getByRole("button", { name: /^SPL/ }));
     expect(screen.getByRole("tooltip")).toHaveTextContent("Split 2-for-1 on 2026-09-03");
+  });
+
+  const ruling = (kind: "declined" | "no-new-money" | "waiting") =>
+    ({ kind, date: "2026-01-04", quote: "not for me", source: "notes/rulings.md" });
+  const paneOf = (sym: string) =>
+    screen.getByText(sym, { selector: ".projection-sym" }).closest("section")!.querySelector("h4")!.textContent;
+
+  it("moves a declined name to its own group and out of the rarity counts; the other rulings only add a chip", () => {
+    render(<ProjectionTiles data={data([
+      proj({ symbol: "DDD", ruling: ruling("declined") }), proj({ symbol: "WWW", ruling: ruling("waiting") }),
+      proj({ symbol: "HHH", held: true, ruling: ruling("no-new-money") }), proj({ symbol: "PPP" }),
+    ])} />);
+    expect(paneOf("DDD")).toBe("Declined");
+    expect(paneOf("WWW")).toBe(paneOf("PPP"));
+    expect(paneOf("HHH")).toBe("Held positions");
+    expect(screen.getByRole("button", { name: "rare 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "declined 1" })).toBeInTheDocument();
+    expect(screen.getByText("Waiting")).toBeInTheDocument();
+    expect(screen.getByText("No new money")).toBeInTheDocument();
+    fireEvent.focus(screen.getByRole("button", { name: /^DDD/ }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Declined 2026-01-04: “not for me”rulings.md");
+  });
+
+  it("leaves a screened name in the screened group whatever the ruling", () => {
+    render(<ProjectionTiles data={data([proj({ screen_note: "out", ruling: ruling("declined") })])} />);
+    expect(paneOf("AAA")).toMatch(/^Screen-gated/);
+  });
+
+  it("groups by sector, drops nobody, and filters inside the groups", () => {
+    render(<ProjectionTiles data={data([
+      proj({ symbol: "UUU", sector: "Utilities" }), proj({ symbol: "NNN" }),
+      proj({ symbol: "EEE", sector: "Energy", rarity: "epic" }), proj({ symbol: "FFF", sector: "Energy" }),
+    ])} />);
+    fireEvent.click(screen.getByRole("button", { name: "Group by sector" }));
+    const panes = () => screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
+    expect(panes()).toEqual(["Energy · 2", "Utilities · 1", "No sector yet · 1"]);
+    fireEvent.click(screen.getByRole("button", { name: "epic 1" }));
+    expect(panes()).toEqual(["Energy · 1"]);
+    fireEvent.click(screen.getByRole("button", { name: "all 4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Group by sector" }));
+    expect(panes()).toHaveLength(1);
+  });
+
+  it("tags a defensive name and leaves its color and level alone", () => {
+    render(<ProjectionTiles data={data([proj({ defensive: true })])} />);
+    expect(screen.getByText("defensive")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^AAA/ })).toHaveClass("rarity-rare");
   });
 });

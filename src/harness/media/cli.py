@@ -5,16 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
-from rich.console import Console
 
 from harness._cli import ReportingGroup
+from harness.console_out import VerbConsole
 
 app = typer.Typer(
     cls=ReportingGroup,
     no_args_is_help=True,
     help="Read a video: transcript + keyframes (YouTube, via yt-dlp).",
 )
-console = Console()
+console = VerbConsole()
 
 
 def _tmp(out: str) -> Path:

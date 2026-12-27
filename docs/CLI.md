@@ -84,6 +84,8 @@ the contract the console's widgets read, and `--pack <dir>` to run against a sam
 |---|---|---|
 | `networth` · `positions` · `daygl` | The book across accounts. After the bell, quoted holdings are valued at the official close; `daygl --after-hours` is the separate read of later prints | — |
 | `projections` | Scenario bands per name for 6, 12, 24 and 36 months, from the registry you author (`finance/reference/projection-params.yaml`: forward EPS, a growth band, a multiple band, provenance). Horizons past a year are marked `sketch`. An entry whose company has reported since it was written is marked overtaken. A lens, never a forecast | — |
+| `holdings-view` | What you decided about each position, in your words, with its share of the money and the risk, planned moves and dates to check. Reads `finance/reference/holdings-decisions.yaml` | — |
+| `risk` | Each holding's share of the account's money against its share of the past year's swings, and the account's beta | Alpaca keys, or a sample pack |
 | `holdings` | The held book through the same registry: the modeled 12-month return at the live price and at your average cost | — |
 | `defensive` | What each name on a defensive roster is, grouped by kind of business: earnings record, debt, dividend cover, its worst falls, today's multiple against its own range, and held weight against each sleeve's target. The company figures come from a records file you write from filings (`records`). The bad-day tests follow as a final check, adjustable with `--rule key=SYM:PCT`, `--sessions` and `--pass-line`. The Projections tab's Defensive view | market data, or a sample pack |
 | `shorts SYM…` | FINRA short interest and daily short-sale volume: days to cover, the change between settlements, percent of shares outstanding, and when the next figure is published. `--groups` adds medians | — |
@@ -116,11 +118,15 @@ the contract the console's widgets read, and `--pack <dir>` to run against a sam
 | `seasonal` | Seasonal and free events from `reference/seasonal.json`; `--check` lists the file's problems | — |
 | `food --near PLACE` | Places to eat from OpenStreetMap. `--yelp` adds review snippets and Yelp's own rating, kept apart from Google's | keyless; `SERPAPI_KEY` for `--yelp` |
 
-### Career and the rest
+### Career, house and the rest
 
 | Verb | What it gives you |
 |---|---|
 | `hn career openings` · `shortlist` | Keyless job-board scans of your watchlist, ranked by fit with the likely level and expected pay |
+| `hn career roles --board` | One row per company on your watchlist, its openings by kind of work, beside what its Staff level pays. The Openings tab |
+| `hn career comp COMPANY` · `comp --all` | Pay by level from levels.fyi's free agent server: median, 10th to 90th percentile, and the average base, stock and bonus. About 40 large companies answer without an account; `hn career levels-login` signs in through the browser for the rest |
+| `hn house refresh` · `view` · `sales` | A home search over an area you draw in `harness.yaml`: home values by zip, the mortgage rate and what a price costs against your own balances, anywhere in the United States. Recorded sales need a module for the county (`src/harness/house/sources/`; King County, Washington ships). `refresh` is the only one that downloads |
+| `hn house add-listings FILE` | The homes in a saved listing alert (Redfin's format), added to your listings history with every price since |
 | `hn beads board` | A read-only board over a [beads](https://github.com/gastownhall/beads) tracker ([`BEADS.md`](BEADS.md)) |
 | `hn calibration add` · `due` · `resolve` · `score` | Predictions logged with a probability and a test before the outcome is known, then scored |
 | `hn backup snapshot` · `nightly` · `status` | Encrypted offsite copies: repositories, SQLite databases and directories, sealed with `age` before they reach a synced folder; a nightly holds what changed since the snapshot |

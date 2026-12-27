@@ -1,0 +1,57 @@
+/* The Openings tab, on the Pay tab's panel, controls and bar (Pay.css). A square is one opening: large in
+   the accent color means new, small in gray means seen before (on some themes the two colors are too close to carry
+   that alone), and filled means Staff or above. */
+.dash-grid > .widget.kind-roles { min-height: 720px; }
+.openings { --columns: 122px minmax(90px, 1fr) 62px 74px minmax(150px, 1.6fr) 76px 66px 74px; }
+.op-row { display: grid; grid-template-columns: var(--columns); gap: 0 10px; align-items: center; min-height: 38px;
+  padding: 4px 6px; border-bottom: 1px solid var(--etch); cursor: pointer; }
+.op-row:hover { background: var(--graphite-2); }
+.op-row.on { background: var(--graphite-2); box-shadow: inset 3px 0 0 var(--amber); }
+.op-row.out { opacity: 0.65; }
+.op-head, .op-head:hover { min-height: 0; padding-bottom: 6px; background: none; cursor: default; color: var(--ink-dim); font-size: 12.5px; }
+.op-row .pay-num { padding-right: 8px; }
+.op-head .pay-num { font: inherit; color: inherit; }
+.openings button { font: inherit; letter-spacing: normal; text-transform: none; }
+.openings .op-row button, .openings .op-top button, .openings .op-more button { margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 3px;
+  background: none; box-shadow: none; color: var(--ink); text-align: left; cursor: pointer; }
+.op-name b { display: block; font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
+.op-name span, .op-none { display: block; font-size: 12px; line-height: 1.25; color: var(--ink-dim); }
+.op-row .pay-track { height: 17px; }
+.op-cell { display: flex; flex-wrap: wrap; }
+/* the button is the target, the square inside it the mark */
+.openings .op-cell button { display: grid; place-items: center; width: 14px; height: 16px; }
+.op-sq { display: block; box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--ink-dim); border-radius: 2px; }
+.op-sq.staff { background: var(--ink-dim); }
+.op-sq.new { width: 12px; height: 12px; border: 2px solid var(--amber); }
+.op-sq.new.staff { background: var(--amber); }
+.op-cell button.hot .op-sq { outline: 2px solid var(--ink-strong); outline-offset: 1px; }
+.pay-key i.op-sq { display: inline-block; vertical-align: middle; }
+.openings .pay-key { margin: 6px 0; }
+.openings .pay-key + .pay-key { margin-top: 0; }
+.op-nothing { padding: 12px 6px; }
+.openings .op-more { margin-top: 8px; }
+.openings .op-more button, .openings .op-top button { color: var(--amber); font-size: 12.5px; text-decoration: underline; }
+.openings .op-notes { margin-top: 8px; }
+.op-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.op-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.op-list li { padding: 8px 6px; border-top: 1px solid var(--etch); scroll-margin: 12px; }
+.op-list li.hot { background: var(--graphite-2); box-shadow: inset 3px 0 0 var(--amber); }
+.op-co, .op-facts { display: block; color: var(--ink-dim); font-size: 12.5px; }
+.op-title { display: flex; justify-content: space-between; gap: 12px; }
+.op-title a { font-weight: 600; color: var(--ink-strong); text-decoration: none; }
+.op-title a:hover { text-decoration: underline; }
+.op-new { flex: none; color: var(--amber); font-weight: 600; font-size: 12.5px; }
+.op-side { scroll-margin-top: 8px; }
+@container (min-width: 960px) { .op-side { max-height: calc(100svh - 230px); overflow-y: auto; } }
+@media (pointer: coarse) {
+  .openings .op-cell button { width: 30px; height: 32px; }
+  .openings .op-cell .op-sq { width: 10px; height: 10px; }
+  .openings .op-cell .op-sq.new { width: 16px; height: 16px; }
+  .openings .op-more button, .openings .op-top button { min-height: 32px; }
+}
+@container (max-width: 700px) {
+  .op-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px 4px; }
+  .op-head, .op-row .pay-track, .op-cell.empty { display: none; }
+  .op-cell { grid-column: 1 / -1; }
+  .op-cell::before { content: attr(data-label); flex: 0 0 100%; color: var(--ink-dim); font-size: 12px; }
+}

@@ -6,7 +6,9 @@ and where they exist the pre-market, post-market, lunch and overnight windows). 
 weekday with no row; a half-day is a row whose core hours end earlier than that market's usual ones
 (the response carries no flag for either). Verified 2026-12-06: New York, Nasdaq, the US bond market,
 Tokyo, Seoul, Hong Kong, London, Frankfurt, Paris, Amsterdam, Milan and the overnight venue answer;
-Taipei, Shanghai, Sydney, Mumbai and the futures exchanges are refused as invalid markets.
+Taipei, Shanghai, Sydney, Mumbai and the futures exchanges are refused as invalid markets. Taipei comes
+from its own exchange's holiday schedule instead (`twse_provider`), which knows scheduled closures but
+not a typhoon day.
 
 What is taken from it and what is not: the DAYS and the day-to-day CHANGES in hours are trusted.
 The absolute hours are not: Tokyo's core session is published as ending 15:00, half an hour short of
@@ -23,6 +25,7 @@ provider error what the cache holds and a note; never an exception.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -45,6 +48,7 @@ MARKETS: dict[str, tuple[str, str]] = {
     "XTKS": ("Tokyo", "JST"),
     "XKRX": ("Seoul", "KST"),
     "XHKG": ("Hong Kong", "HKT"),
+    "XTAI": ("Taipei", "CST"),
     "XLON": ("London", "UK"),
     "XETR": ("Frankfurt", "CET"),
     "XPAR": ("Paris", "CET"),
@@ -57,11 +61,11 @@ USUAL_CORE_END: dict[str, time] = {"XTKS": time(15, 30)}
 DAY_ONLY = frozenset({"SIFMA"})
 
 # What the provider refuses, named so a reader knows these rows are still inferred.
-UNCOVERED = ("Taipei", "Shanghai", "Sydney", "Mumbai", "the futures exchanges")
+UNCOVERED = ("Shanghai", "Sydney", "Mumbai", "the futures exchanges")
 
 # Global-rail symbol → the market whose calendar decides its session.
 SYMBOL_MARKET: dict[str, str] = {
-    "^N225": "XTKS", "^KS11": "XKRX", "^HSI": "XHKG",
+    "^N225": "XTKS", "^KS11": "XKRX", "^HSI": "XHKG", "^TWII": "XTAI",
     "^FTSE": "XLON", "^GDAXI": "XETR", "^FCHI": "XPAR",
     # the cash Treasury yield indices trade when the bond market does
     "^IRX": "SIFMA", "^FVX": "SIFMA", "^TNX": "SIFMA", "^TYX": "SIFMA",
@@ -70,7 +74,7 @@ SYMBOL_MARKET: dict[str, str] = {
 SECTION_MARKETS: dict[str, tuple[str, ...]] = {
     "futures": ("NYSE", "BOATS"),
     "rates": ("SIFMA",),
-    "asia": ("XTKS", "XKRX", "XHKG"),
+    "asia": ("XTKS", "XKRX", "XHKG", "XTAI"),
     "europe": ("XLON", "XETR", "XPAR"),
 }
 
@@ -321,7 +325,7 @@ PHASE_WORDS = {"core": "open", "pre": "pre-market", "post": "post-market", "lunc
 
 # The venues whose closures get a calendar row. The US markets are left to the schedules their own
 # bodies publish, which name the holiday.
-EVENT_MARKETS = ("XTKS", "XKRX", "XHKG", "XLON", "XETR", "XPAR")
+EVENT_MARKETS = ("XTKS", "XKRX", "XHKG", "XTAI", "XLON", "XETR", "XPAR")
 EVENT_FAMILY = "Venue holiday"
 
 
@@ -379,6 +383,16 @@ def _from_cache(market: str, entry: dict[str, Any]) -> VenueCalendar | None:
     return from_response(market, entry.get("raw") or {}, start, end)
 
 
+def _taipei(start: date, end: date) -> dict[str, Any]:
+    from harness.finance.providers.twse_provider import market_calendar
+
+    return market_calendar(start, end)
+
+
+# Markets whose days come from the exchange itself, in the provider's response shape.
+OWN_CALENDAR: dict[str, Callable[[date, date], dict[str, Any]]] = {"XTAI": _taipei}
+
+
 def _build_provider() -> Any | None:
     """The market-data provider, or None without its key (then no calendar is asked for and the
     rows stay on venue hours and the feed's own clock)."""
@@ -424,12 +438,17 @@ def load(
         stale.append(market)
     if stale:
         provider = provider or _build_provider()
-        if provider is None:  # no key: the cache (usually empty) is the whole answer
-            return out, notes
+        if provider is None:  # no key: only a market whose own exchange publishes its days is asked
+            stale = [m for m in stale if m in OWN_CALENDAR]
         dirty = False
         for market in stale:
             try:
-                raw = provider.get_market_calendar(market, start, end)
+                own = OWN_CALENDAR.get(market)
+                if own is not None:
+                    raw = own(start, end)
+                else:
+                    assert provider is not None  # with none, only markets with their own calendar are left
+                    raw = provider.get_market_calendar(market, start, end)
             except ProviderError as exc:
                 notes.append(f"exchange calendar ({MARKETS.get(market, (market,))[0]}): {exc}"
                              + ("; using the cached copy" if market in out else ""))

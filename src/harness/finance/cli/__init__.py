@@ -68,6 +68,8 @@ app.add_typer(bank.bank_app, name="bank")
 app.command()(defensive.defensive)
 app.command()(shorts.shorts)
 app.command()(ledger.holdings)
+app.command(name="holdings-view")(ledger.holdings_view)
+app.command()(ledger.risk)
 app.command()(ops.viz)
 app.command(name="global")(market.global_markets)
 

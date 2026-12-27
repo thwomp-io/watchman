@@ -1,4 +1,4 @@
-"""MCP server adapter (FastMCP) — the Claude-native surface. Thin wrapper over TravelService.
+"""MCP server adapter (MCPServer) — the Claude-native surface. Thin wrapper over TravelService.
 
 Each tool is a few lines calling service.py and returning JSON-serializable model dumps.
 """
@@ -8,12 +8,12 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from harness import clock
 from harness.travel.service import TravelService
 
-mcp = FastMCP("harness-travel")
+mcp = MCPServer("harness-travel")
 
 
 def _svc() -> TravelService:

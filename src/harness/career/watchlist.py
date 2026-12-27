@@ -23,6 +23,7 @@ class WatchCompany(BaseModel):
     token: str = ""  # ATS board token (probe-verified before committing)
     # workday: {host, tenant, site} · eightfold: {host, domain} — per-tenant config
     workday: dict[str, str] = {}
+    skip_families: list[str] = []  # workday: job families never read, as the board spells them
     eightfold: dict[str, str] = {}
     tier: str = ""  # target-map tier label, for grouping in output
     portal: str = ""  # ats=none: the careers URL for manual checks

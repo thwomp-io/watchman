@@ -25,10 +25,18 @@ export interface HorizonRow {
   return_pct: { low: number; mid: number; high: number };
 }
 
+export interface Ruling {
+  kind: "declined" | "no-new-money" | "waiting";
+  date: string;
+  quote: string;
+  source: string;
+}
+
 export interface Projection {
   symbol: string;
   price: number;
-  price_source: "live" | "ref" | "last close";
+  price_source: "live" | "close" | "last trade" | "ref" | "last close";
+  price_basis?: string; // what the price is: "live", "close 2026-01-05" (the official close), …
   fwd_eps: number;
   eps_basis: string;
   fwd_multiple_now: number | null;
@@ -41,6 +49,10 @@ export interface Projection {
   provenance: string;
   notes: string | null;
   screen_note: string | null;
+  // The owner's decision on the name, apart from the values screen. Absent from an older engine.
+  ruling?: Ruling | null;
+  sector?: string | null;
+  defensive?: boolean; // on the defensive roster: a tag, never a color or a level
   stale: boolean;
   // The company reported after as_of (the numbers predate a print): true / false, or null when the
   // filings could not decide it, with the reason in overtaken_unchecked. Absent from an older engine.
@@ -76,14 +88,67 @@ const RARITY_ORDER = ["legendary", "epic", "rare", "common", "poor"];
 // An overtaken entry has no rarity to show: its item level rests on numbers a print replaced. It
 // sits in its own "pre-print" group, out of the rarity counts and after the fresh tiles in a pane.
 const PRE_PRINT = "pre-print";
-const groupOf = (p: Projection) => (p.overtaken ? PRE_PRINT : p.rarity);
+// A declined name is not on offer whatever its level: its own group, out of the rarity counts too.
+const DECLINED = "declined";
+const isDeclined = (p: Projection) => p.ruling?.kind === "declined";
+const groupOf = (p: Projection) => (isDeclined(p) ? DECLINED : p.overtaken ? PRE_PRINT : p.rarity);
+const tone = (p: Projection) => (p.overtaken ? "preprint" : p.rarity);
+const NO_SECTOR = "No sector yet";
+const RULING_LABEL: Record<Ruling["kind"], string> = {
+  declined: "Declined", "no-new-money": "No new money", waiting: "Waiting",
+};
+
+/** The ruling as a chip on a tile; the whole of it is in the item card. */
+export function RulingChip({ ruling }: { ruling?: Ruling | null }) {
+  if (!ruling) return null;
+  return <em className="ruling-chip" title={`${ruling.date}: “${ruling.quote}”`}>{RULING_LABEL[ruling.kind]}</em>;
+}
+
+/** The ruling in an item card: kind, date, the words and where they are recorded. */
+export function RulingLine({ ruling }: { ruling?: Ruling | null }) {
+  if (!ruling) return null;
+  return (
+    <div className="item-tip-ruling">
+      <b>{RULING_LABEL[ruling.kind]}</b> {ruling.date}: “{ruling.quote}”
+      <span className="item-tip-ruling-source">{ruling.source.split("/").pop()}</span>
+    </div>
+  );
+}
+
+interface Pane { title: string; items: Projection[] }
+
+/** The tab's usual order: held, then the names on offer, the declined, the screened. A held name is
+ *  always under held, and the values screen outranks a ruling. */
+function byStatus(tiles: Projection[]): Pane[] {
+  const open = tiles.filter((t) => !t.held && !t.screen_note);
+  return [
+    { title: "Held positions", items: tiles.filter((t) => t.held) },
+    { title: "In-play targets — unheld, screen-clear", items: open.filter((t) => !isDeclined(t)) },
+    { title: "Declined", items: open.filter(isDeclined) },
+    { title: "Screen-gated — screened-out or undecided (research only)",
+      items: tiles.filter((t) => !t.held && t.screen_note) },
+  ];
+}
+
+/** One pane per sector, alphabetical, the names with none last; inside each, the usual order. */
+function bySector(tiles: Projection[]): Pane[] {
+  const ordered = byStatus(tiles).flatMap((p) => p.items);
+  const names = [...new Set(ordered.map((t) => t.sector || NO_SECTOR))].sort((a, b) =>
+    Number(a === NO_SECTOR) - Number(b === NO_SECTOR) || a.localeCompare(b));
+  return names.map((title) => ({ title, items: ordered.filter((t) => (t.sector || NO_SECTOR) === title) }));
+}
+// Whole percents on the tile, so three of them fit one line; the item card has the decimals.
+const whole = (v: number) => { const n = Math.round(v); return `${n > 0 ? "+" : ""}${n === 0 ? 0 : n}%`; };
+const PRICE_LABEL: Record<Projection["price_source"], string> = {
+  live: "Live", close: "Close", "last trade": "Last trade", ref: "Ref price", "last close": "Last close",
+};
 const money = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
 function ItemTooltip({ p, pos }: { p: Projection; pos: TipPos }) {
   return createPortal(
     <div
-      className={`item-tip rarity-${p.overtaken ? "preprint" : p.rarity}`}
+      className={`item-tip rarity-${tone(p)}`}
       style={{ left: pos.left, top: pos.top }}
       role="tooltip"
     >
@@ -98,10 +163,14 @@ function ItemTooltip({ p, pos }: { p: Projection; pos: TipPos }) {
       <div className="item-tip-bind">
         {p.held ? "Status: Held" : "Status: Watchlist"}
         <span className="item-tip-slot">
-          {p.price_source === "ref" ? "Ref price" : p.price_source === "last close" ? "Last close" : "Live"}
+          {p.price_source === "close" && p.price_basis ? `${p.price_basis.slice(6)} close` : PRICE_LABEL[p.price_source]}
         </span>
       </div>
+      {(p.sector || p.defensive) && (
+        <div className="item-tip-stat">{[p.sector, p.defensive && "defensive"].filter(Boolean).join(" · ")}</div>
+      )}
       {p.screen_note && <div className="item-tip-screen">⊘ {p.screen_note}</div>}
+      <RulingLine ruling={p.ruling} />
       <div className="item-tip-stat">
         ${p.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
         {p.fwd_multiple_now != null && ` · ${p.fwd_multiple_now}x forward`}
@@ -179,6 +248,7 @@ export default function ProjectionTiles({ data }: { data: ProjectionData }) {
   const hover = tip.hover;
   // Rarity filter: null = All. Clicking the active tier toggles back to All.
   const [rarityFilter, setRarityFilter] = useState<string | null>(null);
+  const [sectors, setSectors] = useState(false);
   const tiles = data?.projections ?? [];
 
   if (tiles.length === 0) {
@@ -204,11 +274,15 @@ export default function ProjectionTiles({ data }: { data: ProjectionData }) {
         <FilterChips
           all={{ label: "all", count: tiles.length, className: "rarity-all" }}
           value={rarityFilter} onChange={setRarityFilter}
-          options={[...RARITY_ORDER, PRE_PRINT].filter((r) => counts[r]).map((r) => ({
-            key: r, count: counts[r], className: `rarity-${r === PRE_PRINT ? "preprint" : r}`,
+          options={[...RARITY_ORDER, PRE_PRINT, DECLINED].filter((r) => counts[r]).map((r) => ({
+            key: r, count: counts[r], className: `rarity-${r === PRE_PRINT || r === DECLINED ? "preprint" : r}`,
             title: r === PRE_PRINT ? "The company has reported since the entry was written" : undefined,
           }))}
         />
+        <button type="button" className={`projection-chip projections-sectors${sectors ? " active" : ""}`}
+                aria-pressed={sectors} onClick={() => setSectors(!sectors)}>
+          Group by sector
+        </button>
       </div>
       {/* The tri-pane scrolls as ONE body under the fixed chip row (the widget container is
           overflow:hidden with a definite height, so without a scroll container every tile past
@@ -216,23 +290,17 @@ export default function ProjectionTiles({ data }: { data: ProjectionData }) {
           passed ~130). The chips + disclaimer stay put; only the panes scroll. Holdings scrolls
           its single grid directly; three stacked panes need the shared parent to own it. */}
       <div className="projections-body">
-      {[
-        // Tri-pane scan order (held book first, then the unheld screen-clear names, then
-        // the screen-gated landscape). A held name always ranks as held even if it carries a screen note.
-        { title: "Held positions", items: visible.filter((t) => t.held) },
-        { title: "In-play targets — unheld, screen-clear", items: visible.filter((t) => !t.held && !t.screen_note) },
-        { title: "Screen-gated — screened-out or undecided (research only)", items: visible.filter((t) => !t.held && t.screen_note) },
-      ]
+      {(sectors ? bySector(visible) : byStatus(visible))
         .filter((pane) => pane.items.length > 0)
         .map((pane) => (
           <section key={pane.title} className="projections-pane">
-            <h4 className="projections-pane-title">{pane.title}</h4>
+            <h4 className="projections-pane-title">{pane.title}{sectors && ` · ${pane.items.length}`}</h4>
             <div className="projections-grid">
               {pane.items.map((p) => {
           return (
             <button
               key={p.symbol}
-              className={`projection-tile rarity-${p.overtaken ? "preprint overtaken" : p.rarity}${p.stale ? " stale" : ""}`}
+              className={`projection-tile rarity-${tone(p)}${p.overtaken ? " overtaken" : ""}${isDeclined(p) ? " declined" : ""}${p.stale ? " stale" : ""}`}
               {...tip.bind(p.symbol, () => setOpenDoc(p.provenance))}
               aria-label={
                 p.overtaken
@@ -244,6 +312,7 @@ export default function ProjectionTiles({ data }: { data: ProjectionData }) {
                 <strong className="projection-sym">{p.symbol}</strong>
                 {p.held && <span className="projection-held">HELD</span>}
                 {p.screen_note && <span className="projection-screened" title={p.screen_note}>⊘</span>}
+                {p.defensive && <span className="projection-defensive">defensive</span>}
                 <span className="projection-ilvl">{p.overtaken ? "pre-print" : `ilvl ${p.item_level}`}</span>
               </div>
               <div className="projection-year">
@@ -252,18 +321,21 @@ export default function ProjectionTiles({ data }: { data: ProjectionData }) {
                   return yr ? (
                     <>
                       12mo{" "}
-                      <span className={yr.return_pct.low >= 0 ? "pos" : "neg"}>{pct(yr.return_pct.low)}</span>
-                      {" … "}
-                      <b className={yr.return_pct.mid >= 0 ? "pos" : "neg"}>{pct(yr.return_pct.mid)}</b>
-                      {" … "}
-                      <span className={yr.return_pct.high >= 0 ? "pos" : "neg"}>{pct(yr.return_pct.high)}</span>
+                      <span className={yr.return_pct.low >= 0 ? "pos" : "neg"}>{whole(yr.return_pct.low)}</span>
+                      {" / "}
+                      <b className={yr.return_pct.mid >= 0 ? "pos" : "neg"}>{whole(yr.return_pct.mid)}</b>
+                      {" / "}
+                      <span className={yr.return_pct.high >= 0 ? "pos" : "neg"}>{whole(yr.return_pct.high)}</span>
                     </>
                   ) : null;
                 })()}
               </div>
-              <div className="projection-sub">
-                ${p.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                {p.fwd_multiple_now != null && ` · fwd ${p.fwd_multiple_now}x`}
+              <div className="projection-sub projection-facts">
+                <span>
+                  ${p.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  {p.fwd_multiple_now != null && ` · fwd ${p.fwd_multiple_now}x`}
+                </span>
+                <RulingChip ruling={p.ruling} />
                 {p.stale && <em className="stale-chip">stale</em>}
                 {(p.split_since ?? []).length > 0 && (
                   <em className="stale-chip" title="A split since the entry was written">split</em>

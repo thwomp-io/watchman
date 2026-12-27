@@ -12,6 +12,7 @@ from rich.table import Table
 from harness import clock
 from harness.career.cli.common import console
 from harness.career.config import get_settings, role_hunt_root
+from harness.career.listings import refresh_listed
 from harness.career.service import CareerService
 from harness.errors import UsageError
 from harness.viz import VizError, render_diagram
@@ -48,7 +49,10 @@ def openings(
     scans = svc.scan(companies=company or None, grep=grep, unfiltered=unfiltered)
     # every opening carries new/first_seen vs the persisted scans before today; --new narrows the
     # PRINTED view only — the --write report + twin always hold the whole scan
+    svc.keep_last_good(scans, clock.today().isoformat())
     svc.annotate_new(scans, clock.today().isoformat())
+    if write and (why := refresh_listed()):
+        console.print(f"[yellow]the list of traded companies was not refreshed[/yellow]: {why}")
     shown = scans
     if new_only:
         shown = [s.model_copy(update={"matched": [o for o in s.matched if o.new]}) for s in scans]
@@ -59,7 +63,8 @@ def openings(
         return
     for s in shown:
         if s.error:
-            console.print(f"[red]⚠ {s.company}[/red] — scan error: {s.error}")
+            kept = f" · showing {len(s.matched)} from {s.kept_from}" if s.kept_from else ""
+            console.print(f"[red]⚠ {s.company}[/red] — scan error: {s.error}{kept}")
             continue
         if s.skipped:
             console.print(f"[dim]– {s.company}: manual-watch ({s.skipped})[/dim]")
@@ -133,7 +138,10 @@ def roles(
     ),
     company: str = typer.Option(None, "--company", help="One company (name or slug); 'auto' = all"),
     limit: int = typer.Option(40, "--limit", help="Rows to print (the JSON carries every row)"),
-    as_json: bool = typer.Option(False, "--json", help="The RolesReport contract (the Openings tab)"),
+    board: bool = typer.Option(
+        False, "--board", help="One row per company beside its Staff pay (the Openings tab)"
+    ),
+    as_json: bool = typer.Option(False, "--json", help="The RolesReport contract, or --board's"),
 ) -> None:
     """The latest scan through the item model: one item per opening, ranked by fit, then new, then
     item level (no network).
@@ -145,11 +153,28 @@ def roles(
     or outside the US). Refresh the data with `openings --write`; this verb never fetches."""
     import json as _json
 
+    from harness.career.openings_board import board_payload
     from harness.career.roles import roles_payload
 
     s = get_settings()
     if location not in ("all", "us", "home"):
         raise UsageError(f"--location must be all | us | home, not {location!r}")
+    if board:
+        view = board_payload(s.tracker_path, role_hunt_root(s), company=company)
+        if as_json:
+            console.print_json(view.model_dump_json())
+            return
+        t = Table(show_header=True, header_style="bold", pad_edge=False)
+        for col in ("Company", "Liquid at Staff", *(g.label for g in view.groups), "Closed"):
+            t.add_column(col)
+        for bc in view.companies:
+            n = [sum(o.group == g.key for o in bc.openings) for g in view.groups]
+            t.add_row(bc.company, f"${bc.pay.liquid:,}" if bc.pay else "—", *(str(x or "") for x in n),
+                      "—" if bc.closed is None else str(bc.closed))
+        console.print(t)
+        console.print(f"[dim]scan {view.as_of or '—'} · {view.left_out} facilities, business and hardware "
+                      f"openings left out · {view.attribution}[/dim]")
+        return
     payload = roles_payload(s.tracker_path, role_hunt_root(s), new_only=new_only, location=location,
                             company=company)
     if as_json:

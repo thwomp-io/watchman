@@ -19,8 +19,8 @@ The Finance group is a set of deterministic dashboards over the CLI's `--json` v
 in the render loop, ever. The tour: **Core** (net worth, trend, indexes, allocation) →
 **Market** (regime and breadth, plus the credit-stress rail) → **Tickets** (execution tickets
 beside the live GTC ladder) → **Prints** (your graded earnings-print history) → **Projections**
-(scenario-grid bands from params you authored, and a Defensive view of each steadier name's record and price history) → **Holdings** (the held book appraised through
-that lens) → **Plans** (the living event plan beside a countdown board of upcoming prints and
+(scenario-grid bands from params you authored, and a Defensive view of each steadier name's record and price history) → **Holdings** (what
+you decided about each position, in your words) → **Plans** (the living event plan beside a countdown board of upcoming prints and
 macro dates):
 
 ![Touring the finance dashboards](assets/demo-finance.gif)
@@ -30,6 +30,13 @@ one table of what makes each name defensive (earnings, debt, dividend, its worst
 its own range), with the bad-day tests as a closed final check:
 
 ![The Projections tab: scenario tiles, then the Defensive view with a card per name](assets/defensive-view.gif)
+
+The **Holdings** tab reads one file you write: each position as build, hold, to decide or leaving, why you own
+it, and what would reopen the question. The page puts that beside each holding's share of the money and of the
+past year's swings, the moves you have planned and the dates to check. Picking a position marks it in every
+panel:
+
+![The Holdings tab: decisions, money against risk, planned moves and next checks](assets/finance-holdings.png)
 
 Two of its visuals, up close. The **trap map** (Tickets) draws every resting GTC buy as a rung
 on its symbol's price ladder — live price, distance to fill, committed dollars, support shelves
@@ -64,10 +71,29 @@ The full walkthrough lives in [`BEADS.md`](BEADS.md).
 ## The career lane
 
 Four tabs over keyless job-board scans: **Campaign** (the conversations in flight, next steps,
-milestones), **Openings** (every matched role ranked by fit, with its likely level and expected comp),
-**Pool** (the companies on your list) and **Ladders** (each company's pay by level):
+milestones), **Openings** (one row per company beside what its Staff level pays, a square per opening),
+**Pool** (the companies on your list) and **Pay** (pay by company at your level: cash, stock you can sell and
+private stock on one scale):
 
 ![The career tabs](assets/demo-career.gif)
+
+**Openings** and **Pay** up close. Pay ranks by what you could spend: stock counts once it trades, and private
+stock is drawn hatched. A level no source names is listed apart as a guess:
+
+![Openings: a row per company, a square per opening](assets/career-openings.png)
+
+![Pay by company at one level](assets/career-pay.png)
+
+## The house lane
+
+One page for a home search, over an area you draw. Three sliders (price, down payment, rate) move every panel:
+cash to close and where it would come from, the monthly cost, a year of sales by price and lot size, and the
+homes your listing emails sent. A zip picked on the map filters the sales. Home values,
+the mortgage rate and the zip shapes come from public sources and work for any area in the United States. Recorded
+sales come from a module per county, so a county without one shows everything but its sales. The town here is
+invented:
+
+![The House tab: the sliders, the map and the homes](assets/house-tour.gif)
 
 ## The travel lane
 

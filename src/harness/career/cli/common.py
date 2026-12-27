@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-from rich.console import Console
+from harness.console_out import VerbConsole
 
-console = Console()
+console = VerbConsole()

@@ -6,7 +6,7 @@ import type { GlobalQuote } from "./generated/contracts";
 const q = (symbol: string, name: string, pct: number, over: Partial<GlobalQuote> = {}): GlobalQuote => ({
   symbol, name, price: 100, change: 1, change_pct: pct, contract: null, contract_month: null, live: true,
   market_state: "", market_time: null, roll_day: false, rolled_from: null, session_date: null,
-  session_label: "live", session_note: "", ...over,
+  session_label: "live", session_note: "", source: "", ...over,
 });
 const data: GlobalPayload = {
   rails: {

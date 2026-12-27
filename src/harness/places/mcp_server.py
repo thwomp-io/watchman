@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 if TYPE_CHECKING:
     from harness.places.service import PlacesService
 
-mcp = FastMCP("places")
+mcp = MCPServer("places")
 
 
 def _svc() -> PlacesService:

@@ -1,0 +1,96 @@
+# FICTIONAL sample decisions: an invented reader's words about invented holdings. Not advice.
+# The Holdings tab reads this file; the format is at the top of harness/finance/holdings_view.py.
+as_of: "2026-08-18"
+since: "2026-03-02"
+drawdown_limit_pct: 25
+basis_on_since: {VTI: 369180.0, BND: 182400.0, VXUS: 132960.0, VYM: 101070.0, SCHD: 74700.0, JNJ: 63280.0, PG: 43710.0, JPM: 39700.0, KO: 40880.0, IBM: 80130.0}
+positions:
+- symbol: BND
+  decision: build
+  name: "US bonds"
+  job: "Three years of spending"
+  quote: "I want to stop checking the news to know if we can travel"
+  quote_date: "2026-08-18"
+  source: finance/plans/2026-08-q3-withdrawal-and-ibm-tranche-plan.md
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: SCHD
+  decision: build
+  name: "Dividend stocks"
+  job: "Income without selling"
+  quote: "The deposits are the point"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: "The payout is cut"
+  decided: "2026-08-18"
+- symbol: VTI
+  decision: hold
+  name: "Total US market"
+  job: "Growth for the later years"
+  quote: "Not touching this until seventy"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: VXUS
+  decision: hold
+  name: "International"
+  job: "The rest of the world"
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: VYM
+  decision: hold
+  name: "High dividend yield"
+  job: "Income, overlaps the dividend fund"
+  quote: "One of these two is enough"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: "The yearly fund review"
+  decided: "2026-08-18"
+- symbol: JNJ
+  decision: hold
+  name: "Johnson & Johnson"
+  job: "Medicines and medical devices"
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: PG
+  decision: hold
+  name: "Procter & Gamble"
+  job: "Household brands"
+  quote: "They raise prices and nobody leaves"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: KO
+  decision: hold
+  name: "Coca-Cola"
+  job: "Drinks, and a long dividend record"
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: JPM
+  decision: decide
+  name: "JPMorgan"
+  job: "The one bank"
+  quote: "I never decided how much bank I want"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: "The October report"
+  decided: "2026-08-18"
+- symbol: IBM
+  decision: leaving
+  name: "IBM"
+  job: "Thirty years of company stock"
+  quote: "It was the job. The job is over"
+  quote_date: "2026-08-18"
+  source: finance/plans/2026-08-q3-withdrawal-and-ibm-tranche-plan.md
+  revisit_if: "Each quarter's tranche"
+  what_changed: view
+  decided: "2026-08-18"
+moves:
+- {from: [IBM], to: [BND, SCHD], usd: 20000, state: ticket, ref: finance/execution/2026-06-15-ibm-tranche.md}
+checks:
+- {date: "2026-10-01", confirmed: true, label: "Quarterly review", symbols: []}
+- {date: "2026-10-13", confirmed: false, label: "JPMorgan report", symbols: [JPM]}
+- {date: "2026-10-21", confirmed: false, label: "IBM report", symbols: [IBM]}
+- {date: "2026-12-01", confirmed: true, label: "Withdrawal for next year", symbols: []}

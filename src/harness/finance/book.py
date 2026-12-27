@@ -307,7 +307,12 @@ def fund_proxy(svc: FinanceService, now: datetime | None = None) -> ProxyEstimat
                                          move_pct=q.day_change_pct, basis=basis)
 
     try:
-        histories = global_provider.fetch_daily_history(yahoo_syms) if yahoo_syms else {}
+        if not yahoo_syms:
+            histories = {}
+        elif now is None and clock.pinned() is None:
+            histories = global_provider.fetch_session_history(yahoo_syms, sdate)
+        else:  # another moment's read keeps nothing
+            histories = global_provider.fetch_daily_history(yahoo_syms)
     except Exception:  # noqa: BLE001 — a lane-level outage degrades to per-name unavailable below
         histories = {}
     prior = proxy_fills.previous_session(list(histories.values()), sdate)

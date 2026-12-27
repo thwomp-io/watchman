@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import typer
 from rich.markup import escape
@@ -586,41 +586,9 @@ def holdings(
     unappraised, reason named.
     Deterministic join; the appraisal is a lens, never a verdict.
     """
-    from harness.finance.holdings import build_holdings_contract
-    from harness.finance.projections import ProjectionError, load_params
+    from harness.finance.reads import holdings_payload
 
-    path = get_settings().projections_path
-    params = []
-    if path is not None:
-        try:
-            params = load_params(path)
-        except (OSError, ProjectionError) as e:
-            raise HarnessError(f"projection registry unreadable ({path}): {e}") from e
-    try:
-        snap = finance_service(feed).positions()
-    except Exception as e:  # noqa: BLE001 — no corpus seed = nothing to appraise; fail loud
-        raise HarnessError(f"positions unavailable: {e}") from e
-    rows = [
-        {
-            "symbol": pos.symbol,
-            "name": pos.name,
-            "account": pos.account,
-            "valuation": pos.valuation,
-            "shares": pos.shares,
-            "avg_cost": pos.avg_cost,
-            "cost_basis": pos.cost_basis,
-            "price": pos.price,
-            "market_value": pos.market_value,
-        }
-        # Instruments only — static balances (retirement / cash sweeps) aren't holdings to
-        # appraise; they stay on the networth/positions surfaces.
-        for pos in snap.positions
-        if pos.valuation in ("live", "last_known") and pos.shares > 0
-    ]
-    from harness.finance.bank import BankRanges
-    from harness.finance.projections import resolve_all
-
-    contract = build_holdings_contract(resolve_all(params, BankRanges.load().names), rows)
+    contract = holdings_payload(feed)
     if as_json:
         console.print_json(json.dumps(contract))
         return
@@ -671,6 +639,86 @@ def holdings(
         )
     console.print(line + "[/dim]")
     console.print(f"[dim]{contract['disclaimer']}[/dim]")
+
+
+def risk(
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+    feed: str = typer.Option("iex", "--feed", help="Alpaca data feed (iex free / sip paid)"),
+) -> None:
+    """Share of money against share of risk: which holdings the account's swings come from.
+
+    Over the past year of daily closes, each holding's share of the account's money (cash included),
+    its share of the variance of today's book held constant, its beta to SPY, and the whole account's
+    beta. A mutual fund is measured through the stand-ins named in `harness.yaml`
+    (`finance.global_settings.holdings.stand_ins`). A holding with under a year of closes is named and
+    left out. It describes the past year and predicts nothing.
+    """
+    from harness.finance.reads import risk_payload
+
+    report = risk_payload(feed)
+    if as_json:
+        console.print_json(json.dumps(report))
+        return
+    table = Table(title=f"Money and risk: {report['account']}, ${report['account_value']:,.0f}")
+    for col in ("Symbol", "Value", "Money %", "Risk %", "Beta", "Volatility %"):
+        table.add_column(col, justify="left" if col == "Symbol" else "right")
+    for r in report["rows"]:
+        measures = (("risk_pct", 1), ("beta", 2), ("vol_pct", 1))
+        table.add_row(r["symbol"], f"${r['value']:,.0f}", f"{r['money_pct']:.1f}",
+                      *("—" if r[k] is None else f"{r[k]:.{n}f}" for k, n in measures))
+    console.print(table)
+    if report["beta"] is not None:
+        console.print(f"Account beta to {report['market']}: {report['beta']:.2f} (cash counts as zero). "
+                      f"A usual day moves it about ${report['day_usd']:,.0f}.")
+    if report["sessions"]:
+        console.print(f"[dim]{report['sessions']} sessions, {report['start']} to {report['end']}.[/dim]")
+    for note in report["notes"]:
+        console.print(f"[dim]{note}[/dim]")
+
+
+def holdings_view(
+    as_json: bool = typer.Option(False, "--json", help="Emit the Holdings tab's contract"),
+    feed: str = typer.Option("iex", "--feed", help="Alpaca data feed (iex free / sip paid)"),
+) -> None:
+    """What was decided about each position, and whether anything has brought it back up: the Holdings tab.
+
+    Joins a hand-written file, `finance/reference/holdings-decisions.yaml` (another path:
+    `finance.global_settings.holdings.decisions`), to the live positions, the share-of-risk figures, the
+    ledger's buys and the entry appraisals. Each position is build, hold, decide or leaving, with the
+    reader's own words and what would reopen it; nothing is filled in. An entry that cannot be read is
+    named and the rest still loads. The file's format is at the top of `harness/finance/holdings_view.py`.
+    """
+    from harness.finance.reads import holdings_view_payload
+
+    view = holdings_view_payload(feed)
+    if as_json:
+        console.print_json(json.dumps(view))
+        return
+    by_lane: dict[str, list[dict[str, Any]]] = {}
+    for p in view["positions"]:
+        by_lane.setdefault(p["lane"], []).append(p)
+    for lane in view["lanes"]:
+        title = f"{lane['label']}: ${lane['value']:,.0f}, {lane['pct']:.0f}% of the account"
+        table = Table(title=title, title_justify="left")
+        for col in ("Position", "Value", "Today", "Money %", "Risk %", "Revisit if"):
+            table.add_column(col, justify="right" if col not in ("Position", "Revisit if") else "left")
+        for p in by_lane.get(lane["id"], []):
+            reopen = p["revisit_if"] or ("Not written yet" if p["discussed"] else "Not discussed yet")
+            risk_pct = "—" if p["risk_pct"] is None else f"{p['risk_pct']:.1f}"
+            table.add_row(p["name"], f"${p['value']:,.0f}", signed(p["day_pct"]), f"{p['money_pct']:.1f}",
+                          risk_pct, reopen)
+        console.print(table)
+    fall = view["fall"]
+    if fall["account_pct"] is not None:
+        index = "the S&P 500" if fall["market"] == "S&P 500" else fall["market"]
+        limit = "" if fall["limit_pct"] is None else f"; the limit written down is {fall['limit_pct']:.0f}%"
+        console.print(f"If {index} falls {-fall['market_pct']:.0f}%: this account "
+                      f"{fall['account_pct']:.0f}% (a straight line from the past year's beta){limit}.")
+    for check in view["checks"]:
+        console.print(f"{'' if check['confirmed'] else 'about '}{check['date']}  {check['label']}")
+    for line in (*view["warnings"], view["risk_error"]):
+        if line:
+            console.print(f"[yellow]{line}[/yellow]")
 
 
 def symbols(

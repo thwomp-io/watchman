@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from rich.console import Console
-
+from harness.console_out import VerbConsole
 from harness.travel.service import TravelService
 
-console = Console()
+console = VerbConsole()
 
 
 def travel_service(provider: str) -> TravelService:

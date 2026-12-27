@@ -14,14 +14,15 @@ Honesty is structural, not decorative:
   dim them rather than render confident numbers off expired inputs;
 - an entry whose company has reported since `as_of` is `overtaken` (see `bank`), the stronger of
   the two signals: the tab takes it out of the rarity census until it is re-anchored;
-- prices prefer the live quote and degrade to the registry's `ref_price` with the source named
-  (`price_source`), never silently.
+- prices are the latest trade during the regular session and that session's official close once it
+  is over (`price_basis` says which), and degrade to the registry's `ref_price` with the source
+  named (`price_source`), never silently.
 """
 
 from __future__ import annotations
 
 import datetime as _dt
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -43,10 +44,28 @@ HORIZONS: tuple[tuple[str, float], ...] = (
 SKETCH_BEYOND_YEARS = 1.0
 STALE_AFTER_DAYS = 100  # ~a quarter — params should be re-anchored at each print cycle
 BAND_RULES = ("judgment", "bars")
+# What the owner has decided about a name, apart from the values screen: declined (not wanted),
+# no-new-money (kept, nothing added), waiting (interested, not yet).
+RULING_KINDS = ("declined", "no-new-money", "waiting")
+SECTOR_MAX = 32
+QUOTE_MAX = 200
 
 
 class ProjectionError(ValueError):
     """A malformed registry — raised with the offending entry named (fail loud, never guess)."""
+
+
+@dataclass(frozen=True)
+class Ruling:
+    """The owner's decision on a name: which kind, when, in their words, and where it is recorded."""
+
+    kind: str
+    date: _dt.date
+    quote: str
+    source: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {"kind": self.kind, "date": self.date.isoformat(), "quote": self.quote, "source": self.source}
 
 
 @dataclass(frozen=True)
@@ -79,6 +98,8 @@ class ProjectionParams:
     # under review). Excluded names stay visible on the tab: the item
     # renders MARKED, never hidden — the screen gates what gets BOUGHT, not what gets seen.
     screen_note: str | None = None
+    ruling: Ruling | None = None
+    sector: str | None = None  # the business's sector, as the tab groups by it
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -100,6 +121,8 @@ class ProjectionParams:
             "fx_as_of": self.fx_as_of.isoformat() if self.fx_as_of else None,
             "notes": self.notes,
             "screen_note": self.screen_note,
+            "ruling": self.ruling.to_dict() if self.ruling else None,
+            "sector": self.sector,
         }
 
 
@@ -112,6 +135,37 @@ def _symbol(v: object, idx: int) -> str:
             f'(symbol: "{v}")'
         )
     return v.upper()
+
+
+def parse_ruling(raw: object, who: str = "ruling") -> Ruling:
+    """A ruling as the registry writes one: {kind, date, quote, source}, every field required."""
+    if not isinstance(raw, dict):
+        raise ProjectionError(f"{who}: 'ruling' is {{kind, date, quote, source}} (got {raw!r})")
+    unknown = set(raw) - {"kind", "date", "quote", "source"}
+    if unknown:
+        raise ProjectionError(f"{who}: 'ruling' has no field {', '.join(sorted(map(str, unknown)))}")
+    if raw.get("kind") not in RULING_KINDS:
+        raise ProjectionError(f"{who}: 'ruling' kind is one of {', '.join(RULING_KINDS)} "
+                              f"(got {raw.get('kind')!r})")
+    quote, source = (" ".join(str(raw.get(k) or "").split()) for k in ("quote", "source"))
+    if not quote or not source:
+        raise ProjectionError(f"{who}: 'ruling' needs a quote and a source")
+    if len(quote) > QUOTE_MAX:
+        raise ProjectionError(f"{who}: 'ruling' quote is at most {QUOTE_MAX} characters "
+                              f"(it has {len(quote)})")
+    when = raw.get("date")
+    try:
+        day = when if isinstance(when, _dt.date) else _dt.date.fromisoformat(str(when))
+    except ValueError as e:
+        raise ProjectionError(f"{who}: 'ruling' date must look like 2026-01-05 (got {when!r})") from e
+    return Ruling(str(raw["kind"]), day, quote, source)
+
+
+def parse_sector(raw: object, who: str = "sector") -> str:
+    text = " ".join(str(raw).split())
+    if not text or len(text) > SECTOR_MAX:
+        raise ProjectionError(f"{who}: 'sector' is 1 to {SECTOR_MAX} characters (got {text!r})")
+    return text
 
 
 def _parse_entry(raw: dict[str, Any], idx: int) -> ProjectionParams:
@@ -184,6 +238,8 @@ def _parse_entry(raw: dict[str, Any], idx: int) -> ProjectionParams:
         fx_as_of=day("fx_as_of", raw["fx_as_of"]) if raw.get("fx_as_of") else None,
         notes=str(raw["notes"]) if raw.get("notes") else None,
         screen_note=str(raw["screen_note"]) if raw.get("screen_note") else None,
+        ruling=parse_ruling(raw["ruling"], who) if raw.get("ruling") else None,
+        sector=parse_sector(raw["sector"], who) if raw.get("sector") else None,
     )
 
 
@@ -292,19 +348,26 @@ def classify_rarity(mid_12mo_return_pct: float) -> str:
     return "poor"
 
 
+def is_declined(entry: Mapping[str, Any]) -> bool:
+    return bool(entry.get("ruling")) and entry["ruling"]["kind"] == "declined"
+
+
 def build_contract(
     params: list[ProjectionParams],
-    quotes: dict[str, float],
+    quotes: Mapping[str, float | tuple[float, str]],
     holdings: dict[str, float],
     today: _dt.date | None = None,
     filings: Mapping[str, FilerCheck] | None = None,
     ranges: Mapping[str, PriceRange] | None = None,
+    defensive: Collection[str] = (),
 ) -> dict[str, Any]:
-    """The dashboard/JSON contract. `quotes` maps symbol → live price (absent = degrade to
+    """The dashboard/JSON contract. `quotes` maps symbol → price, or (price, basis) where the
+    basis is "live", "close YYYY-MM-DD" or "last trade" (absent = degrade to
     ref_price, named); `holdings` maps symbol → avg cost for held names (from-basis returns);
     `filings` maps symbol → its newest results filing as last looked up (the bank's state file),
     which decides `overtaken`; `ranges` maps symbol → its stored 52-week closes and splits (the
-    same state), which give the true range, a bars-rule band and the split check. Pure function —
+    same state), which give the true range, a bars-rule band and the split check; `defensive`
+    names the symbols on the defensive roster, which are tagged. Pure function —
     the service layer supplies the lookups, tests supply fixtures."""
     from harness.finance.bank import overtaken_fields
 
@@ -316,9 +379,10 @@ def build_contract(
     for raw_p in params:
         rng = ranges.get(raw_p.symbol)
         banded, band_source = resolve_band(raw_p, rng)
-        live = quotes.get(raw_p.symbol)
+        got = quotes.get(raw_p.symbol)
+        live, basis = got if isinstance(got, tuple) else (got, "live")
         price, price_source = (
-            (live, "live") if live is not None
+            (live, "close" if basis.startswith("close ") else basis) if live is not None
             else (raw_p.ref_price, "ref") if raw_p.ref_price is not None
             else (rng.last_close, "last close") if rng is not None
             else (None, "")
@@ -337,6 +401,7 @@ def build_contract(
             **p.to_dict(),
             "price": round(price, 2),
             "price_source": price_source,
+            "price_basis": basis if live is not None else price_source,
             "fwd_multiple_now": round(price / p.fwd_eps, 1) if p.fwd_eps else None,
             "band_source": band_source,
             # The true 52-week closing range with its dates (None until the bars are stored), and
@@ -348,6 +413,7 @@ def build_contract(
             # false, or None with the reason when the filings could not decide it.
             **overtaken_fields(p.as_of, filings.get(p.symbol)),
             "held": p.symbol in holdings,
+            "defensive": p.symbol in defensive,
             # The loot-tier read: item_level = the 12mo mid return (rounded), rarity from the
             # ladder above. A scannable convention, not a verdict — the disclaimer governs.
             "item_level": round(mid_12mo),
@@ -355,9 +421,9 @@ def build_contract(
             "grid": grid,
         }
         if p.symbol in holdings and holdings[p.symbol] > 0:
-            basis = holdings[p.symbol]
-            entry["basis"] = round(basis, 2)
-            entry["basis_return_pct"] = round((price / basis - 1) * 100, 1)
+            cost = holdings[p.symbol]
+            entry["basis"] = round(cost, 2)
+            entry["basis_return_pct"] = round((price / cost - 1) * 100, 1)
         out.append(entry)
     return {
         "projections": out,
@@ -370,11 +436,14 @@ def build_contract(
             "stale": sum(1 for e in out if e["stale"]),
             "overtaken": sum(1 for e in out if e["overtaken"]),
             "unchecked": sum(1 for e in out if e["overtaken"] is None),
-            # An overtaken entry's rarity rests on numbers a print has replaced: not counted.
+            "declined": sum(1 for e in out if is_declined(e)),
+            # Not counted: an overtaken entry, whose rarity rests on numbers a print has replaced, and
+            # a declined one, which is not on offer whatever its level.
             "by_rarity": {
                 r: n
                 for r in ("legendary", "epic", "rare", "common", "poor")
-                if (n := sum(1 for e in out if e["rarity"] == r and not e["overtaken"]))
+                if (n := sum(1 for e in out if e["rarity"] == r and not e["overtaken"]
+                             and not is_declined(e)))
             },
         },
         "disclaimer": (

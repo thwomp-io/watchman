@@ -60,3 +60,24 @@ def test_invalid_yaml_degrades_to_empty_never_raises(tmp_path: Path, monkeypatch
     (cfg / "harness.yaml").write_text("{: not yaml ::")
     assert user_overlay(s) == {}
     assert overlay_get("finance", "brokerage", default="fallback", settings=s) == "fallback"
+
+
+def test_the_overlay_is_parsed_once_until_it_changes_and_never_shared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from harness import settings as mod
+
+    s = _settings(tmp_path, monkeypatch)
+    cfg = tmp_path / "tracker" / "config"
+    cfg.mkdir(parents=True)
+    (cfg / "harness.yaml").write_text("finance:\n  global_settings:\n    names: [A]\n")
+    parses: list[str] = []
+    real = mod.load_yaml
+    monkeypatch.setattr(mod, "load_yaml", lambda text: parses.append(text) or real(text))
+    first = overlay_get("finance", "names", settings=s)
+    assert isinstance(first, list)
+    first.append("changed by a caller")
+    user_overlay(s)["finance"] = None
+    assert overlay_get("finance", "names", settings=s) == ["A"] and len(parses) == 1
+    (cfg / "harness.yaml").write_text("finance:\n  global_settings:\n    names: [A, B]\n")
+    assert overlay_get("finance", "names", settings=s) == ["A", "B"] and len(parses) == 2

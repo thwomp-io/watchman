@@ -44,7 +44,8 @@ for (const d of lanes) {
     expect(errors, "error walls").toEqual([]);
     // table tiles show at least min(3, rows) data rows inside their visible box
     const clipped = await page.$$eval(".widget", (ws) => ws.flatMap((w) => {
-      const rows = [...w.querySelectorAll("tbody tr")];
+      // the House tab is one long scrolling page; its own test below walks to the end of it
+      const rows = w.classList.contains("kind-house") ? [] : [...w.querySelectorAll("tbody tr")];
       if (!rows.length) return [];
       const box = w.getBoundingClientRect();
       const visible = rows.filter((r) => { const b = r.getBoundingClientRect(); return b.top >= box.top && b.bottom <= box.bottom + 1; }).length;
@@ -96,6 +97,69 @@ test("Finance ▸ Tickets shows the first rung of each ladder", async ({ page })
     }).length;
   });
   expect(hidden, "ladders with no rung in view").toBe(0);
+});
+
+// Editing a layout is the grid library's whole job here, and only a real pointer exercises it. It runs on
+// the Market tab and writes to the sealed serve's scratch config.
+test("Finance ▸ Market: an unlocked panel drags, resizes and keeps its place after a reload", async ({ page }) => {
+  const settled = async () => {
+    await expect(page.locator(".studio-grid .widget").first()).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(600);  // the grid animates to its place
+  };
+  const boxOf = async () => (await page.locator(".react-grid-item").first().boundingBox())!;
+  await open(page, "Finance", "Market");
+  await page.locator(".unlock-toggle").click();
+  await settled();
+  const start = await boxOf();
+  const head = (await page.locator(".react-grid-item").first().locator("header .widget-title").boundingBox())!;
+  await page.mouse.move(head.x + 20, head.y + head.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(head.x + 24, head.y + 700, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  const dragged = await boxOf();
+  expect(dragged.y).toBeGreaterThan(start.y + 100);
+  await page.evaluate(() => document.querySelector(".react-grid-item")!.scrollIntoView({ block: "center" }));
+  const grip = (await page.locator(".react-grid-item").first().locator(".react-resizable-handle").first().boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + 160, { steps: 10 });
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  const resized = await boxOf();
+  expect(resized.height).toBeGreaterThan(dragged.height + 80);
+  await open(page, "Finance", "Market");
+  await settled();
+  expect(Math.abs((await boxOf()).height - resized.height)).toBeLessThan(3);
+});
+
+// Two tabs on the panel grid, one straight after the other: each must lay its panels out over the whole
+// width. A width still read from the tab just left is zero, and stacks every panel at the left edge.
+test("Finance: switching between two tabs with saved layouts keeps the panels apart", async ({ page }) => {
+  const sub = (title: string) => page.locator(".substrip button", { hasText: new RegExp(`^\\s*${title}\\s*$`) }).first();
+  const check = async (title: string) => {
+    await expect(page.locator(".studio-grid .react-grid-item").first()).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(800);  // the stale reading lands a frame late, then the grid animates
+    const bad = await page.$eval(".studio-grid", (grid) => {
+      const g = grid.getBoundingClientRect();
+      const boxes = [...grid.querySelectorAll(".react-grid-item")].map((e) => e.getBoundingClientRect());
+      const over = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)).length;
+      return { overlaps: over, reach: Math.max(...boxes.map((b) => b.right)) > g.left + g.width * 0.9 };
+    });
+    expect(bad, `${title}: overlapping panels, and whether they reach the right edge`).toEqual({ overlaps: 0, reach: true });
+  };
+  await open(page, "Finance", "Core");
+  // the first unlock of a tab saves its layout, which is what puts it on the grid
+  for (const title of ["Core", "Market"]) {
+    await sub(title).click();
+    await page.locator(".unlock-toggle").click();
+    await expect(page.locator(".studio-grid.editing")).toBeVisible({ timeout: 60_000 });
+  }
+  for (const title of ["Core", "Market", "Core"]) {
+    await sub(title).click();
+    await check(title);
+  }
 });
 
 // The bank tile's photo arrows page the gallery in a real browser. A transform-centred arrow once
@@ -174,7 +238,7 @@ test("Travel ▸ Calendar shows the trips, personal dates and followed team, wit
 // work fully offline.
 test("Finance ▸ Projections toggles to the Defensive view: the criteria table, then the bad-day check", async ({ page }) => {
   await open(page, "Finance", "Projections");
-  await expect(page.locator(".viewstrip button")).toHaveText(["Growth", "Defensive"]);
+  await expect(page.locator(".viewstrip button")).toHaveText(["All names", "Defensive"]);
   await expect(page.locator(".projection-tile").first()).toBeVisible();
   await page.locator(".viewstrip button", { hasText: "Defensive" }).click();
   await expect(page.locator(".projection-tile")).toHaveCount(0);
@@ -216,7 +280,7 @@ test("Finance ▸ Projections toggles to the Defensive view: the criteria table,
   await expect(check.locator(".defensive-rules")).toContainText("SOXX -6% or worse", { timeout: 90_000 });
   expect(await check.locator(".defensive-rules").textContent()).not.toEqual(before);
   await expect(check).toHaveAttribute("open", "");  // the re-run leaves the check open where it was
-  await page.locator(".viewstrip button", { hasText: "Growth" }).click();
+  await page.locator(".viewstrip button", { hasText: "All names" }).click();
   await expect(page.locator(".projection-tile").first()).toBeVisible();
 });
 
@@ -242,4 +306,87 @@ test("Travel ▸ Destinations lists the corpus and opens a dossier with dated pr
   await expect(dossier).toContainText("Nothing researched for");
   await page.getByLabel("researched").check();
   await expect(tiles).toHaveCount(5);
+});
+
+test("Finance ▸ Holdings: a pinned position is marked in every panel and opens its details", async ({ page }) => {
+  await open(page, "Finance", "Holdings");
+  const card = page.locator(".hv-card[data-symbol=ORCL]");
+  await expect(card).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".hv-card")).toHaveCount(7);
+  await card.locator(".hv-face").click();
+  await page.mouse.move(0, 0);
+  await expect(card).toContainText("Entry appraisal");
+  await expect(page.locator(".hv-risk-row[data-symbol=VTI]")).toHaveClass(/hv-dim/);
+  await expect(page.locator(".hv-risk-row[data-symbol=ORCL]")).not.toHaveClass(/hv-dim/);
+  await card.getByRole("button", { name: "Your note, Aug 18" }).click();
+  await expect(page.locator(".doc-popup")).toContainText("diversification plan");
+  await page.keyboard.press("Escape");
+  // at every width: no words outside their panel, and no date label over another
+  for (const width of [2560, 1600, 1100, 820]) {
+    await page.setViewportSize({ width, height: 1200 });
+    await page.waitForTimeout(300);
+    const bad = await page.$eval(".hv", (hv) => {
+      const out: string[] = [];
+      for (const p of hv.querySelectorAll(".hv-panel, .hv-card")) {
+        if (p.scrollWidth > p.clientWidth + 1) out.push(`${p.className} is wider than itself`);
+      }
+      const labels = [...hv.querySelectorAll(".hv-checks b")].map((b) => b.getBoundingClientRect());
+      labels.forEach((a, i) => labels.slice(i + 1).forEach((b) => {
+        if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push("two date labels overlap");
+      }));
+      return out;
+    });
+    expect(bad, `at ${width}px`).toEqual([]);
+  }
+});
+
+test("House: the price moves every panel, and a zip on the map filters the sales", async ({ page }) => {
+  await open(page, "House", "House");
+  const panel = (title: string) => page.locator(".house-panel", { has: page.getByRole("heading", { name: title, exact: true }) });
+  const cash = panel("Cash to close").locator(".house-big"), sold = panel("What sold in the past year").locator(".house-sub");
+  await expect(cash).toHaveText("$105,600");
+  const before = await sold.textContent();
+  const price = page.getByRole("slider", { name: "Price" });
+  await price.focus();
+  await price.press("ArrowRight");
+  await expect(cash).not.toHaveText("$105,600");
+  await expect(sold).not.toHaveText(before ?? "");
+  // the homes: every photo loads from the pack, and a filter narrows them
+  const homes = page.locator(".house-home");
+  await expect(homes).toHaveCount(6);
+  await homes.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => page.$$eval(".house-photo img", (i) => i.filter((x) => (x as HTMLImageElement).naturalWidth > 0).length)).toBe(6);
+  await page.locator(".house-homes button", { hasText: "Open house ahead" }).click();
+  await expect(homes).toHaveCount(2);
+  const zip = page.locator(".house-zip").nth(12);
+  await zip.click();
+  await expect(zip).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("tooltip")).toContainText("Typical value");
+  await expect(sold).toContainText(/\d+ sales? match/);
+  // every panel is reachable by scrolling the tab
+  await panel("Monthly payment on the typical home in your area").scrollIntoViewIfNeeded();
+  await expect(panel("Monthly payment on the typical home in your area")).toBeInViewport();
+});
+
+test("Career ▸ Openings draws companies, and a square opens its company with that opening marked", async ({ page }) => {
+  await open(page, "Career", "Openings");
+  await page.getByRole("button", { name: "Anywhere" }).click();
+  await page.locator(".pay-pick", { hasText: "Level" }).getByRole("button", { name: "All" }).click();
+  const square = page.locator(".op-cell button").first();
+  await expect(square).toBeVisible();
+  const title = await square.getAttribute("title");
+  await square.click();
+  await expect(page.locator(".op-side li.hot a")).toHaveText(title!);
+  await expect(page.locator(".op-side li.hot a")).toHaveAttribute("href", /^https?:/);
+});
+
+test("Career ▸ Pay draws companies at a level and place, and keeps them on another place", async ({ page }) => {
+  await open(page, "Career", "Pay");
+  const rows = page.locator("button.pay-row");
+  await expect(rows.first()).toBeVisible();
+  await expect(page.locator('.pay-pick button[aria-pressed="true"]')).toHaveCount(4);
+  const before = await rows.first().textContent();
+  await page.getByRole("button", { name: "Lakeport Metro Area" }).click();
+  await expect(page.getByRole("heading", { name: "Staff pay by company, Lakeport Metro Area" })).toBeVisible();
+  expect(await rows.first().textContent()).not.toBe(before);
 });

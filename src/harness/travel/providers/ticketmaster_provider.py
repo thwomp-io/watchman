@@ -18,11 +18,14 @@ from typing import Any, cast
 import httpx
 
 from harness._http import get_with_retry
+from harness.cache import ResponseCache
+from harness.paths import cache_file
 from harness.travel.models import EventResult
 from harness.travel.providers.base import ProviderError
 
 _API = "https://app.ticketmaster.com/discovery/v2/events.json"
 _PAGE_SIZE = 200  # TM max per page
+_TTL_S = 86400  # a listing for a weekend weeks away moves by the day, not the minute
 _MAX_PAGES = 5  # TM deep-paging cap is size*page <= 1000 → 5 pages of 200 covers any trip window
 
 
@@ -42,8 +45,10 @@ class TicketmasterEventProvider:
     _MIN_INTERVAL = 0.25
 
     def __init__(
-        self, api_key: str | None, client: httpx.Client | None = None, timeout: float = 20.0
+        self, api_key: str | None, client: httpx.Client | None = None, timeout: float = 20.0,
+        cache: ResponseCache | None = None,
     ) -> None:
+        self._cache = cache
         self._api_key = api_key
         self._client = client
         self._timeout = timeout
@@ -119,6 +124,28 @@ class TicketmasterEventProvider:
                 "TICKETMASTER_KEY is not set — cannot search events. Add it to .env "
                 "(Consumer Key from developer.ticketmaster.com)."
             )
+
+        def ask(_: dict[str, Any]) -> dict[str, Any]:
+            found = self._search_pages(city, start_date, end_date, classification, size, near, keyword)
+            return {"events": [ev.model_dump(mode="json") for ev in found]}
+
+        # the search as asked, without the key; a failed one raises and is not kept
+        question = {k: v for k, v in self._params(
+            city, start_date, end_date, classification, size, near=near, keyword=keyword,
+        ).items() if k != "apikey"}
+        if self._cache is None:
+            raw = ask(question)
+        else:
+            raw, kept = self._cache.fetch(question, ask)
+            if not kept:
+                self._cache.prune()
+        return [EventResult.model_validate(ev) for ev in raw["events"]]
+
+    def _search_pages(
+        self, city: str, start_date: date, end_date: date, classification: str | None, size: int,
+        near: tuple[float, float, int] | None, keyword: str | None,
+    ) -> list[EventResult]:
+        """Every page of one search, parsed and cut to the local dates asked for."""
         # Discovery's date filter is UTC; users think in local trip dates. End-pad the UTC query +1
         # day so a late-last-day local event (e.g. 6/22 PM local = 6/23 UTC) is still caught, then
         # local-date-filter below. Do NOT start-pad: it only pulls evening-before-local events we'd
@@ -169,4 +196,4 @@ class TicketmasterEventProvider:
 
 
 def build_ticketmaster_provider(api_key: str | None) -> TicketmasterEventProvider:
-    return TicketmasterEventProvider(api_key=api_key)
+    return TicketmasterEventProvider(api_key=api_key, cache=ResponseCache(cache_file("events"), _TTL_S))

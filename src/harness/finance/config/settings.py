@@ -107,6 +107,22 @@ class Settings(BaseToolkitSettings):
         return tr if tr.is_file() else None
 
     @property
+    def holdings_decisions_path(self) -> Path | None:
+        """The hand-written decisions the HOLDINGS tab reads (`finance/reference/holdings-decisions.yaml`),
+        pack-first, then `finance.global_settings.holdings.decisions` (a path in the corpus), then the
+        default place. None if absent: every holding then shows as not discussed yet."""
+        from harness.settings import overlay_get
+
+        pack = self.pack_file("finance", "holdings-decisions.yaml")
+        if pack and pack.is_file():
+            return pack
+        named = overlay_get("finance", "holdings", "decisions", default=None, settings=self)
+        if named:
+            return self.tracker_path / str(named)
+        tr = self.tracker_path / "finance" / "reference" / "holdings-decisions.yaml"
+        return tr if tr.is_file() else None
+
+    @property
     def quotes_path(self) -> Path | None:
         """Offline static-quote fixture (`finance/quotes.json`), resolved pack-first then
         tracker-resident. When present AND Alpaca keys are absent, the finance lane renders from it

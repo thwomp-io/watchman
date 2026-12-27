@@ -2,9 +2,9 @@
 
 Root binary `harness` (shorthand `hn`) mounts domain noun-groups: `hn travel <verb>`,
 `hn finance <verb>`, `hn career <verb>`. Each domain is a
-Typer sub-app + FastMCP tool set over a shared core (HTTP, corpus reader, settings, provider base).
+Typer sub-app + MCP tool set over a shared core (HTTP, corpus reader, settings, provider base).
 """
 
 from __future__ import annotations
 
-__version__ = "0.21.0"
+__version__ = "0.22.0"

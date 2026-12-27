@@ -22,6 +22,7 @@ import os
 import re
 import tempfile
 import textwrap
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -40,8 +41,10 @@ FX_MAX_AGE_DAYS = 7  # a conversion rate older than this against as_of was not l
 _FIELD_ORDER = (
     "symbol", "fwd_eps", "eps_basis", "currency", "fx_rate", "fx_source", "fx_as_of",
     "growth_pct_low", "growth_pct_high", "band_rule", "mult_low", "mult_mid", "mult_high", "ref_price",
-    "as_of", "provenance", "screen_note", "notes",
+    "as_of", "provenance", "sector", "ruling", "screen_note", "notes",
 )
+# Facts about the name, not about one refresh: a proposal that leaves them out keeps the live ones.
+_CARRIED = ("sector", "ruling")
 
 
 _YAML_WORDS = {"true", "false", "yes", "no", "on", "off", "null", "y", "n"}
@@ -123,6 +126,13 @@ def check(
     def bad(field_name: str, message: str) -> None:
         out.append(Problem(field_name, message))
 
+    # `ruling: none` is how a proposal takes a ruling off; leaving the field out keeps it.
+    drops_ruling = "ruling" in prop.raw and prop.raw["ruling"] in (None, "", "none")
+    if drops_ruling:
+        prop.raw = {**prop.raw, "ruling": None}
+    if live is not None:
+        kept = live.to_dict()
+        prop.raw = {**prop.raw, **{k: kept[k] for k in _CARRIED if k not in prop.raw and kept[k]}}
     try:
         p = parse_entry(prop.raw)
     except ProjectionError as e:
@@ -152,6 +162,9 @@ def check(
             bad("screen_note", "the proposal drops the live entry's screen_note")
         else:
             bad("screen_note", "the text differs from the live entry's; a refresh does not change a ruling")
+
+    if p.ruling != (live.ruling if live is not None else None) and not ruling:
+        bad("ruling", "the proposal changes the owner's ruling on the name; name what permits it (--ruling)")
 
     if live is not None and not basis_change:
         was, now = basis_kind(live.eps_basis), basis_kind(p.eps_basis)
@@ -208,6 +221,8 @@ def _scalar(v: Any) -> str:
         return f"{v:g}" if isinstance(v, float) else str(v)
     if isinstance(v, _dt.date):
         return v.isoformat()
+    if isinstance(v, dict):  # a ruling: one line, in YAML's inline form
+        return "{" + ", ".join(f"{k}: {_scalar(x)}" for k, x in v.items()) + "}"
     text = str(v)
     if re.fullmatch(r"[A-Za-z][A-Za-z0-9_./\-]*", text) and text.lower() not in _YAML_WORDS:
         return text  # a path or a plain word needs no quotes
@@ -296,26 +311,88 @@ def apply(path: Path, prop: Proposal, *, dry_run: bool = False) -> Applied:
     )
     if dry_run:
         return result
+    _write_checked(path, original, text, {prop.symbol: prop.params.to_dict()},
+                   added=1 if live is None else 0)
+    return result
+
+
+def _write_checked(
+    path: Path, original: str, text: str, want: Mapping[str, dict[str, Any]], *, added: int = 0,
+) -> None:
+    """Replace the registry with `text`, re-read it, and confirm every entry in `want` reads back
+    as given, every other entry is unchanged and `added` entries are new. Any failure puts `original`
+    back and says why."""
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".projection-params-", suffix=".yaml")
     with os.fdopen(fd, "w") as fh:
         fh.write(text)
     os.replace(tmp, path)
     try:
-        before_count = len(load_params_text(original))
+        was = {p.symbol: p.to_dict() for p in load_params_text(original)}
         reread = load_params(path)
-        got = next((p for p in reread if p.symbol == prop.symbol), None)
-        if got is None:
-            raise ProposalError("the entry is missing after the write")
-        want = prop.params.to_dict()
-        wrong = [k for k, v in got.to_dict().items() if not _same(v, want[k])]
-        if wrong:
-            raise ProposalError(f"these fields read back differently: {', '.join(wrong)}")
-        if len(reread) != before_count + (1 if live is None else 0):
-            raise ProposalError(f"the registry had {before_count} entries and now has {len(reread)}")
+        now = {p.symbol: p.to_dict() for p in reread}
+        for sym, entry in {**was, **want}.items():
+            if sym not in now:
+                raise ProposalError(f"{sym}'s entry is missing after the write")
+            wrong = [k for k, v in now[sym].items() if not _same(v, entry[k])]
+            if wrong:
+                raise ProposalError(f"{sym}: these fields read back differently: {', '.join(wrong)}")
+        if len(reread) != len(load_params_text(original)) + added:
+            raise ProposalError(f"the registry had {len(was)} entries and now has {len(reread)}")
     except Exception as exc:  # noqa: BLE001 — any failure restores the original
         path.write_text(original)
         raise ProposalError(f"the edited registry failed its check, original restored: {exc}") from exc
-    return result
+
+
+@dataclass
+class FieldEdit:
+    symbol: str
+    before: dict[str, Any]
+    after: dict[str, Any]
+
+
+def set_field(path: Path, symbols: Sequence[str], name: str, value: Any, *,
+              dry_run: bool = False) -> list[FieldEdit]:
+    """Set `name` (one of the carried fields) to `value` on each symbol's entry, or take it off when
+    `value` is None; nothing else in the file moves. Returns the entries that changed. A symbol the
+    registry does not have refuses the whole edit."""
+    if name not in _CARRIED:
+        raise ProposalError(f"{name} is written by a proposal, not on its own")
+    original = path.read_text()
+    live = {p.symbol: p for p in load_params(path)}
+    wanted = list(dict.fromkeys(s.upper() for s in symbols))
+    unknown = [s for s in wanted if s not in live]
+    if unknown:
+        raise ProposalError(f"not in the bank: {', '.join(unknown)}")
+    lines = original.split("\n")
+    edits: list[FieldEdit] = []
+    for sym in wanted:
+        before = live[sym].to_dict()
+        after = {**before, name: value}
+        if before == after:
+            continue
+        span = _find_block(lines, sym)
+        if span is None:
+            raise ProposalError(f"cannot locate {sym}'s block in {path.name} as text; nothing was written")
+        start, end = span
+        # the field's own line, and any deeper-indented lines a hand-written block form gave it
+        old = next((i for i in range(start, end) if lines[i].startswith(f"    {name}:")), None)
+        if old is not None:
+            stop = old + 1
+            while stop < end and lines[stop].startswith("     "):
+                stop += 1
+            del lines[old:stop]
+            at = old
+        else:
+            later = _FIELD_ORDER[_FIELD_ORDER.index(name) + 1:]
+            at = next((i for i in range(start + 1, end)
+                       if any(lines[i].startswith(f"    {k}:") for k in later)
+                       or lines[i].startswith("    #")), end)
+        if value is not None:
+            lines.insert(at, f"    {name}: {_scalar(value)}")
+        edits.append(FieldEdit(sym, before, after))
+    if edits and not dry_run:
+        _write_checked(path, original, "\n".join(lines), {e.symbol: e.after for e in edits})
+    return edits
 
 
 def load_params_text(text: str) -> list[ProjectionParams]:

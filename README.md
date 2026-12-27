@@ -2,7 +2,7 @@
 
 **A console for your own life's data, and a secure line to the agent that works on it.**
 
-Watchman renders live views over your finances, career search and travel from plain files you own. It
+Watchman renders live views over your finances, career search, home search and travel from plain files you own. It
 also lets you talk to an agent running on your own machine from any device you own, phone included,
 over your private network, with the agent sealed to read-only.
 
@@ -33,12 +33,12 @@ How the code is laid out, and why: **[`ARCHITECTURE.md`](ARCHITECTURE.md)**.
 ![The finance console on a sample persona](docs/assets/demo-finance.gif)
 
 _Finance: the book against the indexes, world markets by session, the day's internals, resting orders,
-earnings-report scorecards and projections._
+projections, and what you decided about each holding._
 
 ![The career console on a sample persona](docs/assets/demo-career.gif)
 
-_Career: the campaign in flight, openings ranked by fit with expected comp, the company pool and pay
-ladders._
+_Career: the campaign in flight, openings by company beside what each pays, the company pool and
+pay by company._
 
 ![The travel console on a sample persona](docs/assets/travel-tour.gif)
 
@@ -50,6 +50,8 @@ A tab draws its data where a table would only list it:
 | | |
 |---|---|
 | ![Core: index cards, the day by position, a map of the book](docs/assets/finance-core.png) | ![Global: sessions on a 24-hour line, regions as heat tiles, the curve and the priced Fed path](docs/assets/finance-global.png) |
+| ![Holdings: each position as build, hold, to decide or leaving, its money against its risk, and the next dates to check](docs/assets/finance-holdings.png) | ![House: what a price costs in cash and a month, home values by zip on a map, and the homes on your list](docs/assets/house.png) |
+| ![Openings: one row per company, a square per opening, beside what the Staff level pays](docs/assets/career-openings.png) | ![Pay: companies at one level on one scale, split into cash, stock you can sell and private stock](docs/assets/career-pay.png) |
 | ![Market: who led and by how much, sectors against the index](docs/assets/finance-market.png) | ![Conditions: the week as day cards against your own alert lines](docs/assets/travel-conditions.png) |
 
 More clips, one per lane: **[`docs/EXAMPLES.md`](docs/EXAMPLES.md)**.
@@ -58,8 +60,8 @@ More clips, one per lane: **[`docs/EXAMPLES.md`](docs/EXAMPLES.md)**.
 
 | Part | What it is |
 |---|---|
-| **Console** | Dashboards that refresh themselves. **Finance:** Core, Market, Tickets, News, Compare, Prints, Projections (growth and defensive views), Holdings, Plans. **Career:** Campaign, Openings, Pool, Ladders. **Travel:** Planning, Destinations, Trips, Visits, Calendar, Conditions. **Ops:** Backlog. Plus an Inbox, a viz gallery, a document vault, and **CHAT** |
-| **`hn` CLI** | The engine, one lane per domain: `finance` (quotes, net worth, the wire with article and PDF reads, SEC filings, options gauges, scenario bands, a defensive scoreboard, event studies, session shapes, a macro calendar whose actuals come from the publishing agencies) · `career` (keyless job-board scans, pay ladders) · `travel` (a destination index with the fares and lodging on file, option banks for a trip still being decided, flights, hotels, events, weather and conditions) · `beads` (a read-only board over a [beads](https://github.com/gastownhall/beads) tracker) · `calibration` (predictions logged with a probability and scored afterwards) · `probe` (availability and latency of the services an install runs) · `pocket` (the CHAT runner) |
+| **Console** | Dashboards that refresh themselves. **Finance:** Core, Market, Tickets, News, Compare, Prints, Projections (growth and defensive views), Holdings, Plans. **Career:** Campaign, Openings, Pool, Pay. **House:** one page for a home search. **Travel:** Planning, Destinations, Trips, Visits, Calendar, Landscape, Conditions. **Ops:** Backlog. Plus an Inbox, a viz gallery, a document vault, and **CHAT** |
+| **`hn` CLI** | The engine, one lane per domain: `finance` (quotes, net worth, the wire with article and PDF reads, SEC filings, options gauges, scenario bands, a defensive scoreboard, event studies, session shapes, a macro calendar whose actuals come from the publishing agencies) · `career` (keyless job-board scans, pay ladders) · `travel` (a destination index with the fares and lodging on file, option banks for a trip still being decided, flights, hotels, events, weather and conditions) · `house` (home values, the mortgage rate and recent sales for an area you draw, against your own balances) · `beads` (a read-only board over a [beads](https://github.com/gastownhall/beads) tracker) · `calibration` (predictions logged with a probability and scored afterwards) · `probe` (availability and latency of the services an install runs) · `pocket` (the CHAT runner) |
 | **Bus** | Standing agents publish events; the console shows them, and urgent ones push to your devices |
 | **Packs** | Fictional personas that drive every lane, with sample prices and a year of sample history, so a fresh install shows every feature with no keys |
 

@@ -81,6 +81,8 @@
    "sub:Prints",
    "wait:2800",
    "sub:Projections",
+   "wait:3000",
+   "sub:Holdings",
    "wait:3000"
   ]
  },
@@ -102,11 +104,12 @@
    "wait:2600",
    "hover:.pool-tile",
    "wait:2800",
-   "sub:Ladders",
+   "sub:Pay",
    "wait:2400",
-   "hover:.ladder-rung",
+   "hover:.pay-row",
    "wait:3000"
-  ]
+  ],
+  "pack": "demo-growth"
  },
  {
   "name": "pack-cycle",
@@ -459,6 +462,120 @@
    "Travel",
    "--dash-lane",
    "Conditions"
+  ]
+ },
+ {
+  "name": "finance-holdings",
+  "kind": "png",
+  "viewport": "1440x1180",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Finance",
+   "--dash-lane",
+   "Holdings"
+  ]
+ },
+ {
+  "name": "career-openings",
+  "kind": "png",
+  "viewport": "1440x800",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Career",
+   "--dash-lane",
+   "Openings",
+   "--click",
+   "button:has-text(\"Anywhere\")"
+  ],
+  "pack": "demo-growth"
+ },
+ {
+  "name": "career-pay",
+  "kind": "png",
+  "viewport": "1440x800",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "Career",
+   "--dash-lane",
+   "Pay"
+  ],
+  "pack": "demo-growth"
+ },
+ {
+  "name": "house",
+  "kind": "png",
+  "viewport": "1440x1180",
+  "flags": [
+   "--tab",
+   "DASH",
+   "--dash-group",
+   "House"
+  ]
+ },
+ {
+  "name": "house-tour",
+  "kind": "gif",
+  "trim": 2.6,
+  "sheet": 3,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:House",
+   "wait:3000",
+   "click:.house-slider input >> nth=0",
+   "wait:2800",
+   "click:.house-homes button:has-text(\"Open house ahead\")",
+   "wait:2600",
+   "click:.house-homes button:has-text(\"All\")",
+   "wait:1200",
+   "hover:.house-map [aria-label*=\"00440\"]",
+   "wait:2400",
+   "click:.house-map [aria-label*=\"00440\"]",
+   "wait:2800"
+  ]
+ },
+ {
+  "name": "themes-cycle",
+  "kind": "gif",
+  "trim": 2.6,
+  "sheet": 3,
+  "steps": [
+   "wait:800",
+   "zone:DASH",
+   "wait:900",
+   "group:Finance",
+   "wait:500",
+   "sub:Core",
+   "wait:2600",
+   "theme:NIGHT",
+   "wait:1500",
+   "theme:PAPER",
+   "wait:1500",
+   "theme:PHOSPHOR",
+   "wait:1500",
+   "theme:REDWATCH",
+   "wait:1500",
+   "theme:FJORD",
+   "wait:1500",
+   "theme:ABYSS",
+   "wait:1500",
+   "theme:DUSK",
+   "wait:1500",
+   "theme:OUTRUN",
+   "wait:1500",
+   "theme:SOLAR",
+   "wait:1500",
+   "theme:MONO",
+   "wait:1500",
+   "theme:BRIGHT",
+   "wait:1500"
   ]
  }
 ]

@@ -5,9 +5,9 @@
   "owner": "default",
   "widgets": [
     {
-      "id": "holdings-grid",
-      "title": "Holdings — appraised against the projection params",
-      "kind": "holdings",
+      "id": "holdings",
+      "title": "Holdings",
+      "kind": "holdingsview",
       "source": {
         "type": "command",
         "cmd": "uv",
@@ -15,7 +15,7 @@
           "run",
           "hn",
           "finance",
-          "holdings",
+          "holdings-view",
           "--json"
         ],
         "cwd": "."

@@ -19,6 +19,7 @@ projections:
     ref_price: 229.80
     as_of: 2026-08-14
     provenance: finance/research/prints/AAPL-2026-07-30.md
+    sector: Technology
     notes: >-
       Premium-quality slow grower: the band assumes services mix keeps lifting margin while
       hardware stays flat. The multiple band is what the market has paid across the last two
@@ -34,6 +35,7 @@ projections:
     ref_price: 451.20
     as_of: 2026-08-14
     provenance: finance/research/prints/MSFT-2026-07-29.md
+    sector: Technology
     notes: >-
       The best-anchored entry in the book: guide-driven growth band, the multiple band bracketing
       the last eight quarters. The risk is the capex cycle's return, not the current numbers.
@@ -48,6 +50,7 @@ projections:
     ref_price: 982.30
     as_of: 2026-08-14
     provenance: finance/research/prints/COST-2026-05-28.md
+    sector: "Consumer defensive"
     notes: >-
       The multiple is the whole story — a wonderful business at a price that already assumes it.
       Modeled upside from here is thin by construction; the position is a hold, not an add.
@@ -62,6 +65,8 @@ projections:
     ref_price: 192.40
     as_of: 2026-08-14
     provenance: finance/research/prints/ORCL-2026-06-11.md
+    sector: Technology
+    ruling: {kind: no-new-money, date: "2026-08-17", quote: "I will hold what I have and add nothing", source: finance/plans/2026-08-orcl-diversification-plan.md}
     notes: >-
       The legacy single-stock position. The band is wide on purpose: the backlog says high growth,
       the history says lumpy conversion. The diversification plan sells on schedule regardless —
@@ -77,7 +82,40 @@ projections:
     ref_price: 138.40
     as_of: 2026-08-14
     provenance: finance/research/compares/2026-06-16-megacap-quality.md
+    sector: Technology
     notes: >-
       Watchlist name, not held. Widest growth band in the book because the cycle question is
       genuinely open; the multiple band is deliberately below where the stock has traded so the
       grid errs conservative. Re-anchor from the filed print, not from headlines.
+  - symbol: PG
+    fwd_eps: 7.30
+    eps_basis: "Core diluted, next twelve months — the FY27 guide midpoint"
+    growth_pct_low: 4
+    growth_pct_high: 7
+    mult_low: 21
+    mult_mid: 24
+    mult_high: 27
+    ref_price: 169.80
+    as_of: 2026-08-12
+    provenance: finance/research/prints/PG-2026-07-29.md
+    sector: "Consumer defensive"
+    ruling: {kind: waiting, date: "2026-08-17", quote: "interested, not at this price", source: finance/plans/2026-08-orcl-diversification-plan.md}
+    notes: >-
+      Priced for its stability. Modeled upside is thin; the position earns its seat on the dividend
+      streak and the low correlation to the growth names the sleeve doesn't hold.
+  - symbol: KO
+    fwd_eps: 3.05
+    eps_basis: "Comparable diluted, next twelve months — trailing plus mid-single-digit growth"
+    growth_pct_low: 4
+    growth_pct_high: 7
+    mult_low: 19
+    mult_mid: 22
+    mult_high: 25
+    ref_price: 62.70
+    as_of: 2026-08-12
+    provenance: finance/research/compares/2026-06-16-income-sleeve.md
+    sector: "Consumer defensive"
+    ruling: {kind: declined, date: "2026-08-17", quote: "a fine business, but I have no wish to own it", source: finance/plans/2026-08-orcl-diversification-plan.md}
+    notes: >-
+      The most defensive name in the book. The band exists so the Holdings tab can appraise the
+      entry; nobody is buying this for the modeled 12-month return.

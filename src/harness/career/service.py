@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -23,9 +24,10 @@ from harness.career.providers import (
     fetch_workday,
 )
 from harness.career.shapes import AXES, shape_of
-from harness.career.watchlist import Watchlist, load_watchlist
+from harness.career.watchlist import WatchCompany, WatchFilters, Watchlist, load_watchlist
 from harness.errors import ProviderError
 
+_BOARDS_AT_ONCE = 8
 _FETCHERS = {"greenhouse": fetch_greenhouse, "ashby": fetch_ashby}
 
 
@@ -87,52 +89,47 @@ class CareerService:
         keyword filters (grep still applies)."""
         wl = self.load()
         wanted = [c.lower() for c in companies] if companies else None
-        out: list[CompanyScan] = []
-        for comp in wl.companies:
-            if wanted and not any(w in comp.name.lower() for w in wanted):
-                continue
-            if comp.ats == "none":
-                out.append(
-                    CompanyScan(
-                        company=comp.name,
-                        ats="none",
-                        skipped=comp.note or f"no public board API — check {comp.portal or 'portal'}",
-                    )
-                )
-                continue
-            try:
-                if comp.ats == "workday":
-                    openings = fetch_workday(
-                        comp.name, terms=wl.filters.title_any, **comp.workday
-                    )
-                elif comp.ats == "eightfold":
-                    openings = fetch_eightfold(
-                        comp.name, terms=wl.filters.title_any, **comp.eightfold
-                    )
-                else:
-                    openings = _FETCHERS[comp.ats](comp.name, comp.token)
-            except (ProviderError, httpx.HTTPError) as e:
-                # Providers wrap transport errors themselves; catching httpx here too is the belt
-                # for a future fetcher that forgets — a board error is a row, never an aborted scan.
-                out.append(CompanyScan(company=comp.name, ats=comp.ats, error=str(e)))
-                continue
-            f = wl.filters
-            matched = [
-                o
-                for o in openings
-                if (
-                    unfiltered
-                    or opening_matches(o.title, o.department, f.title_any, f.seniority_any, f.title_none)
-                )
-                and (not grep or grep.lower() in o.title.lower())
-            ]
-            matched.sort(key=lambda o: (o.salary is None, o.title))
-            out.append(
-                CompanyScan(
-                    company=comp.name, ats=comp.ats, matched=matched, total_open=len(openings)
-                )
+        picked = [c for c in wl.companies if not wanted or any(w in c.name.lower() for w in wanted)]
+        # Every board is a different host, so boards run side by side; `map` keeps the watchlist order.
+        with ThreadPoolExecutor(max_workers=_BOARDS_AT_ONCE) as pool:
+            return list(pool.map(lambda c: self._scan_board(c, wl.filters, grep, unfiltered), picked))
+
+    @staticmethod
+    def _scan_board(
+        comp: WatchCompany, f: WatchFilters, grep: str | None, unfiltered: bool
+    ) -> CompanyScan:
+        if comp.ats == "none":
+            return CompanyScan(
+                company=comp.name,
+                ats="none",
+                skipped=comp.note or f"no public board API — check {comp.portal or 'portal'}",
             )
-        return out
+        capped: list[str] = []
+        try:
+            if comp.ats == "workday":
+                openings = fetch_workday(comp.name, terms=f.title_any, capped=capped,
+                                         skip_families=comp.skip_families, **comp.workday)
+            elif comp.ats == "eightfold":
+                openings = fetch_eightfold(comp.name, terms=f.title_any, **comp.eightfold)
+            else:
+                openings = _FETCHERS[comp.ats](comp.name, comp.token)
+        except (ProviderError, httpx.HTTPError) as e:
+            # Providers wrap transport errors themselves; catching httpx here too is the belt
+            # for a future fetcher that forgets — a board error is a row, never an aborted scan.
+            return CompanyScan(company=comp.name, ats=comp.ats, error=str(e))
+        matched = [
+            o
+            for o in openings
+            if (
+                unfiltered
+                or opening_matches(o.title, o.department, f.title_any, f.seniority_any, f.title_none)
+            )
+            and (not grep or grep.lower() in o.title.lower())
+        ]
+        matched.sort(key=lambda o: (o.salary is None, o.title))
+        return CompanyScan(
+            company=comp.name, ats=comp.ats, matched=matched, total_open=len(openings), capped=capped
+        )
 
     @staticmethod
     def shape_bucket(title: str, department: str = "") -> str:
@@ -193,8 +190,9 @@ class CareerService:
 
     def first_seen_index(self, before: str) -> dict[str, str]:
         """URL → the date of the earliest persisted scan (strictly before `before`, YYYY-MM-DD) that
-        carried it. Built from EVERY earlier twin, not just the previous one, so a board that errored
-        on one scan never makes its postings look new (or gone) on the next."""
+        carried it. The URL is casefolded, since a board can restyle its own name in the link. Built
+        from EVERY earlier twin, not just the previous one, so a board that errored on one scan never
+        makes its postings look new (or gone) on the next."""
         out: dict[str, str] = {}
         for twin in sorted(self._discoveries_dir().glob("*-openings.json")):
             day = twin.stem.replace("-openings", "")
@@ -206,18 +204,48 @@ class CareerService:
                 continue  # an unreadable old twin is skipped, never fatal
             for s in raw:
                 for o in s.get("matched") or []:
-                    url = o.get("url")
+                    url = (o.get("url") or "").casefold()
                     if url and url not in out:
                         out[url] = day  # twins sort oldest first: the first hit is the earliest
         return out
+
+    def _twins_before(self, before: str) -> list[tuple[str, list[CompanyScan]]]:
+        """(day, scan) for every readable earlier twin, newest first."""
+        out = []
+        for twin in sorted(self._discoveries_dir().glob("*-openings.json"), reverse=True):
+            day = twin.stem.replace("-openings", "")
+            if day >= before:
+                continue
+            try:
+                out.append((day, [CompanyScan.model_validate(s) for s in json.loads(twin.read_text())]))
+            except (OSError, ValueError):
+                continue
+        return out
+
+    def previous_scan(self, before: str) -> tuple[list[CompanyScan], str]:
+        """The newest scan strictly before a day, or ([], "")."""
+        twins = self._twins_before(before)
+        return (twins[0][1], twins[0][0]) if twins else ([], "")
+
+    def keep_last_good(self, scans: list[CompanyScan], as_of: str) -> list[CompanyScan]:
+        """Give a board that failed the rows of its last good scan, marked with that date. The error stays."""
+        failed = {s.company: s for s in scans if s.error and not s.matched}
+        for day, earlier in self._twins_before(as_of) if failed else []:
+            for old in earlier:
+                hit = failed.get(old.company)
+                if hit and not old.error and old.matched:
+                    hit.matched, hit.total_open = old.matched, old.total_open
+                    hit.kept_from, hit.capped = day, old.capped
+                    del failed[old.company]
+        return scans
 
     def annotate_new(self, scans: list[CompanyScan], as_of: str) -> list[CompanyScan]:
         """Stamp every matched opening with `first_seen` + `new` against the scans before `as_of`."""
         seen = self.first_seen_index(as_of)
         for s in scans:
             for o in s.matched:
-                o.first_seen = seen.get(o.url, as_of)
-                o.new = o.url not in seen
+                o.first_seen = seen.get(o.url.casefold(), as_of)
+                o.new = o.url.casefold() not in seen
         return scans
 
     def shortlist(self, limit: int = 30) -> dict[str, Any]:

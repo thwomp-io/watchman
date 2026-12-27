@@ -8,7 +8,9 @@ Each function is the deterministic gather behind a market-take step: the follow-
 from __future__ import annotations
 
 import datetime as _dt
+from collections.abc import Callable
 from dataclasses import asdict
+from functools import partial
 from typing import Any
 
 from harness import clock
@@ -26,15 +28,17 @@ def global_payload(sections: list[str] | None = None) -> dict[str, Any]:
         resolve_rails,
     )
     from harness.finance.providers.treasury_provider import curve_scalars, fetch_yield_curve
+    from harness.finance.scan import run_parallel
     from harness.finance.venue_calendar import UNCOVERED
 
     valid = [*GLOBAL_RAILS, CRYPTO_SECTION]
     bad = [s for s in (sections or []) if s not in valid]
     if bad:
         raise ProviderError(f"unknown section(s): {', '.join(bad)} (valid: {', '.join(valid)})")
-    crypto_rows, crypto_note = fetch_rows() if not sections or CRYPTO_SECTION in sections else ([], "")
+    want_crypto = not sections or CRYPTO_SECTION in sections
     rail_sections = [s for s in (sections or []) if s != CRYPTO_SECTION]
     if sections and not rail_sections:  # crypto alone: no Yahoo or Treasury request
+        crypto_rows, crypto_note = fetch_rows()
         return {
             "as_of": clock.now(_dt.UTC).isoformat(), "scalars": crypto_scalars(crypto_rows),
             "sessions": {}, "rails": {}, "venues": [], "venues_uncovered": [], "curve": None,
@@ -43,13 +47,23 @@ def global_payload(sections: list[str] | None = None) -> dict[str, Any]:
             "notes": [crypto_note] if crypto_note else [],
         }
     sections = rail_sections or None
-    resolved = resolve_rails(sections or None)
-    curve, curve_note = None, ""
+    # Three sources on three hosts: each waits on its own, so they are asked side by side.
+    jobs: list[tuple[str, Callable[[], Any]]] = [("rails", partial(resolve_rails, sections))]
+    if want_crypto:
+        jobs.append(("crypto", fetch_rows))
     if not sections or "rates" in sections:
-        try:
-            curve = fetch_yield_curve()
-        except ProviderError as e:
-            curve_note = f"treasury curve unavailable: {e}"
+        jobs.append(("curve", fetch_yield_curve))
+    got = {r.label: r for r in run_parallel(jobs)}
+    if got["rails"].error is not None:
+        raise got["rails"].error
+    resolved: Any = got["rails"].value
+    crypto: Any = got["crypto"].value if want_crypto else ([], "")
+    crypto_rows, crypto_note = crypto
+    curve, curve_note = None, ""
+    if "curve" in got:
+        curve = got["curve"].value
+        if got["curve"].error is not None:
+            curve_note = f"treasury curve unavailable: {got['curve'].error}"
     scalars = rail_scalars(resolved.rails)
     if curve is not None:
         scalars.update(curve_scalars(curve))
@@ -106,6 +120,154 @@ def exposure_payload(feed: str = "iex") -> dict[str, Any]:
     today = clock.today()
     positions = FinanceService(feed=feed).positions().positions if groups else []
     return ex.payload([ex.compute(g, positions, today, stale_days) for g in groups], today)
+
+
+def holdings_payload(feed: str = "iex", snap: Any = None) -> dict[str, Any]:
+    """`hn finance holdings --json`: every held instrument appraised against the projections bank."""
+    from harness.errors import HarnessError
+    from harness.finance.bank import BankRanges
+    from harness.finance.config.settings import get_settings
+    from harness.finance.holdings import build_holdings_contract
+    from harness.finance.projections import ProjectionError, load_params, resolve_all
+    from harness.finance.service import FinanceService
+
+    path = get_settings().projections_path
+    try:
+        params = load_params(path) if path is not None else []
+    except (OSError, ProjectionError) as e:
+        raise HarnessError(f"projection registry unreadable ({path}): {e}") from e
+    if snap is None:
+        try:
+            snap = FinanceService(feed=feed).positions()
+        except Exception as e:  # noqa: BLE001 — no corpus seed = nothing to appraise; fail loud
+            raise HarnessError(f"positions unavailable: {e}") from e
+    fields = ("symbol", "name", "account", "valuation", "shares", "avg_cost", "cost_basis", "price",
+              "market_value")
+    # Instruments only: static balances (retirement, cash sweeps) aren't holdings to appraise; they
+    # stay on the networth and positions surfaces.
+    rows = [{f: getattr(pos, f) for f in fields} for pos in snap.positions
+            if pos.valuation in ("live", "last_known") and pos.shares > 0]
+    return build_holdings_contract(resolve_all(params, BankRanges.load().names), rows)
+
+
+def _holdings_config() -> dict[str, Any]:
+    from harness.errors import HarnessError
+    from harness.settings import overlay_get
+
+    raw = overlay_get("finance", "holdings", default={})
+    if not isinstance(raw, dict):
+        raise HarnessError("finance.global_settings.holdings in harness.yaml is a map")
+    return raw
+
+
+def _held_account(snap: Any, wanted: str = "") -> tuple[str, list[Any], float]:
+    """The account the holdings reads are about: the configured one, else the one holding the most in
+    instruments. Returns its name, its instruments with a value, and everything in it, cash included."""
+    from harness.errors import HarnessError
+
+    totals: dict[str, float] = {}
+    for p in snap.positions:
+        if p.valuation in ("live", "last_known") and p.shares > 0 and p.market_value:
+            totals[p.account] = totals.get(p.account, 0.0) + p.market_value
+    if wanted and wanted not in totals:
+        raise HarnessError(f"holdings.account: no priced holdings in {wanted!r}",
+                           hint=f"accounts: {', '.join(totals) or 'none'}")
+    if not totals:
+        raise HarnessError("no priced holdings on record")
+    account = wanted or max(totals, key=lambda a: totals[a])
+    mine = [p for p in snap.positions if p.account == account]
+    held = [p for p in mine if p.valuation in ("live", "last_known") and p.shares > 0 and p.market_value]
+    return account, held, sum(p.market_value or 0.0 for p in mine)
+
+
+def _risk(svc: Any, account: str, held: list[Any], total: float, config: dict[str, Any]) -> Any:
+    from datetime import timedelta
+
+    from harness.finance import risk as rk
+
+    stand_ins = rk.stand_ins_from_config(config.get("stand_ins"))
+    market = str(config.get("market") or "SPY").upper()
+    values: dict[str, float] = {}
+    for p in held:
+        values[p.symbol] = values.get(p.symbol, 0.0) + float(p.market_value)
+    today = clock.today()
+    wanted = rk.wanted(list(values), stand_ins, market)
+    got = svc._daily_closes_many(wanted, today - timedelta(days=365), today)
+    closes = {s: {d.isoformat(): c for d, c in rows}
+              for s, rows in got.items() if not isinstance(rows, Exception)}
+    return rk.measure(values, closes, account=account, account_value=total, stand_ins=stand_ins,
+                      market=market)
+
+
+def risk_payload(feed: str = "iex") -> dict[str, Any]:
+    """`hn finance risk --json`: each holding's share of the money and of the past year's risk."""
+    from harness.finance.service import FinanceService
+
+    svc = FinanceService(feed=feed)
+    config = _holdings_config()
+    account, held, total = _held_account(svc.positions(), str(config.get("account") or ""))
+    return dict(_risk(svc, account, held, total, config).model_dump())
+
+
+def holdings_view_payload(feed: str = "iex") -> dict[str, Any]:
+    """`hn finance holdings-view --json`: the Holdings tab. A part that fails says so in its own panel and
+    the rest still draws; only an unreadable decisions file or a book with no prices stops it."""
+    from harness.errors import HarnessError
+    from harness.finance import holdings_view as hv
+    from harness.finance.config.settings import get_settings
+    from harness.finance.ledger_log import FillRow, Ledger
+    from harness.finance.service import FinanceService
+
+    config = _holdings_config()
+    settings = get_settings()
+    decisions = hv.load_decisions(settings.holdings_decisions_path)
+    svc = FinanceService(feed=feed)
+    snap = svc.positions()
+    account, held, total = _held_account(snap, str(config.get("account") or ""))
+    problems: list[str] = []
+
+    risk, risk_error = None, ""
+    try:
+        risk = _risk(svc, account, held, total, config)
+    except HarnessError as e:
+        risk_error = str(e)
+    days: dict[str, tuple[float | None, float, bool]] = {}
+    try:
+        days = {p.symbol: (p.day_pct, p.day_gl, p.kind == "est")
+                for p in svc.daygl().positions if p.account == account}
+    except HarnessError as e:
+        problems.append(f"Today's change is missing: {e}")
+    appraisals: dict[str, dict[str, Any]] = {}
+    try:
+        appraisals = {row["symbol"]: row for row in holdings_payload(feed, snap)["holdings"]
+                      if row["account"] == account}
+    except HarnessError as e:
+        problems.append(f"The entry appraisals are missing: {e}")
+    added: dict[str, float] = {}
+    added_note = ""
+    if decisions.since:
+        bought: dict[str, float] = {}
+        # a sample pack has no purchase history of its own, and the ledger here is this machine's: its
+        # recorded starting basis is the whole answer
+        packed = settings.weights_pack is not None
+        rows = [] if packed else Ledger.for_portfolio(settings.portfolio_path).rows(
+            kinds=("fills",), since=decisions.since)
+        if packed:
+            bought = {s: 0.0 for s in decisions.basis_on_since}
+        for row in rows:
+            if isinstance(row, FillRow) and row.amount > 0 and row.account in ("", account):
+                bought[row.symbol] = bought.get(row.symbol, 0.0) + row.amount
+        added, added_note = hv.added_since({p.symbol: p.cost_basis for p in held}, bought,
+                                           decisions.basis_on_since)
+    view = hv.build(
+        decisions,
+        [{"symbol": p.symbol, "name": p.name, "value": float(p.market_value), "shares": p.shares,
+          "avg_cost": p.avg_cost, "cost_basis": p.cost_basis} for p in held],
+        risk, today=clock.today(), account=account, account_value=total,
+        cash=total - sum(float(p.market_value) for p in held), days=days, added=added, added_note=added_note,
+        appraisals=appraisals, risk_error=risk_error, price_basis=snap.price_basis)
+    view.warnings = [*view.warnings, *problems]
+    return view.model_dump()
 
 
 def dividends_payload(days: int = 45, feed: str = "iex") -> dict[str, Any]:

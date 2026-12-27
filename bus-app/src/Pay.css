@@ -1,0 +1,90 @@
+/* The Pay tab. Every color is a theme token. Cash and stock use the theme's second and third categorical
+   colors, a pair checked for color-blind separation on every theme's panel; private stock is the stock
+   color hatched, so it reads as "stock, but" without a third hue. */
+.dash-grid > .widget.kind-ladders { min-height: 720px; }
+.pay { container-type: inline-size; flex: 1; min-height: 0; overflow-y: auto; padding: 10px; color: var(--ink);
+  font: 13.5px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --cash: var(--cat-1); --stock: var(--cat-2); }
+.pay h3 { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--ink-strong); }
+.pay p { margin: 0; }
+.pay-sub { color: var(--ink-dim); font-size: 12.5px; max-width: 80ch; }
+.pay-controls { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 10px; }
+.pay-pick { display: flex; align-items: center; gap: 7px; color: var(--ink-dim); font-size: 12.5px; }
+.pay-pick > div { display: flex; border: 1px solid var(--etch); border-radius: 5px; overflow: hidden; background: var(--graphite-1); }
+.pay-pick button { font: inherit; letter-spacing: normal; text-transform: none; color: var(--ink); background: transparent; border: 0; border-radius: 0;
+  box-shadow: none; padding: 5px 11px; min-height: 32px; cursor: pointer; }
+.pay-pick button:hover { background: var(--graphite-2); }
+.pay-pick button[aria-pressed="true"] { background: var(--amber-dim); color: var(--ink-strong); font-weight: 600; box-shadow: inset 0 -2px 0 var(--amber); }
+.pay button:focus-visible, .pay a:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+
+.pay-cols { display: grid; gap: 12px; align-items: start; }
+@container (min-width: 960px) {
+  .pay-cols { grid-template-columns: minmax(0, 1.7fr) minmax(330px, 1fr); }
+  .pay-side { position: sticky; top: 0; }
+}
+.pay-panel { min-width: 0; background: var(--graphite-1); border: 1px solid var(--etch); border-radius: 6px; padding: 12px 14px; }
+.pay > .pay-panel { margin: 12px 0; }
+.pay-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; color: var(--ink-dim); font-size: 12.5px; }
+.pay-key i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.pay .cash { background: var(--cash); }
+.pay .stock { background: var(--stock); }
+.pay .private { background: repeating-linear-gradient(135deg, var(--stock) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px var(--stock); }
+.pay-key i.range { height: 2px; vertical-align: 4px; border-radius: 0; background: var(--ink-dim); }
+
+.pay-chart { position: relative; --name: 176px; --num: 62px; --gap: 10px; }
+.pay-side .pay-chart { --name: 116px; --num: 56px; margin-top: 8px; }
+.pay-row { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) var(--num); gap: var(--gap); align-items: center;
+  width: 100%; min-height: 38px; padding: 4px 6px; margin: 0; text-align: left; font: inherit; letter-spacing: normal; text-transform: none;
+  color: var(--ink); background: transparent; border: 0; border-radius: 5px; box-shadow: none; }
+button.pay-row { cursor: pointer; }
+button.pay-row:hover { background: var(--graphite-2); }
+button.pay-row[aria-pressed="true"], .pay-row.on { background: var(--graphite-2); box-shadow: inset 0 0 0 1px var(--amber); }
+.pay-name { min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.pay-name b { display: block; font-weight: 600; color: var(--ink-strong); }
+.pay-name span { display: block; font-size: 12px; color: var(--ink-dim); }
+.pay-track { position: relative; display: block; height: 24px; }
+.pay-bar { position: absolute; left: 0; top: 2px; height: 13px; display: flex; gap: 2px; }
+.pay-bar i { flex: 1 1 0; min-width: 0; }
+.pay-bar i:last-child { border-radius: 0 4px 4px 0; }
+.pay-range { position: absolute; top: 19px; height: 2px; background: var(--ink-dim); }
+.pay-range::before, .pay-range::after { content: ""; position: absolute; top: -2px; width: 1.5px; height: 6px; background: var(--ink-dim); }
+.pay-range::before { left: 0; }
+.pay-range::after { right: 0; }
+.pay-num { font: 600 13px var(--mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-strong); }
+.pay-refs { padding: 0 calc(var(--num) + var(--gap) + 6px) 0 calc(var(--name) + var(--gap) + 6px); font-size: 12px; color: var(--ink-dim); }
+.pay-refs > div { position: relative; height: 20px; }
+.pay-refs span { position: absolute; white-space: nowrap; }
+.pay-lines { position: absolute; z-index: 1; pointer-events: none; top: 20px; bottom: 0;
+  left: calc(var(--name) + var(--gap) + 6px); right: calc(var(--num) + var(--gap) + 6px); }
+.pay-lines i { position: absolute; top: 0; bottom: 0; border-left: 1.5px dashed var(--ink-dim); }
+.pay .pay-guess { position: relative; z-index: 2; margin: 10px 0 4px; padding: 8px 6px 2px; border-top: 1px solid var(--etch);
+  background: var(--graphite-1); color: var(--ink-dim); font-size: 12.5px; }
+
+.pay dl { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--etch); }
+.pay dl div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.pay dt { color: var(--ink-dim); }
+.pay dd { margin: 0; font: 13px var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-strong); }
+.pay .pay-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
+.pay-links button, .pay-links a { font: inherit; letter-spacing: normal; text-transform: none; padding: 4px 0; border: 0; background: none; box-shadow: none;
+  color: var(--amber); text-decoration: underline; cursor: pointer; }
+.pay-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.pay-chips span { border: 1px solid var(--etch); border-radius: 5px; background: var(--graphite-2); padding: 3px 8px; font-size: 12.5px; }
+.pay-chips b { font: 600 12.5px var(--mono); color: var(--ink-strong); }
+.pay details { margin-top: 10px; }
+.pay summary { cursor: pointer; color: var(--ink-dim); }
+.pay-scroll { overflow-x: auto; }
+.pay table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pay th, .pay td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--etch); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pay th:nth-child(-n+2), .pay td:nth-child(-n+2) { text-align: left; }
+.pay-tip { position: fixed; z-index: 1000; pointer-events: none; width: 260px; padding: 8px 10px; border-radius: 6px; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink); background: var(--graphite-2); border: 1px solid var(--etch); box-shadow: var(--pop-shadow); }
+.pay-tip b { color: var(--ink-strong); }
+.pay-tip div { display: flex; justify-content: space-between; gap: 14px; }
+.pay-tip div span:first-child { color: var(--ink-dim); }
+.pay-tip div span:last-child { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+@container (max-width: 560px) {
+  .pay-chart, .pay-side .pay-chart { --name: 98px; --num: 52px; --gap: 6px; }
+  .pay-panel { padding: 10px 8px; }
+  .pay-pick { flex-wrap: wrap; }
+}
+@media (max-width: 720px) { .pay { flex: none; overflow: visible; } }

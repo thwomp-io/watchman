@@ -11,8 +11,12 @@ FareMatrix?: FareMatrix
 GateItem?: GateItem
 GatesBoard?: GatesBoard
 GlobalQuote?: GlobalQuote
+HoldingsView?: HoldingsView
+HouseView?: HouseView
 MarketOverview?: MarketOverview
+OpeningsBoard?: OpeningsBoard
 OptionBank?: OptionBank
+PayView?: PayView
 PlanningCalendar?: PlanningCalendar
 PocketSnapshot?: PocketSnapshot
 RolesReport?: RolesReport
@@ -423,7 +427,231 @@ rolled_from: (string | null)
 session_date: (string | null)
 session_label: string
 session_note: string
+source: string
 symbol: string
+}
+/**
+ * `hn finance holdings-view --json`.
+ */
+export interface HoldingsView {
+account: string
+account_value: number
+added_note: string
+cash: number
+checks: CheckView[]
+day_pct: (number | null)
+day_usd: (number | null)
+decisions_as_of: (string | null)
+fall: Fall
+lanes: LaneTotal[]
+moves: MoveView[]
+notes: string[]
+positions: HeldPosition[]
+price_basis: string
+risk_error: string
+risk_from: string
+risk_to: string
+since: (string | null)
+today: string
+warnings: string[]
+}
+export interface CheckView {
+confirmed: boolean
+date: string
+label: string
+symbols: string[]
+}
+/**
+ * What the account's beta says about one large market fall: a straight line, not a forecast.
+ */
+export interface Fall {
+account_pct: (number | null)
+limit_pct: (number | null)
+market: string
+market_pct: number
+}
+export interface LaneTotal {
+count: number
+id: ("build" | "hold" | "decide" | "leaving")
+label: string
+pct: number
+value: number
+}
+export interface MoveView {
+buys: string[]
+ref: (string | null)
+sells: string[]
+state: string
+usd: number
+}
+export interface HeldPosition {
+added: (number | null)
+appraisal: (Appraisal | null)
+appraisal_missing: string
+avg_cost: (number | null)
+beta: (number | null)
+day_estimated: boolean
+day_pct: (number | null)
+discussed: boolean
+gain_pct: (number | null)
+job: string
+lane: ("build" | "hold" | "decide" | "leaving")
+money_pct: number
+name: string
+quote: (string | null)
+quote_date: (string | null)
+revisit_if: (string | null)
+revisit_words: (string | null)
+risk_pct: (number | null)
+shares: number
+source: (string | null)
+stand_in: string
+symbol: string
+value: number
+what_changed: (string | null)
+}
+/**
+ * The entry appraisal against the projections bank, shown behind a click.
+ */
+export interface Appraisal {
+as_of: string
+entry_edge: number
+entry_item_level: number
+item_level: number
+provenance: string
+rarity: string
+}
+export interface HouseView {
+as_of: string
+available: boolean
+controls: (Controls | null)
+hint: string
+listings: ListingRow[]
+listings_status: Status
+loop: [unknown, unknown][]
+loop_note: string
+market: Reading[]
+metro: string
+money: (Money | null)
+money_status: Status1
+payments: Payment[]
+rate: (number | null)
+rate_date: string
+rate_status: Status2
+reason: string
+sale_columns: string[]
+sales: unknown[][]
+sales_counties: string[]
+sales_since: string
+sales_status: Status3
+values_month: string
+values_status: Status4
+zips: Zip[]
+}
+export interface Controls {
+closing_pct: number
+conforming_limit: (number | null)
+down_pct: number
+insurance_month: number
+min_lot: number
+min_sqft: number
+price: number
+price_high: number
+price_low: number
+tax_pct: number
+upkeep_pct: number
+}
+export interface ListingRow {
+address: string
+baths: number
+beds: number
+city: string
+features: string[]
+first_seen: string
+has_sales: boolean
+hoa_month: (number | null)
+last_seen: string
+link: string
+lot: (number | null)
+open_day: (string | null)
+open_house: (string | null)
+photo: (string | null)
+price: number
+prices: [unknown, unknown][]
+similar: number
+similar_median: (number | null)
+sqft: number
+status: string
+was: (number | null)
+zip: string
+}
+export interface Status {
+error: string
+fetched: string
+ok: boolean
+}
+export interface Reading {
+format: string
+from_zero: boolean
+key: string
+label: string
+months: [unknown, unknown][]
+}
+export interface Money {
+ahead: MonthAhead[]
+free: number
+invested: number
+living_month: number
+paycheck_month: number
+price_basis: string
+rent_month: number
+reserves: [unknown, unknown][]
+unrealized_gain: (number | null)
+usable: number
+}
+export interface MonthAhead {
+added: number
+month: string
+}
+export interface Status1 {
+error: string
+fetched: string
+ok: boolean
+}
+/**
+ * The loan payment on the area's typical home in one month, 20% down at that month's rate.
+ */
+export interface Payment {
+month: string
+payment: number
+rate: number
+value: number
+}
+export interface Status2 {
+error: string
+fetched: string
+ok: boolean
+}
+export interface Status3 {
+error: string
+fetched: string
+ok: boolean
+}
+export interface Status4 {
+error: string
+fetched: string
+ok: boolean
+}
+export interface Zip {
+city: string
+county: string
+geometry: {
+[k: string]: unknown
+}
+has_sales: boolean
+value: number
+year_change: (number | null)
+zip: string
 }
 /**
  * Bird's-eye, point-in-time market read: indices + breadth + sector rotation + semis + mega-cap
@@ -521,6 +749,52 @@ key: string
 sentence: string
 title: string
 }
+export interface OpeningsBoard {
+as_of: string
+attribution: string
+companies: BoardCompany[]
+groups: BoardGroup[]
+home: string
+left_out: number
+pick: (string | null)
+previous: string
+unread: string[]
+}
+export interface BoardCompany {
+capped: boolean
+closed: (number | null)
+company: string
+doc: (string | null)
+kept_from: (string | null)
+openings: BoardOpening[]
+pay: (BoardPay | null)
+screen_flag: string
+slug: string
+}
+export interface BoardOpening {
+days_old: (number | null)
+group: string
+new: boolean
+place: string
+place_class: string
+posted: string
+staff_up: boolean
+title: string
+url: string
+}
+export interface BoardPay {
+cash: number
+confirmed: boolean
+level: string
+liquid: number
+listed: boolean
+stock: number
+}
+export interface BoardGroup {
+key: string
+label: string
+one: string
+}
 export interface OptionBank {
 doc: string
 end: (string | null)
@@ -601,6 +875,61 @@ researched: (string | null)
 export interface OptionTag {
 count: number
 tag: string
+}
+export interface PayView {
+anchor: (number | null)
+attribution: string
+companies: PayCompany[]
+default_seat: string
+no_level_data: string[]
+places: PayOption[]
+seats: PayOption[]
+target: (number | null)
+totals_only: PayTotal[]
+}
+export interface PayCompany {
+company: string
+doc: (string | null)
+fetched: string
+on_watchlist: boolean
+parent: string
+places: {
+[k: string]: PayLevel[]
+}
+seats: {
+[k: string]: PaySeat
+}
+slug: string
+ticker: string
+url: string
+}
+export interface PayLevel {
+base: number
+bonus: number
+level: string
+liquid: number
+median: number
+p10: (number | null)
+p90: (number | null)
+stock: number
+title: (string | null)
+total: number
+}
+export interface PaySeat {
+confirmed: boolean
+level: string
+}
+export interface PayOption {
+key: string
+label: string
+}
+/**
+ * A company with a median on file but no split between cash and stock.
+ */
+export interface PayTotal {
+company: string
+fetched: string
+median: number
 }
 /**
  * `hn travel upcoming --json`: the Planning tab's top band. `upcoming` = live and dated,

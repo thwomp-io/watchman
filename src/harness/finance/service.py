@@ -10,6 +10,7 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlparse
 
 from harness import clock
 
@@ -42,6 +43,7 @@ from harness.finance.models import (
     MovesTable,
     Multiples,
     NetWorth,
+    NewsItem,
     OptionGauges,
     PortfolioSnapshot,
     ProxyEstimate,
@@ -145,6 +147,30 @@ class FinanceService:
         except ProviderError:
             return {}
 
+    def valuation_prices(
+        self, symbols: list[str], now: datetime | None = None,
+    ) -> dict[str, tuple[float, str]]:
+        """The price a valuation is taken at, and what it is, per symbol: the latest trade during the
+        regular session ("live"); once it is over, that session's official close ("close
+        YYYY-MM-DD"), whatever feed this service quotes from, so a thin overnight print never moves
+        a multiple and two views of one name agree. A symbol with no official close keeps its latest
+        trade ("last trade"). A symbol with no price is absent; a dead provider is an empty answer."""
+        from harness.finance.sessions import us_session
+
+        state, session = us_session(now)
+        want = [s.upper() for s in symbols]
+        closes = self.session_closes(want, session) if want and state != "live" else {}
+        out = {s: (c.close, f"close {session.isoformat()}") for s, c in closes.items()}
+        missing = [s for s in want if s not in out]
+        if missing:
+            try:
+                quotes = self.quote(missing)
+            except ProviderError:
+                quotes = []
+            out.update({q.symbol: (q.price, "live" if state == "live" else "last trade")
+                        for q in quotes if q.available and q.price is not None})
+        return out
+
     # ---- bird's-eye market overview ----
     def market(self, now: datetime | None = None, trend: int = 0) -> MarketOverview:
         """Point-in-time market-regime read: indices + breadth + sector rotation + semis + mega-cap
@@ -158,7 +184,7 @@ class FinanceService:
         note say which session; a symbol with no official close keeps its latest trade and is named.
 
         `trend` > 0 adds, to each index and semiconductor row, its last `trend` daily closes and its
-        distance from its highest close of the past year (one daily-bars request per row)."""
+        distance from its highest close of the past year (one daily-bars request for ten rows)."""
         overview = self._market_rows(now)
         if trend > 0:
             self._attach_trends(overview, trend)
@@ -169,13 +195,14 @@ class FinanceService:
 
         start = clock.today() - timedelta(days=TREND_LOOKBACK * 365 // 252 + 21)
         missing: list[str] = []
-        for row in [*overview.indices, *overview.semis]:
-            try:
-                bars = self.history(row.symbol, start=start.isoformat())
-            except ProviderError:
+        rows = [*overview.indices, *overview.semis]
+        series = self._daily_closes_many([r.symbol for r in rows], start)
+        for row in rows:
+            closes = series[row.symbol]
+            if isinstance(closes, ProviderError):
                 missing.append(row.symbol)
                 continue
-            row.trend = build_trend([(b.t[:10], b.c) for b in bars], row.price, keep)
+            row.trend = build_trend([(d.isoformat(), c) for d, c in closes], row.price, keep)
         if missing:
             overview.notes.append(f"No daily bars for {', '.join(missing)}: no trend on those rows.")
 
@@ -476,7 +503,7 @@ class FinanceService:
         return [(date.fromisoformat(b.t[:10]), b.c) for b in bars]
 
     def _daily_closes_many(
-        self, symbols: list[str], start: date, end: date
+        self, symbols: list[str], start: date, end: date | None = None
     ) -> dict[str, list[tuple[date, float]] | ProviderError]:
         """`_daily_closes` for each symbol, or the error that stood in its way. Symbols are asked for in
         batches where the provider takes them; a batch that fails is asked for again one by one, so one
@@ -495,7 +522,8 @@ class FinanceService:
         batches = [symbols[i:i + BARS_BATCH] for i in range(0, len(symbols), BARS_BATCH)]
 
         def ask(batch: list[str]) -> dict[str, list[Bar]]:
-            got: dict[str, list[Bar]] = many(batch, start=start.isoformat(), end=end.isoformat())
+            got: dict[str, list[Bar]] = many(
+                batch, start=start.isoformat(), end=end.isoformat() if end else None)
             return got
 
         fetched = run_parallel([(",".join(b), partial(ask, b)) for b in batches])
@@ -805,6 +833,7 @@ class FinanceService:
         'bloomberg', 'reuters'). Per-feed failures degrade to `notes` (one dead feed is never a dead
         run — the standing-agent doctrine the RSS path already enforces). Read-only."""
         from harness.finance.providers.news_provider import fetch_rss
+        from harness.finance.scan import run_parallel
 
         feeds = load_feeds()
         if source:
@@ -812,16 +841,31 @@ class FinanceService:
             feeds = [f for f in feeds if needle in f["name"].lower()]
         relevance = _build_relevance_matcher(self.reader.read_portfolio())  # built once, not per item
         digest = WireDigest()
-        for feed in feeds:
+
+        def read(feed: dict[str, str]) -> list[NewsItem] | ProviderError:
             try:
-                items = fetch_rss(feed["url"], feed["name"], limit=limit)
-                for it in items:  # tag each item with its feed category + any held/watchlist hits
-                    it.category = feed.get("category", "markets")
-                    it.holdings_hit = relevance(it.title)
-                digest.items.extend(items)
-                digest.sources_read.append(feed["name"])
+                return fetch_rss(feed["url"], feed["name"], limit=limit)
             except ProviderError as e:
-                digest.notes.append(f"feed {feed['name']} failed: {e}")
+                return e
+
+        # Sites are read side by side, one site's feeds one at a time: two thirds of the list is a
+        # single search host that answers a burst with refusals, and a refused feed is missing news.
+        by_site: dict[str, list[int]] = {}
+        for i, feed in enumerate(feeds):
+            by_site.setdefault(urlparse(feed["url"]).netloc, []).append(i)
+        jobs = [(site, partial(lambda own: [(i, read(feeds[i])) for i in own], own))
+                for site, own in by_site.items()]
+        answers = dict(pair for site in run_parallel(jobs) for pair in site.value or [])
+        for i, feed in enumerate(feeds):
+            got = answers[i]
+            if isinstance(got, ProviderError):
+                digest.notes.append(f"feed {feed['name']} failed: {got}")
+                continue
+            for it in got:  # tag each item with its feed category + any held/watchlist hits
+                it.category = feed.get("category", "markets")
+                it.holdings_hit = relevance(it.title)
+            digest.items.extend(got)
+            digest.sources_read.append(feed["name"])
         # newest-first. `published` is "YYYY-MM-DD HH:MM" (UTC-ish) → lexical sort == chronological;
         # unparseable/blank dates sort last (treated as "" → oldest), never dropped.
         digest.items.sort(key=lambda it: it.published or "", reverse=True)

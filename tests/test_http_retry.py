@@ -52,3 +52,16 @@ def test_describe_http_error_names_code_hint_and_transport() -> None:
     e401 = httpx.HTTPStatusError("nope", request=req, response=httpx.Response(401, request=req))
     assert describe_http_error(e401, hint_404="token moved") == "HTTP 401"
     assert describe_http_error(httpx.ConnectError("boom", request=req)).startswith("transport error")
+
+
+@respx.mock
+def test_calls_without_a_client_share_one_and_carry_no_cookies() -> None:
+    from harness._http import shared_client
+
+    route = respx.get("https://example.test/a").mock(
+        return_value=httpx.Response(200, headers={"Set-Cookie": "seen=1; Path=/"}))
+    client = shared_client()
+    get_with_retry("https://example.test/a")
+    get_with_retry("https://example.test/a")
+    assert shared_client() is client and not client.is_closed
+    assert "cookie" not in route.calls[1].request.headers

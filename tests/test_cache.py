@@ -104,3 +104,16 @@ def test_a_source_that_raises_stores_nothing(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError):
         cache.fetch({"q": "a"}, boom)
     assert not cache.has_fresh({"q": "a"})
+
+
+def test_prune_removes_only_this_caches_expired_files(tmp_path: Path) -> None:
+    import os
+
+    cache = ResponseCache(tmp_path / "c", 100)
+    for n in (1, 2):
+        cache.fetch({"n": n}, lambda p: p)
+    os.utime(cache.path({"n": 1}), (0, 0))
+    (tmp_path / "c" / "notes.txt").write_text("not ours")
+    cache.prune()
+    assert not cache.has_fresh({"n": 1}) and cache.has_fresh({"n": 2})
+    assert sorted(p.suffix for p in (tmp_path / "c").iterdir()) == [".json", ".txt"]

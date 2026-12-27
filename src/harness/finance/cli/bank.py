@@ -1,11 +1,12 @@
 """`hn finance bank`: upkeep of the projections bank. `check` asks EDGAR which banked companies
-have reported; `queue` lists the entries a report has overtaken, the ones to refresh next."""
+have reported; `queue` lists the entries a report has overtaken, the ones to refresh next;
+`propose` and `apply` replace an entry from a research file; `rule` and `sector` set those two facts."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import typer
 from rich.table import Table
@@ -317,3 +318,88 @@ def apply(
     _stash_save(stash)
     console.print(f"[green]✓ wrote {sym}[/green] to {path} ({len(done.changes)} field(s), "
                   f"{len(done.kept_comments)} comment line(s) kept) — uncommitted")
+
+
+def _record(symbol: str, text: str, ruling: str, before: dict[str, Any], after: dict[str, Any]) -> None:
+    from harness.finance.config.settings import get_settings
+    from harness.finance.ledger_log import BankEditRow, Ledger
+
+    now = clock.now().astimezone()
+    Ledger.for_portfolio(get_settings().portfolio_path).add(BankEditRow(
+        ts=now.isoformat(timespec="minutes"), date=now.date().isoformat(), text=text, symbol=symbol,
+        ruling=ruling, before=before, after=after,
+    ))
+
+
+def _set(symbols: list[str], name: str, value: Any, *, dry_run: bool, ruling: str = "") -> None:
+    from harness.finance import bank_edit
+    from harness.finance.config.settings import get_settings
+
+    _params()  # a missing or unreadable bank says so in one way
+    path = get_settings().projections_path
+    assert path is not None
+    try:
+        edits = bank_edit.set_field(path, symbols, name, value, dry_run=dry_run)
+    except bank_edit.ProposalError as e:
+        raise HarnessError(str(e)) from e
+    for edit in edits:
+        said = f"{edit.symbol}: {name} {edit.before[name] or 'none'} → {edit.after[name] or 'none'}"
+        console.print(said, highlight=False, markup=False)
+        if not dry_run:
+            _record(edit.symbol, said, ruling, edit.before, edit.after)
+    if dry_run:
+        console.print(f"[dim]dry run: {len(edits)} entr{'y' if len(edits) == 1 else 'ies'} would change; "
+                      "nothing was written[/dim]")
+    else:
+        console.print(f"[green]✓ {len(edits)} changed[/green] in {path}"
+                      + (" — uncommitted" if edits else ""))
+
+
+@bank_app.command("rule")
+def rule(
+    symbol: str = typer.Argument(..., help="The banked symbol the ruling is about"),
+    kind: str = typer.Argument(None, help="declined | no-new-money | waiting"),
+    quote: str = typer.Option("", "--quote", help="The owner's words, short"),
+    source: str = typer.Option("", "--source", help="Where the ruling is recorded (a path in the corpus)"),
+    date: str = typer.Option("", "--date", help="When it was made, YYYY-MM-DD (default: today)"),
+    clear: bool = typer.Option(False, "--clear", help="Take the ruling off"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show the change; write nothing"),
+) -> None:
+    """Record the owner's ruling on a banked name, or take it off (--clear).
+
+    declined: the tile leaves the targets for its own greyed group and the rarity counts.
+    no-new-money and waiting: the tile stays where it is, with a chip. This is not the values screen
+    (`screen_note`), which a proposal carries. A refresh keeps the ruling. The change is recorded in
+    the ledger history. No git: commit the bank yourself."""
+    from harness.finance.projections import ProjectionError, parse_ruling
+
+    if clear == bool(kind):
+        raise HarnessError("give a kind (declined | no-new-money | waiting), or --clear")
+    if clear:
+        _set([symbol], "ruling", None, dry_run=dry_run, ruling="cleared")
+        return
+    try:
+        ruling = parse_ruling({"kind": kind, "date": date or clock.today().isoformat(), "quote": quote,
+                               "source": source}, symbol.upper())
+    except ProjectionError as e:
+        raise HarnessError(str(e)) from e
+    _set([symbol], "ruling", ruling.to_dict(), dry_run=dry_run, ruling=quote)
+
+
+@bank_app.command("sector")
+def sector(
+    name: str = typer.Argument(..., help="The sector, as the tab should show it, e.g. Utilities"),
+    symbols: list[str] = typer.Argument(..., help="The banked symbols in it"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show the change; write nothing"),
+) -> None:
+    """Put banked names in a sector, which the Projections tab can group by.
+
+    A refresh keeps the sector. The change is recorded in the ledger history. No git: commit the bank
+    yourself."""
+    from harness.finance.projections import ProjectionError, parse_sector
+
+    try:
+        text = parse_sector(name)
+    except ProjectionError as e:
+        raise HarnessError(str(e)) from e
+    _set(symbols, "sector", text, dry_run=dry_run)

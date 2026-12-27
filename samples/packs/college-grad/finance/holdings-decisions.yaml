@@ -1,0 +1,46 @@
+# FICTIONAL sample decisions: an invented reader's words about invented holdings. Not advice.
+# The Holdings tab reads this file; the format is at the top of harness/finance/holdings_view.py.
+as_of: "2026-08-18"
+since: "2026-03-02"
+drawdown_limit_pct: 60
+basis_on_since: {VTI: 3216.0, VXUS: 1210.0, NVDA: 960.0, DDOG: 4611.6}
+positions:
+- symbol: VTI
+  decision: build
+  name: "Total US market"
+  job: "The core"
+  quote: "Every paycheck, no thinking"
+  quote_date: "2026-08-18"
+  source: finance/plans/2026-08-first-year-plan.md
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: VXUS
+  decision: build
+  name: "International"
+  job: "A third of the core"
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: NVDA
+  decision: hold
+  name: "Nvidia"
+  job: "The one pick"
+  quote: "I bought it to learn how it feels"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: "It passes a tenth of the account"
+  decided: "2026-08-18"
+- symbol: DDOG
+  decision: leaving
+  name: "Datadog"
+  job: "Stock from the first job"
+  quote: "Too much of my life in one company"
+  quote_date: "2026-08-18"
+  source: finance/plans/2026-08-first-year-plan.md
+  revisit_if: "Each vest"
+  decided: "2026-08-18"
+moves:
+- {from: [DDOG], to: [VTI], usd: 1200, state: ticket, ref: finance/execution/2026-06-17-ddog-first-sale.md}
+checks:
+- {date: "2026-08-26", confirmed: false, label: "Nvidia report", symbols: [NVDA]}
+- {date: "2026-10-01", confirmed: true, label: "Quarterly review", symbols: []}
+- {date: "2026-11-05", confirmed: false, label: "Datadog report", symbols: [DDOG]}

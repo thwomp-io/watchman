@@ -19,8 +19,9 @@ READ_VERBS: dict[str, frozenset[str]] = {
     "finance": frozenset({
         "allocation", "bars", "calendar", "compare", "concentration", "conditions", "correlate",
         "crashdays", "daygl", "defensive", "dividends", "exposure", "fed", "fund-proxy", "fundamentals",
-        "gates", "gauges", "global", "history", "holdings", "ledger-log", "market", "moves", "multiples",
-        "networth", "news", "orders", "positions", "projections", "quote", "scorecards", "screen",
+        "gates", "gauges", "global", "history", "holdings", "holdings-view", "ledger-log", "market", "moves",
+        "multiples",
+        "networth", "news", "orders", "positions", "projections", "quote", "risk", "scorecards", "screen",
         "session", "shorts", "symbols", "trap-map", "unwind", "watch", "wire",
     }),
     "career": frozenset({
@@ -33,6 +34,7 @@ READ_VERBS: dict[str, frozenset[str]] = {
         "reference", "schedule", "seasonal", "sun", "traffic", "trip-conditions", "trips", "typical",
         "upcoming", "weather",
     }),
+    "house": frozenset({"area", "listings", "money", "rate", "sales", "values", "view"}),
     "bus": frozenset({"list", "stats", "watchmen"}),
     "beads": frozenset({"board"}),
 }

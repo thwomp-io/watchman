@@ -1,0 +1,171 @@
+{
+ "version": 2,
+ "listings": [
+  {
+   "address": "118 Heron Way",
+   "city": "Alder Point",
+   "state": "ZZ",
+   "zip": "00330",
+   "beds": 3,
+   "baths": 2.5,
+   "sqft": 1980,
+   "lot": 8200,
+   "hoa_month": null,
+   "open_house": "Sat, Aug 29 1-3pm",
+   "first_seen": "2026-08-23",
+   "last_seen": "2026-08-23",
+   "features": [
+    "Fenced Yard",
+    "Updated Kitchen"
+   ],
+   "cut_from": null,
+   "status": "New Listing",
+   "photo_id": "90033013898",
+   "prices": [
+    [
+     "2026-08-23",
+     449000
+    ]
+   ]
+  },
+  {
+   "address": "40 Lantern Ln",
+   "city": "Lowfield",
+   "state": "ZZ",
+   "zip": "00440",
+   "beds": 4,
+   "baths": 2.5,
+   "sqft": 2240,
+   "lot": 10400,
+   "hoa_month": null,
+   "open_house": null,
+   "first_seen": "2026-08-07",
+   "last_seen": "2026-08-23",
+   "features": [
+    "Covered Patio",
+    "Hardwood Floors"
+   ],
+   "cut_from": 512000,
+   "status": "Price Drop",
+   "photo_id": "90044013979",
+   "prices": [
+    [
+     "2026-08-07",
+     512000
+    ],
+    [
+     "2026-08-23",
+     489500
+    ]
+   ]
+  },
+  {
+   "address": "702 Orchard Ave",
+   "city": "Eastmere",
+   "state": "ZZ",
+   "zip": "00240",
+   "beds": 3,
+   "baths": 2,
+   "sqft": 2100,
+   "lot": 7600,
+   "hoa_month": 85,
+   "open_house": null,
+   "first_seen": "2026-08-22",
+   "last_seen": "2026-08-22",
+   "features": [
+    "Bonus Room",
+    "Natural Light"
+   ],
+   "cut_from": null,
+   "status": "Active",
+   "photo_id": "900240151030",
+   "prices": [
+    [
+     "2026-08-22",
+     515000
+    ]
+   ]
+  },
+  {
+   "address": "26 Cooper St",
+   "city": "Port Ellery",
+   "state": "ZZ",
+   "zip": "00320",
+   "beds": 4,
+   "baths": 2,
+   "sqft": 2050,
+   "lot": null,
+   "hoa_month": null,
+   "open_house": "Sun, Aug 30 11am-1pm",
+   "first_seen": "2026-08-22",
+   "last_seen": "2026-08-22",
+   "features": [
+    "2 Car Garage",
+    "Quartz Counters"
+   ],
+   "cut_from": null,
+   "status": "Active",
+   "photo_id": "90032012944",
+   "prices": [
+    [
+     "2026-08-22",
+     472000
+    ]
+   ]
+  },
+  {
+   "address": "9 Quarry Rd",
+   "city": "Millbrook",
+   "state": "ZZ",
+   "zip": "00130",
+   "beds": 3,
+   "baths": 1.5,
+   "sqft": 1720,
+   "lot": 21500,
+   "hoa_month": null,
+   "open_house": null,
+   "first_seen": "2026-08-21",
+   "last_seen": "2026-08-21",
+   "features": [
+    "Single Story",
+    "Corner Lot"
+   ],
+   "cut_from": null,
+   "status": "Back on Market",
+   "photo_id": "90013011796",
+   "prices": [
+    [
+     "2026-08-21",
+     398000
+    ]
+   ]
+  },
+  {
+   "address": "311 Beacon Rd",
+   "city": "Lowfield",
+   "state": "ZZ",
+   "zip": "00430",
+   "beds": 5,
+   "baths": 3,
+   "sqft": 2600,
+   "lot": 9100,
+   "hoa_month": null,
+   "open_house": null,
+   "first_seen": "2026-08-21",
+   "last_seen": "2026-08-21",
+   "features": [
+    "Private Yard",
+    "High Ceilings"
+   ],
+   "cut_from": null,
+   "status": "Active",
+   "photo_id": "900430131070",
+   "prices": [
+    [
+     "2026-08-21",
+     535000
+    ]
+   ]
+  }
+ ]
+}

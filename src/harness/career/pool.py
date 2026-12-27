@@ -42,6 +42,8 @@ from harness import clock
 from harness.cache import is_fresh
 from harness.career.geo import home_area, word_in
 from harness.career.levels_index import load_index, resolve_slug_in_index
+from harness.career.listings import PAID_IN, listed_tickers
+from harness.career.listings import norm as _norm
 from harness.career.providers.levels import (
     ATTRIBUTION,
     fetch_levels_html,
@@ -232,51 +234,9 @@ def load_items(role_hunt: Path) -> dict[str, dict[str, Any]]:
 
 # ————— the machine tier —————
 
-_SUFFIX = {
-    "inc",
-    "corp",
-    "corporation",
-    "co",
-    "ltd",
-    "plc",
-    "holdings",
-    "holding",
-    "group",
-    "llc",
-    "sa",
-    "nv",
-    "the",
-    "company",
-    "limited",
-    "technologies",
-    "technology",
-    "incorporated",
-    "global",
-}
-
-
-def _norm(name: str) -> str:
-    toks = [t for t in re.sub(r"[^a-z0-9]+", " ", name.lower()).split() if t not in _SUFFIX]
-    return "-".join(toks)
-
-
 def ticker_map() -> dict[str, str]:
-    """Normalized company name → ticker from the bundled SEC filer phonebook (a US public filer =
-    liquid, listed equity — the machine read of 'liquid equity')."""
-    import harness.finance as fin
-
-    p = Path(fin.__file__).parent / "config" / "company_tickers.json"
-    try:
-        raw = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    out: dict[str, str] = {}
-    for entry in raw.values():
-        title, ticker = str(entry.get("title", "")), str(entry.get("ticker", ""))
-        key = _norm(title)
-        if key and key not in out:  # first listing wins (the primary class)
-            out[key] = ticker
-    return out
+    """Company name → ticker for the companies that trade (the machine read of 'liquid equity')."""
+    return listed_tickers()
 
 
 def bench_tickers(tracker: Path) -> set[str]:
@@ -314,6 +274,7 @@ def machine_modifiers(
     anchor: int,
     ticker: str,
     on_bench: bool,
+    parent: str = "",
     cat: dict[str, Modifier],
 ) -> list[Modifier]:
     """The verb's own reads of data on disk — never hand-entered. Each applied key must exist in
@@ -337,6 +298,8 @@ def machine_modifiers(
         hits.append(("base_clears_anchor", "scan twin: a posted range reaches the anchor"))
     if ticker:
         hits.append(("liquid_equity", f"SEC filer map: {ticker}"))
+    elif parent:
+        hits.append(("liquid_equity", f"paid in its parent's listed stock: {parent}"))
     if on_bench:
         hits.append(("finance_researched", f"finance/research: {ticker}"))
     out = []
@@ -571,6 +534,7 @@ def make_row(
         anchor=ctx.anchor,
         ticker=ticker,
         on_bench=row.bench,
+        parent=PAID_IN.get(_norm(r["company"]), ("", ""))[0],
         cat=ctx.cat,
     )
     mods += judged_modifiers(slug, ctx.items, ctx.cat)
@@ -666,27 +630,29 @@ def merge_pool(tracker: Path, role_hunt: Path) -> dict[str, Any]:
                     "label": lv["level"],
                     "median_tc": lv["median_tc"],
                     "rank": None,
-                    "base": (lad.get("mix") or {}).get("base"),
-                    "stock": (lad.get("mix") or {}).get("stock"),
-                    "bonus": (lad.get("mix") or {}).get("bonus"),
+                    "base": lv.get("base") or (lad.get("mix") or {}).get("base"),
+                    "stock": lv.get("stock") or (lad.get("mix") or {}).get("stock"),
+                    "bonus": lv.get("bonus") or (lad.get("mix") or {}).get("bonus"),
                     "file": f"comp/{lad['slug']}.json",
                     "basis": spec["basis"],
                 }
             )
-        if not lad.get("bands") and lad.get("median_tc"):
+        # With no band row: the company-wide median, else (newer ladders carry none) the top rung.
+        overall = lad.get("median_tc") or max((lv["median_tc"] for lv in lad["levels"]), default=None)
+        if not lad.get("bands") and overall:
             appearances.setdefault(lad["slug"], []).append(
                 {
                     "source": "ladder",
                     "cut": _short_geo(lad["location"]),
                     "level": "all",
                     "label": "",
-                    "median_tc": lad["median_tc"],
+                    "median_tc": overall,
                     "rank": None,
                     "base": None,
                     "stock": None,
                     "bonus": None,
                     "file": f"comp/{lad['slug']}.json",
-                    "basis": "ladder-median",
+                    "basis": "ladder-median" if lad.get("median_tc") else "top-level",
                 }
             )
 

@@ -163,8 +163,8 @@ def build_tree(
             if blocker in keep and blocked in keep:
                 edges.append(TreeEdge(source=blocker, target=blocked, kind="blocks"))
 
-    def freshness(id: str) -> str:
-        return str(issues[id].get("updated_at") or "")
+    def freshness(id: str) -> tuple[str, str]:
+        return str(issues[id].get("updated_at") or ""), id  # the id settles a tie, the same way every read
 
     beads = [_node(issues[id], tickets_rel) for id in sorted(keep, key=freshness, reverse=True)]
     return BeadTreeData(beads=beads, edges=edges, omitted=omitted)

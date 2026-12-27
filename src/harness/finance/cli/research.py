@@ -599,11 +599,12 @@ def projections(
 
     Reads the agent-authored params registry (finance/reference/projection-params.yaml;
     pack-overridable): forward EPS + a growth band + a multiple band per name, with provenance.
-    Deterministic arithmetic only (price = EPS × multiple, compounded per horizon) against the live
-    quote (ref_price fallback, source named) — scenarios to reason against, never forecasts; the
-    bands themselves were authored at research time by the agent (or you), never here. Each name
-    also carries an item_level (the 12-month mid-scenario return %) and a rarity tier (legendary /
-    epic / rare / common / poor, bucketed on that number) for at-a-glance scanning.
+    Deterministic arithmetic only (price = EPS × multiple, compounded per horizon) against the latest
+    trade, or the official close once the session is over (ref_price fallback, source named) — scenarios
+    to reason against, never forecasts; the bands themselves were authored at research time by the agent
+    (or you), never here. Each name also carries an item_level (the 12-month mid-scenario return %) and
+    a rarity tier (legendary / epic / rare / common / poor, bucketed on that number) for at-a-glance
+    scanning.
     """
     import yaml
 
@@ -626,12 +627,10 @@ def projections(
         params = load_params(path)
     except (OSError, ProjectionError, yaml.YAMLError) as e:
         raise HarnessError(f"projection registry unreadable ({path}): {e}") from e
-    # Live prices (best-effort — offline/keyless degrades per-name to ref_price, source named)
-    quotes: dict[str, float] = {}
+    # Prices are best-effort: offline or keyless degrades per name to ref_price, source named
+    quotes: dict[str, tuple[float, str]] = {}
     try:
-        for q in finance_service(feed).quote([p.symbol for p in params]):
-            if q.available and q.price is not None:
-                quotes[q.symbol] = q.price
+        quotes = finance_service(feed).valuation_prices([p.symbol for p in params])
     except Exception:  # noqa: BLE001 — a dead provider is a degradation, never a dead verb
         pass
     holdings: dict[str, float] = {}
@@ -642,9 +641,11 @@ def projections(
     except Exception:  # noqa: BLE001 — projections must render even with no/broken corpus seed
         pass
     from harness.finance.bank import BankFilings, BankRanges
+    from harness.finance.defensive import roster_symbols
 
     contract = build_contract(params, quotes, holdings, filings=BankFilings.load().names,
-                              ranges=BankRanges.load().names)
+                              ranges=BankRanges.load().names,
+                              defensive=roster_symbols())
     if as_json:
         console.print_json(json.dumps(contract))
         return
@@ -656,9 +657,12 @@ def projections(
             stale += f" [red](pre-print: {by['form']} filed {by['filed']})[/red]"
         elif entry["overtaken"] is None:
             stale += " [dim](print check: unchecked)[/dim]"
+        if entry["ruling"]:
+            r = entry["ruling"]
+            stale += f" [yellow]({r['kind'].replace('-', ' ')} {r['date']})[/yellow]"
         for sp in entry["split_since"]:
             stale += f" [red](split {sp['ratio']:g}-for-1 on {sp['ex_date']}, after as_of)[/red]"
-        src = "" if entry["price_source"] == "live" else " [dim](ref price)[/dim]"
+        src = "" if entry["price_source"] == "live" else f" [dim]({entry['price_basis']})[/dim]"
         console.print(
             f"\n[bold]{entry['symbol']}{held}[/bold] @ ${entry['price']:,.2f}{src} · "
             f"fwd {entry['fwd_multiple_now']}x on ${entry['fwd_eps']}/sh · "

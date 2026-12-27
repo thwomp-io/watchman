@@ -1,4 +1,4 @@
-"""MCP server adapter (FastMCP) — the Claude-native surface. Thin wrapper over FinanceService.
+"""MCP server adapter (MCPServer) — the Claude-native surface. Thin wrapper over FinanceService.
 
 Tools are namespaced `finance_*` so they coexist cleanly when toolkits eventually consolidate under
 one harness MCP surface. READ-ONLY — observation tools only; no order/trade tool exists here.
@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from harness import clock
 from harness.finance.service import FinanceService
 from harness.finance.watch import Section
 
-mcp = FastMCP("harness-finance")
+mcp = MCPServer("harness-finance")
 
 
 def _svc(feed: str = "iex") -> FinanceService:
@@ -539,9 +539,10 @@ def finance_gauges(symbol: str, event: str = "") -> dict[str, Any]:
 def finance_projections() -> dict[str, Any]:
     """Scenario-grid projections for every name in the agent-authored params registry
     (finance/reference/projection-params.yaml): per-horizon (6/12/24/36mo) price + return bands
-    from forward-EPS × growth-band × multiple-band arithmetic against the live quote (ref_price
-    fallback, source named). Horizons beyond 1y are sketch-tier; entries older than ~a quarter
-    flag stale. SCENARIOS to reason against, never forecasts — the bands were authored at
+    from forward-EPS × growth-band × multiple-band arithmetic against the latest trade, or the official
+    close once the regular session is over (`price_basis` says which; ref_price fallback,
+    named). Horizons beyond 1y are sketch-tier; entries older than ~a quarter flag
+    stale. SCENARIOS to reason against, never forecasts — the bands were authored at
     research time by the agent (or you). READ-ONLY."""
     from harness.finance.config.settings import get_settings
     from harness.finance.projections import build_contract, load_params
@@ -550,11 +551,9 @@ def finance_projections() -> dict[str, Any]:
     if path is None:
         return {"projections": [], "summary": {"total": 0, "held": 0, "stale": 0, "overtaken": 0}}
     params = load_params(path)
-    quotes: dict[str, float] = {}
+    quotes: dict[str, tuple[float, str]] = {}
     try:
-        for q in _svc().quote([p.symbol for p in params]):
-            if q.available and q.price is not None:
-                quotes[q.symbol] = q.price
+        quotes = _svc().valuation_prices([p.symbol for p in params])
     except Exception:  # noqa: BLE001 — degrade to ref prices, never a dead tool
         pass
     holdings = {
@@ -563,9 +562,11 @@ def finance_projections() -> dict[str, Any]:
         if h.avg_cost
     }
     from harness.finance.bank import BankFilings, BankRanges
+    from harness.finance.defensive import roster_symbols
 
     return build_contract(params, quotes, holdings, filings=BankFilings.load().names,
-                          ranges=BankRanges.load().names)
+                          ranges=BankRanges.load().names,
+                          defensive=roster_symbols())
 
 
 @mcp.tool()
@@ -668,32 +669,20 @@ def finance_holdings() -> dict[str, Any]:
     delta the entry banked. Unappraised names (no registry entry / fund structures) render with
     the reason named. Present-knowledge lens (params re-anchor per print), never a verdict.
     READ-ONLY."""
-    from harness.finance.config.settings import get_settings
-    from harness.finance.holdings import build_holdings_contract
-    from harness.finance.projections import load_params
+    from harness.finance.reads import holdings_payload
 
-    path = get_settings().projections_path
-    params = load_params(path) if path is not None else []
-    snap = _svc().positions()
-    rows = [
-        {
-            "symbol": pos.symbol,
-            "name": pos.name,
-            "account": pos.account,
-            "valuation": pos.valuation,
-            "shares": pos.shares,
-            "avg_cost": pos.avg_cost,
-            "cost_basis": pos.cost_basis,
-            "price": pos.price,
-            "market_value": pos.market_value,
-        }
-        for pos in snap.positions
-        if pos.valuation in ("live", "last_known") and pos.shares > 0
-    ]
-    from harness.finance.bank import BankRanges
-    from harness.finance.projections import resolve_all
+    return holdings_payload()
 
-    return build_holdings_contract(resolve_all(params, BankRanges.load().names), rows)
+
+@mcp.tool()
+def finance_risk(feed: str = "iex") -> dict[str, Any]:
+    """Share of money against share of risk over the past year of daily closes: each holding's percent of
+    the account, percent of the book's variance, beta to SPY and volatility, and the whole account's beta
+    (cash counts as zero). Answers "where do this account's swings come from". Funds are measured through
+    configured stand-ins; a holding with under a year of closes is named and left out. READ-ONLY."""
+    from harness.finance.reads import risk_payload
+
+    return risk_payload(feed)
 
 
 @mcp.tool()

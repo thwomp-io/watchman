@@ -11,8 +11,8 @@ one file per company, one ladder per `{family}/{location}` key, each stamped `fe
 default TTL is a week (levels moves on a submissions timescale; a daily poll of a few dozen companies
 would only spend the site's pacing budget); `--refresh` forces a fetch.
 
-Every render carries the attribution line the `.md` pages require. The provider docstring
-(`harness.career.providers.levels`) holds the surface facts + gotchas.
+Every render carries the attribution line the site asks for. The provider docstrings
+(`harness.career.providers.levels_mcp` for the ladders, `levels` for the pages) hold the surface facts.
 """
 
 from __future__ import annotations
@@ -29,11 +29,9 @@ from pydantic import BaseModel, Field
 from harness import clock
 from harness.career.providers.levels import (
     ATTRIBUTION,
-    currency_code,
-    fetch_levels_page,
-    ladder_url,
-    parse_ladder_md,
+    ladder_page_url,
 )
+from harness.career.providers.levels_mcp import fetch_company_ladder
 from harness.career.service import slugify
 from harness.errors import ProviderError
 from harness.yamlio import load_yaml
@@ -42,12 +40,20 @@ DEFAULT_FAMILY = "software-engineer"
 DEFAULT_LOCATION = "united-states"
 TTL_DAYS = 7
 
+LadderFetch = Callable[[str, str, str], dict[str, Any]]  # (slug, family, location) → the site's answer
+
 
 class CompLevel(BaseModel):
     level: str  # the SITE's level code (IC5, P60, L5…) — never a title unless the site states one
     median_tc: int
-    yoe: str | None = None  # "8–9" as the FAQ states it
-    title: str | None = None  # only when the page itself maps the level to a title
+    yoe: str | None = None  # "8–9" as the site stated it; kept from the last page that did
+    title: str | None = None  # only when the site itself names the level
+    p10_tc: int | None = None
+    p90_tc: int | None = None
+    # The level's AVERAGES, so the three need not sum to the median.
+    base: int | None = None
+    stock: int | None = None
+    bonus: int | None = None
 
 
 class CompLadder(BaseModel):
@@ -154,63 +160,45 @@ def resolve_slug(role_hunt: Path, company: str) -> str:
     raise ProviderError(f"{company!r} has no levels.fyi company page in the index (slug {guess!r})")
 
 
-def ladder_from_page(
-    text: str, *, company: str, slug: str, family: str, location: str, url: str
+def _title(name: str | None) -> str | None:
+    """A level's other name when it reads as a title ("Staff SWE"), not as a code ("5b", "IC4")."""
+    name = (name or "").strip()
+    return name if re.search(r"[A-Za-z]{3,}", name) else None
+
+
+def ladder_from_payload(
+    payload: dict[str, Any], *, company: str, slug: str, family: str, location: str,
+    yoe: dict[str, str] | None = None,
 ) -> CompLadder:
-    """Parse + validate one fetched page into a ladder. Refuses loud on a currency other than
-    USD or a page whose Location line is not the pin asked for (the geo-localization gotcha) —
-    the refusal is the whole point of pinning."""
-    raw = parse_ladder_md(text)
-    hdr = raw["header"]
-    # The page names the company properly ("Levels.fyi – OpenAI Software Engineer Salaries …"); when
-    # the caller passed a slug-shaped name (`hn career comp openai`), take the page's spelling.
-    fam_words = re.escape(family.replace("-", " "))
-    m_title = re.match(rf"^Levels\.fyi\s*[–-]\s*(.+?)\s+{fam_words}\s+Salar", raw.get("title", ""), re.I)
-    if m_title and company.lower().replace(" ", "-") == slug:
-        company = m_title.group(1).strip() or company
-    cur = currency_code(hdr.get("currency", ""))
+    """Validate one answer into a ladder. Refuses a currency other than USD, a slice other than the one
+    asked for, and an empty ladder (so a company the site has dropped keeps its last copy on disk)."""
+    cur = str(payload.get("currency", ""))
     if cur != "USD":
-        raise ProviderError(
-            f"levels.fyi served {company} in {cur or 'an unstated currency'} for location "
-            f"{location!r} (page says {hdr.get('location', '?')!r}) — refusing to print a non-USD "
-            "ladder; pin a US geography (--location united-states)"
-        )
-    page_loc = slugify(hdr.get("location", ""))
-    if page_loc and page_loc != location and location not in page_loc and page_loc not in location:
-        raise ProviderError(
-            f"asked levels.fyi for {location!r} but the page is scoped to {hdr.get('location')!r} — "
-            "refusing to relabel a slice"
-        )
-    agg = raw["aggregates"]
-    median = agg.get("Median Total Compensation")
+        raise ProviderError(f"levels.fyi answered in {cur or 'an unstated currency'} for {company}, not USD")
+    got = (payload.get("jobFamilySlug"), payload.get("locationSlug"))
+    if got != (family, location):
+        raise ProviderError(f"asked levels.fyi for {family}/{location} but the answer is {got[0]}/{got[1]}")
+    row = next((c for c in payload.get("companies") or [] if c.get("companySlug") == slug), None)
     levels = [
         CompLevel(
-            level=row["level"],
-            median_tc=int(row["median_tc"] or 0),
-            yoe=raw["yoe"].get(row["level"]),
-            title=raw["titles"].get(row["level"]),
+            level=str(lv["level"]),
+            median_tc=int(lv["medianTotalCompensation"]),
+            yoe=(yoe or {}).get(str(lv["level"])),
+            title=_title(lv.get("secondaryLevelName")),
+            p10_tc=lv.get("p10TotalCompensation"),
+            p90_tc=lv.get("p90TotalCompensation"),
+            base=lv.get("averageBaseSalary"),
+            stock=lv.get("averageStockPerYear"),
+            bonus=lv.get("averageBonus"),
         )
-        for row in raw["levels"]
-        if row.get("median_tc")
+        for lv in (row or {}).get("levels") or []
+        if lv.get("medianTotalCompensation")
     ]
-    note = None
     if not levels:
-        note = "no per-level data — the page carries aggregate figures only (a thin page)"
+        raise ProviderError(f"levels.fyi has no pay by level for {slug} ({family}, {location})")
     return CompLadder(
-        company=company,
-        slug=slug,
-        family=family,
-        location=location,
-        currency=cur,
-        url=url,
-        generated=hdr.get("generated", ""),
-        last_updated=str(agg.get("Last Updated", "")),
-        median_tc=median if isinstance(median, int) else None,
-        high_tc=raw.get("high_tc"),
-        levels=levels,
-        mix=raw.get("mix"),
-        note=note,
-        fetched_at=_now(),
+        company=company, slug=slug, family=family, location=location, currency=cur,
+        url=ladder_page_url(slug, family, location), levels=levels, fetched_at=_now(),
     )
 
 
@@ -222,23 +210,26 @@ def get_ladder(
     location: str = DEFAULT_LOCATION,
     refresh: bool = False,
     ttl_days: int = TTL_DAYS,
-    fetch: Callable[[str], str] | None = None,
+    fetch: LadderFetch | None = None,
     slug: str | None = None,
 ) -> tuple[CompLadder, bool]:
     """(ladder, from_cache). Serves the vault copy inside the TTL unless `refresh`; otherwise one
-    paced fetch of the pinned page, parsed, validated, written to the cache. `fetch` resolves at
-    CALL time (the module's `fetch_levels_page`) so a test can replace the provider without a
-    default-argument binding smuggling the real network in."""
-    fetch = fetch or fetch_levels_page
+    paced call, validated, written to the cache. `fetch` resolves at CALL time (the module's
+    `fetch_company_ladder`) so a test can replace the provider without a default-argument binding
+    smuggling the real network in."""
+    fetch = fetch or fetch_company_ladder
     slug = slug or resolve_slug(role_hunt, company)
     key = f"{family}/{location}"
     cache = load_cache(role_hunt, slug)
     entry = cache["ladders"].get(key)
     if entry and not refresh and _fresh(str(entry.get("fetched_at", "")), ttl_days):
         return CompLadder.model_validate(entry), True
-    url = ladder_url(slug, family, location)
-    text = fetch(url)
-    ladder = ladder_from_page(text, company=company, slug=slug, family=family, location=location, url=url)
+    if slugify(company) == company:  # called by slug: keep the name on file, which has its capitals
+        company = str(cache.get("company") or company)
+    yoe = {str(lv["level"]): lv["yoe"] for lv in (entry or {}).get("levels", []) if lv.get("yoe")}
+    ladder = ladder_from_payload(
+        fetch(slug, family, location), company=company, slug=slug, family=family, location=location, yoe=yoe
+    )
     cache["company"] = company
     cache["ladders"][key] = ladder.model_dump()
     cache["updated_at"] = ladder.fetched_at
@@ -252,18 +243,26 @@ def fmt_money(n: int | None) -> str:
     return f"${n:,.0f}" if n is not None else "—"
 
 
+def fmt_range(lv: CompLevel) -> str:
+    return f"{fmt_money(lv.p10_tc)}–{fmt_money(lv.p90_tc)}" if lv.p10_tc and lv.p90_tc else "—"
+
+
+def fmt_mix(lv: CompLevel) -> str:
+    return " · ".join(fmt_money(n) for n in (lv.base, lv.stock, lv.bonus)) if lv.base else "—"
+
+
 def ladder_markdown(ladder: CompLadder, *, heading: str = "##") -> str:
     """The Comp block (used verbatim by the company-profile generator + the MCP twin). The
     attribution line is part of the block, not optional."""
     fam = ladder.family.replace("-", " ").title()
     loc = ladder.location.replace("-", " ").title()
     lines = [f"{heading} Comp (levels.fyi) — {fam}, {loc}", ""]
-    lines.append(
-        f"Median TC **{fmt_money(ladder.median_tc)}**"
-        + (f" · high {fmt_money(ladder.high_tc)}" if ladder.high_tc else "")
-        + (f" · site updated {ladder.last_updated}" if ladder.last_updated else "")
-        + f" · fetched {ladder.fetched_at[:10]}"
-    )
+    head = [f"Median TC **{fmt_money(ladder.median_tc)}**"] if ladder.median_tc else []
+    if ladder.high_tc:
+        head.append(f"high {fmt_money(ladder.high_tc)}")
+    if ladder.last_updated:
+        head.append(f"site updated {ladder.last_updated}")
+    lines.append(" · ".join([*head, f"fetched {ladder.fetched_at[:10]}"]))
     if ladder.mix:
         m = ladder.mix
         lines.append(
@@ -272,9 +271,13 @@ def ladder_markdown(ladder: CompLadder, *, heading: str = "##") -> str:
         )
     lines.append("")
     if ladder.levels:
-        lines += ["| Level | Median TC | YOE | Title (site-stated) |", "|---|---|---|---|"]
+        lines += [
+            "| Level | Median TC | 10th–90th | Base · stock · bonus (avg) | YOE | Title (site-stated) |",
+            "|---|---|---|---|---|---|",
+        ]
         for lv in ladder.levels:
-            lines.append(f"| {lv.level} | {fmt_money(lv.median_tc)} | {lv.yoe or '—'} | {lv.title or '—'} |")
+            lines.append(f"| {lv.level} | {fmt_money(lv.median_tc)} | {fmt_range(lv)} | {fmt_mix(lv)} | "
+                         f"{lv.yoe or '—'} | {lv.title or '—'} |")
     else:
         lines.append(f"_{ladder.note}_")
     lines += ["", f"_{ladder.attribution} · {ladder.url}_"]
@@ -285,7 +288,7 @@ def blind_refusal() -> str:
     return (
         "Blind is declined as a comp source: its data sits behind a login with no sanctioned "
         "agent surface (no llms.txt, no public API), and its terms forbid automated access — "
-        "levels.fyi's keyless markdown routes are the sanctioned rail (`hn career comp <company>`)."
+        "levels.fyi's free agent server is the sanctioned rail (`hn career comp <company>`)."
     )
 
 
@@ -316,11 +319,26 @@ def ladders_contract(
     (`career.comp_anchor.bands`, default Staff/Principal spellings) + watchlist/bench chips from
     the corpus. No network — refresh is the operator's `hn career comp <name> --refresh`."""
     from harness.career.levels_index import load_index, resolve_slug_in_index
-    from harness.career.pool import _norm, bench_tickers, classify, rarity_bands, ticker_map
+    from harness.career.listings import PAID_IN
+    from harness.career.listings import norm as _norm
+    from harness.career.pay import build_pay
+    from harness.career.pool import bench_tickers, classify, rarity_bands, ticker_map
     from harness.career.service import CareerService
     from harness.settings import overlay_get
 
     ladders = cached_ladders(role_hunt) if ladders is None else ladders
+    # One row per company and family: the country ladder when there is one. A metro's copy of the same
+    # company is another view of it (the Pay tab's places), never a second card or pool item.
+    primary: dict[tuple[str, str], CompLadder] = {}
+    for lad in ladders:
+        have = primary.get((lad.slug, lad.family))
+        if have is None or (lad.location == DEFAULT_LOCATION and have.location != DEFAULT_LOCATION):
+            primary[lad.slug, lad.family] = lad
+    elsewhere: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for lad in ladders:
+        if lad is not primary[lad.slug, lad.family] and lad.family == DEFAULT_FAMILY:
+            elsewhere.setdefault(lad.slug, {})[lad.location] = [lv.model_dump() for lv in lad.levels]
+    ladders = list(primary.values())
     try:
         anchor: int | None = anchor_tc()
     except ProviderError:
@@ -353,6 +371,8 @@ def ladders_contract(
         d["tier"] = getattr(wc, "tier", "") if wc else ""
         ticker = tickers.get(_norm(lad.company), "")
         d["ticker"] = ticker
+        owner = ("", "") if ticker else PAID_IN.get(_norm(lad.company), ("", ""))
+        d["parent"], d["parent_ticker"] = owner
         d["bench"] = bool(ticker and ticker in bench)
         d["doc"] = (
             f"role-hunt/companies/{lad.slug}.md"
@@ -393,7 +413,13 @@ def ladders_contract(
         d["band_basis"] = pick["band_basis"] if pick else None
         out.append(d)
     tier_rank = {t: i for i, t in enumerate(getattr(svc.load(), "tier_order", []) if wl else [])}
-    out.sort(key=lambda d: (not d["on_watchlist"], tier_rank.get(d["tier"], 99), -(d["median_tc"] or 0)))
+    # By pay at the applicant's band, which every ladder has a pick for; the company-wide median is
+    # absent on newer ladders, and comparing it with a band row would order by which one was on file.
+    def band_pay(d: dict[str, Any]) -> int:
+        hit = next((lv for lv in d["levels"] if lv["level"] == d["card_level"]), None)
+        return int((hit or d)["median_tc"] or 0)
+
+    out.sort(key=lambda d: (not d["on_watchlist"], tier_rank.get(d["tier"], 99), -band_pay(d)))
     # The Board's comp tile rows: one per ladder — the applicant's band level (the highest level
     # the band words match, else the highest level at or under the anchor's next step, else the
     # median) and its distance to the anchor.
@@ -434,7 +460,19 @@ def ladders_contract(
             }
         except (OSError, ValueError):
             report = None
+    # The tab footer's attribution follows the DATA: the levels.fyi line on the real corpus, the
+    # fiction line under a demo pack (a sample-pack ladder must never be footed as levels.fyi).
+    attribution = " · ".join(
+        dict.fromkeys(str(d.get("attribution") or "") for d in out if d.get("attribution"))
+    ) or ATTRIBUTION
+    target = overlay_get("career", "comp_anchor", "target_liquid")
+    pay = build_pay(
+        [d for d in out if d["family"] == DEFAULT_FAMILY], elsewhere, band_words=band_words, anchor=anchor,
+        target=int(target) if isinstance(target, int | float) and target > 0 else None,
+        attribution=attribution,
+    )
     return {
+        "pay": pay.model_dump(),
         "ladders": out,
         "tiles": tiles,
         "report": report,
@@ -443,12 +481,7 @@ def ladders_contract(
         "band_words": band_words,
         "count": len(out),
         "stale": sum(1 for d in out if d["stale"]),
-        # The tab footer's attribution follows the DATA: the levels.fyi line on the real corpus, the
-        # fiction line under a demo pack (a sample-pack ladder must never be footed as levels.fyi).
-        "attribution": " · ".join(
-            dict.fromkeys(str(d.get("attribution") or "") for d in out if d.get("attribution"))
-        )
-        or ATTRIBUTION,
+        "attribution": attribution,
     }
 
 
@@ -466,10 +499,14 @@ def benchmark_note(role_hunt: Path, company: str) -> str | None:
         anchor: int | None = anchor_tc()
     except ProviderError:
         anchor = None
-    parts = [f"median TC {fmt_money(lad.median_tc)}"]
+    if lad.median_tc:
+        parts = [f"median TC {fmt_money(lad.median_tc)}"]
+    else:  # the current source has no company-wide median: the span of its levels instead
+        meds = [lv.median_tc for lv in lad.levels]
+        parts = [f"level medians {fmt_money(min(meds))} to {fmt_money(max(meds))}"] if meds else []
     for lv in lad.levels:
-        title = (lv.title or "").lower()
-        if "staff" in title or "principal" in title or "staff" in lv.level.lower():
+        if any(names_band(name, band) for name, band in
+               ((lv.title, "staff"), (lv.title, "principal"), (lv.level, "staff"))):
             vs = f" ({(lv.median_tc / anchor - 1) * 100:+.0f}% vs anchor)" if anchor else ""
             parts.append(f"{lv.level} {fmt_money(lv.median_tc)}{vs}")
     parts.append(f"fetched {lad.fetched_at[:10]} · {lad.attribution}")
@@ -526,6 +563,13 @@ def survey_band_labels(role_hunt: Path) -> dict[str, dict[str, str]]:
     return out
 
 
+def names_band(name: str | None, band: str) -> bool:
+    """Whether a level's name claims the band. "Member of Technical Staff" is a job family's name for
+    every engineer at some companies, not the staff level."""
+    text = re.sub(r"\btechnical staff\b", "", (name or "").lower())
+    return re.search(rf"\b{re.escape(band)}\b", text) is not None
+
+
 def _yoe_low(yoe: str | None) -> int | None:
     if not yoe:
         return None
@@ -563,8 +607,7 @@ def band_rows(
             basis = "mapped"
         if idx is None:
             for i, lv in enumerate(levels):
-                t = (lv.get("title") or "").lower()
-                if band in t and i not in used:
+                if names_band(lv.get("title"), band) and i not in used:
                     idx, basis = i, "title"
                     break
         if idx is None and survey and survey.get(band) and (i2 := find_code(survey[band])) is not None:
@@ -574,7 +617,7 @@ def band_rows(
             # ladders name their levels instead of coding them; the lowest rung naming the band wins
             # (so "Staff" before "Senior Staff")
             for i, code in enumerate(lower):
-                if re.search(rf"\b{band}\b", code) and i not in used:
+                if names_band(code, band) and i not in used:
                     idx, basis = i, "level name"
                     break
         if idx is None:

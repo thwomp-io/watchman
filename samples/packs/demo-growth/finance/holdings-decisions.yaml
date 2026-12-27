@@ -1,0 +1,56 @@
+# FICTIONAL sample decisions: an invented reader's words about invented holdings. Not advice.
+# The Holdings tab reads this file; the format is at the top of harness/finance/holdings_view.py.
+as_of: "2026-08-18"
+since: "2026-03-02"
+drawdown_limit_pct: 55
+basis_on_since: {QQQ: 52300.0, NVDA: 12100.0, AMZN: 13720.0, SMH: 0, CRWD: 69950.0}
+positions:
+- symbol: QQQ
+  decision: build
+  name: "Nasdaq 100"
+  job: "The growth core"
+  quote: "Boring is fine for the big one"
+  quote_date: "2026-08-18"
+  source: finance/plans/2026-08-crwd-vest-cycle-plan.md
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: NVDA
+  decision: hold
+  name: "Nvidia"
+  job: "AI chips"
+  quote: "I can sit through a bad year here"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: "Data center sales fall two quarters running"
+  decided: "2026-08-18"
+- symbol: AMZN
+  decision: hold
+  name: "Amazon"
+  job: "Cloud and retail"
+  quote: "Would buy more on a real dip"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: SMH
+  decision: decide
+  name: "Chip fund"
+  job: "Broad chips, overlaps Nvidia"
+  revisit_if: null
+  decided: null
+- symbol: CRWD
+  decision: leaving
+  name: "CrowdStrike"
+  job: "Employer stock, vests every quarter"
+  quote: "My paycheck already depends on them"
+  quote_date: "2026-08-18"
+  source: finance/plans/2026-08-crwd-vest-cycle-plan.md
+  revisit_if: "Each vest"
+  decided: "2026-08-18"
+moves:
+- {from: [CRWD], to: [QQQ], usd: 14000, state: ticket, ref: finance/execution/2026-06-17-crwd-rsu.md}
+checks:
+- {date: "2026-08-26", confirmed: false, label: "Nvidia report", symbols: [NVDA]}
+- {date: "2026-09-01", confirmed: false, label: "CrowdStrike report", symbols: [CRWD]}
+- {date: "2026-10-01", confirmed: true, label: "Quarterly review", symbols: []}
+- {date: "2026-10-29", confirmed: false, label: "Amazon report", symbols: [AMZN]}

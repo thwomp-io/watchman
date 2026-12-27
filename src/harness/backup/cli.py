@@ -6,9 +6,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import typer
-from rich.console import Console
 
 from harness._cli import ReportingGroup
+from harness.console_out import VerbConsole
 
 if TYPE_CHECKING:
     from harness.backup.service import BackupConfig
@@ -18,7 +18,7 @@ app = typer.Typer(
     no_args_is_help=True,
     help="age-encrypted offsite snapshots of the corpus + service state",
 )
-console = Console()
+console = VerbConsole()
 
 
 def _cfg() -> BackupConfig:

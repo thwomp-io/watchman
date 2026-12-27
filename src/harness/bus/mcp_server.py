@@ -1,4 +1,4 @@
-"""MCP server adapter (FastMCP) for the bus — thin over BusService. Tools pre-namespaced `bus_*`
+"""MCP server adapter (MCPServer) for the bus — thin over BusService. Tools pre-namespaced `bus_*`
 (the root mount's prefix guard leaves them as-is). Read+publish+ack; delivery markers stay
 transport-side (docs/BUS.md)."""
 
@@ -6,12 +6,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from harness.bus.models import EventDraft, Severity
 from harness.bus.service import BusService
 
-mcp = FastMCP("harness-bus")
+mcp = MCPServer("harness-bus")
 
 
 @mcp.tool()

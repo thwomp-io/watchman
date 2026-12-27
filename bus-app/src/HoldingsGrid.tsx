@@ -13,7 +13,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import DocPopup from "./DocPopup";
-import type { HorizonRow } from "./ProjectionTiles";
+import { RulingChip, RulingLine, type HorizonRow, type Ruling } from "./ProjectionTiles";
 
 export interface Holding {
   symbol: string;
@@ -39,6 +39,7 @@ export interface Holding {
   fwd_multiple_now?: number | null;
   stale?: boolean;
   screen_note?: string | null;
+  ruling?: Ruling | null;
   eps_basis?: string;
   as_of?: string;
   provenance?: string;
@@ -93,6 +94,7 @@ function AppraisalTip({ h, pos }: { h: Holding; pos: TipPos }) {
         <span className="item-tip-slot">{h.weight_pct.toFixed(1)}% of book</span>
       </div>
       {h.screen_note && <div className="item-tip-screen">⊘ {h.screen_note}</div>}
+      <RulingLine ruling={h.ruling} />
       <div className="item-tip-stat">
         {usd(h.value)}
         {h.unrealized_gl_pct != null && (
@@ -204,6 +206,7 @@ export default function HoldingsGrid({ data }: { data: HoldingsData }) {
               {h.entry_edge != null && (
                 <span className={h.entry_edge >= 0 ? "pos" : "neg"}> ({lvl(h.entry_edge)})</span>
               )}
+              <RulingChip ruling={h.ruling} />
               {h.stale && <em className="stale-chip">stale</em>}
             </div>
           ) : (

@@ -5,7 +5,7 @@ import { fmtLevel, indexRows, sessionText, TickerStrip, type RailRow } from "./T
 const row = (o: Partial<RailRow>): RailRow => ({
   symbol: "X", name: "X", price: 1, change: 0, change_pct: 0, market_state: "", market_time: 1790834992,
   contract: null, contract_month: null, roll_day: false, rolled_from: null, session_date: null,
-  live: false, session_label: "", session_note: "", ...o,
+  live: false, session_label: "", session_note: "", source: "", ...o,
 });
 
 const DATA = {

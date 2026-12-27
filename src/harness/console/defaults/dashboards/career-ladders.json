@@ -1,13 +1,13 @@
 {
   "lane": "career-ladders",
-  "title": "Ladders",
+  "title": "Pay",
   "group": "Career",
   "owner": "default",
   "order": 3,
   "widgets": [
     {
       "id": "ladders-grid",
-      "title": "Ladders — cached comp ladders vs the anchor",
+      "title": "Pay by company",
       "kind": "ladders",
       "source": {
         "type": "command",

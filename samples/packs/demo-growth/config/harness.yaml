@@ -6,10 +6,13 @@ career:
     # anchor this persona negotiates from (FICTIONAL sample value).
     comp_anchor:
       anchor_tc: 380000
+      target_liquid: 560000
       bands: [staff, principal]
 
 finance:
   global_settings:
+    # The Holdings tab's risk figures (FICTIONAL prices): betas are measured against the pack's broad fund.
+    holdings: {market: QQQ}
     # Exposure groups (the Holdings tab): how much of the account sits in a named set of holdings,
     # held directly and again with a stated fraction of each fund counted in. FICTIONAL sample numbers.
     exposure:

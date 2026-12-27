@@ -53,6 +53,7 @@ career:
     # comp you negotiate from (`hn career pool`, `hn career comp --report`).
     comp_anchor:
       anchor_tc: null          # e.g. 300000
+      target_liquid: null      # the liquid pay you are aiming for a year: a line on the Pay tab
       bands: [staff, principal]  # the applicant's band words (site-stated titles / level codes)
     # The comp report's default metro and named `--location` aliases (levels.fyi geo slugs).
     comp:
@@ -60,7 +61,7 @@ career:
       locations: {}            # e.g. {sf: "region/San-Francisco-Bay-Area"}
     # levels.fyi surface knobs (`hn career comp`).
     levels:
-      user_agent: null         # "browser" = the explicit opt-in: a browser UA + identity headers on the .md fetch
+      user_agent: null         # "browser" = the explicit opt-in: a browser UA + identity headers on the pay report's pages
       contact: null            # e.g. a repo URL — sent as X-Harness-Contact with the opt-in
       feed_limit: 40           # `comp --refresh-stale`: ladders fetched per run (the standing feed's cap)
 
@@ -73,6 +74,18 @@ bus:
       paths: null            # globs; null = the harness state dir's *.log. e.g. [~/.local/state/harness/*.log, /opt/homebrew/var/log/*.log]
       cap_mb: 5
       keep: 5
+
+house:
+  global_settings: {}
+    # The House tab (`hn house`): what a home costs, where values are moving, what sold. Off until an
+    # area is set. `hn house refresh` fetches the figures; run it once, then on a daily timer.
+    #   area: {loop: [[-87.70, 41.95], …], note: "your search area"}   # [longitude, latitude] points
+    #   metro: "Chicago, IL"                                          # as Zillow names it
+    #   money: {accounts: [taxable, cash], reserves: [{label: "a floor", amount: 10000}],
+    #           paycheck_week: 1500, living_month: 3000, rent_month: 1500, lumps: [{month: 3, amount: 5000}]}
+    #   costs: {closing_pct: 1.5, tax_pct: 0.9, insurance_month: 250, upkeep_pct: 1, conforming_limit: 832750}
+    #   start: {price: 500000, price_range: [200000, 1500000], down_pct: 20, min_sqft: 1200, min_lot: 1500}
+    #   listings: real-estate/listings.json                           # your listings history, in the corpus
 
 backup:
   global_settings:

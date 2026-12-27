@@ -1,4 +1,4 @@
-"""FastMCP adapter for the career lane (mounted under the root server as `career_*`).
+"""MCP adapter for the career lane (mounted under the root server as `career_*`).
 
 One read-only tool for v1: `openings` — the agent-native twin of `hn career openings`. Returns the
 markdown report (the same renderer as `--write`), so the agent can reason over titles/comp inline.
@@ -6,13 +6,13 @@ markdown report (the same renderer as `--write`), so the agent can reason over t
 
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from harness import clock
 from harness.career.config import get_settings, role_hunt_root
 from harness.career.service import CareerService
 
-mcp = FastMCP("harness-career")
+mcp = MCPServer("harness-career")
 
 
 @mcp.tool()
@@ -38,9 +38,9 @@ def openings(company: str | None = None, grep: str | None = None, unfiltered: bo
 @mcp.tool()
 def comp(company: str, family: str = "software-engineer", location: str = "united-states",
          refresh: bool = False) -> str:
-    """A company's engineering pay ladder from levels.fyi (keyless markdown route, geo-pinned,
-    cached in role-hunt/comp/ for a week) as the Comp markdown block — level → median TC, YOE,
-    the median base/stock/bonus mix, with the required attribution line. Read-only."""
+    """A company's engineering pay ladder from levels.fyi (its free agent server, one place at a
+    time, cached in role-hunt/comp/ for a week) as the Comp markdown block — level → median TC, the
+    10th–90th range, average base/stock/bonus, with the attribution line. Read-only."""
     from harness.career.comp import get_ladder, ladder_markdown
 
     ladder, _ = get_ladder(

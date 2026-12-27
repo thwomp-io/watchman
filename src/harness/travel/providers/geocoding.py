@@ -20,10 +20,13 @@ from typing import Any
 import httpx
 
 from harness._http import get_with_retry
+from harness.cache import ResponseCache
+from harness.paths import cache_file
 from harness.travel.models import GeoLocation
 from harness.travel.providers.base import ProviderError
 
 _GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+_TTL_S = 180 * 86400  # places do not move; this only bounds a correction at the source
 
 # Country/territory name → ISO-3166 alpha-2, for qualifier matching where Open-Meteo returns a null
 # `country` field (most territories) or the user uses an abbreviation. Full country *names* that ARE
@@ -47,15 +50,17 @@ def _search(
 ) -> list[dict[str, Any]]:
     """Raw Open-Meteo name search → list of result dicts (may be empty)."""
     params: dict[str, str | int] = {"name": query, "count": count, "language": "en", "format": "json"}
+
+    def ask(_: dict[str, Any]) -> dict[str, Any]:
+        resp = get_with_retry(_GEOCODE_URL, params=params, client=client, timeout=timeout)
+        return {"results": resp.json().get("results") or []}
+
     try:
-        resp = get_with_retry(
-            _GEOCODE_URL, params=params,
-            client=client, timeout=timeout,
-        )
-        results = resp.json().get("results") or []
+        raw, _ = ResponseCache(cache_file("geocode"), _TTL_S).fetch(
+            params, ask, keep=lambda r: bool(r["results"]))  # an empty answer is asked again
     except (httpx.HTTPError, ValueError) as e:
         raise ProviderError(f"geocode failed for {query!r}: {e}") from e
-    return list(results)
+    return list(raw["results"])
 
 
 def _candidate_splits(query: str) -> Iterator[tuple[str, str]]:

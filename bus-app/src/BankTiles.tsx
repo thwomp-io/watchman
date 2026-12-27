@@ -80,7 +80,7 @@ export function visibleItems(
 const imgCache = new Map<string, string>();
 const inflight = new Map<string, Promise<string>>();
 
-function loadImage(path: string): Promise<string> {
+export function loadImage(path: string): Promise<string> {
   const hit = imgCache.get(path);
   if (hit) return Promise.resolve(hit);
   let p = inflight.get(path);

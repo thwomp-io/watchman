@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import timedelta
 
 import typer
-from rich.console import Console
 
 from harness._cli import ReportingGroup
+from harness.console_out import VerbConsole
 from harness.errors import HarnessError
 from harness.jobs import Job, unattended
 
@@ -18,7 +18,7 @@ app = typer.Typer(
     help="Availability and latency of the HTTP services this install runs: probe them on a timer, "
     "then read the percentages and percentiles.",
 )
-console = Console()
+console = VerbConsole()
 
 
 def _say(text: str) -> None:

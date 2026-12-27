@@ -15,8 +15,12 @@ from typing import Any
 
 import yaml
 
+# libyaml's parser under the same Python resolver and constructor: the same documents about eight
+# times faster. A PyYAML built without it falls back to the Python parser.
+_Base: Any = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
-class _StrictBoolLoader(yaml.SafeLoader):
+
+class _StrictBoolLoader(_Base):  # type: ignore[misc]
     """SafeLoader with the YAML 1.2 boolean set."""
 
 

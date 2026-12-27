@@ -28,6 +28,7 @@ GROUPS: dict[str, str] = {
     "travel": "harness.travel.cli:app",
     "finance": "harness.finance.cli:app",
     "career": "harness.career.cli:app",
+    "house": "harness.house.cli:app",
     "bus": "harness.bus.cli:app",  # the event bus and its HTTP server
     "backup": "harness.backup.cli:app",
     "packs": "harness.packs:packs_app",  # the bundled sample packs

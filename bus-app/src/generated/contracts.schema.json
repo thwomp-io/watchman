@@ -1,5 +1,40 @@
 {
   "$defs": {
+    "Appraisal": {
+      "description": "The entry appraisal against the projections bank, shown behind a click.",
+      "properties": {
+        "as_of": {
+          "default": "",
+          "type": "string"
+        },
+        "entry_edge": {
+          "type": "integer"
+        },
+        "entry_item_level": {
+          "type": "integer"
+        },
+        "item_level": {
+          "type": "integer"
+        },
+        "provenance": {
+          "default": "",
+          "type": "string"
+        },
+        "rarity": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "as_of",
+        "entry_edge",
+        "entry_item_level",
+        "item_level",
+        "provenance",
+        "rarity"
+      ],
+      "title": "Appraisal",
+      "type": "object"
+    },
     "AvailabilityGroup": {
       "properties": {
         "color": {
@@ -447,6 +482,184 @@
       "title": "BarsReport",
       "type": "object"
     },
+    "BoardCompany": {
+      "properties": {
+        "capped": {
+          "type": "boolean"
+        },
+        "closed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "company": {
+          "type": "string"
+        },
+        "doc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kept_from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "openings": {
+          "items": {
+            "$ref": "#/$defs/BoardOpening"
+          },
+          "type": "array"
+        },
+        "pay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoardPay"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "screen_flag": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "capped",
+        "closed",
+        "company",
+        "doc",
+        "kept_from",
+        "openings",
+        "pay",
+        "screen_flag",
+        "slug"
+      ],
+      "title": "BoardCompany",
+      "type": "object"
+    },
+    "BoardGroup": {
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "one": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "one"
+      ],
+      "title": "BoardGroup",
+      "type": "object"
+    },
+    "BoardOpening": {
+      "properties": {
+        "days_old": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "group": {
+          "type": "string"
+        },
+        "new": {
+          "type": "boolean"
+        },
+        "place": {
+          "type": "string"
+        },
+        "place_class": {
+          "type": "string"
+        },
+        "posted": {
+          "type": "string"
+        },
+        "staff_up": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "days_old",
+        "group",
+        "new",
+        "place",
+        "place_class",
+        "posted",
+        "staff_up",
+        "title",
+        "url"
+      ],
+      "title": "BoardOpening",
+      "type": "object"
+    },
+    "BoardPay": {
+      "properties": {
+        "cash": {
+          "type": "integer"
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "level": {
+          "type": "string"
+        },
+        "liquid": {
+          "type": "integer"
+        },
+        "listed": {
+          "type": "boolean"
+        },
+        "stock": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cash",
+        "confirmed",
+        "level",
+        "liquid",
+        "listed",
+        "stock"
+      ],
+      "title": "BoardPay",
+      "type": "object"
+    },
     "CalendarCard": {
       "description": "One Planning \"on the calendar\" card: a live (or parked) trip or visit at a glance.",
       "properties": {
@@ -651,6 +864,33 @@
       "title": "CheapestFare",
       "type": "object"
     },
+    "CheckView": {
+      "properties": {
+        "confirmed": {
+          "type": "boolean"
+        },
+        "date": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "symbols": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "confirmed",
+        "date",
+        "label",
+        "symbols"
+      ],
+      "title": "CheckView",
+      "type": "object"
+    },
     "CompEstimate": {
       "description": "The role's likely level on its company's levels.fyi ladder and that rung's median TC, with the\nneighboring rungs' medians as the low/high edges (levels.fyi publishes medians per level, not\npercentiles). `basis` says how the rung was chosen; `note` names any fallback.",
       "properties": {
@@ -749,6 +989,65 @@
         "note"
       ],
       "title": "CompEstimate",
+      "type": "object"
+    },
+    "Controls": {
+      "properties": {
+        "closing_pct": {
+          "type": "number"
+        },
+        "conforming_limit": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "down_pct": {
+          "type": "number"
+        },
+        "insurance_month": {
+          "type": "number"
+        },
+        "min_lot": {
+          "type": "integer"
+        },
+        "min_sqft": {
+          "type": "integer"
+        },
+        "price": {
+          "type": "number"
+        },
+        "price_high": {
+          "type": "number"
+        },
+        "price_low": {
+          "type": "number"
+        },
+        "tax_pct": {
+          "type": "number"
+        },
+        "upkeep_pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "closing_pct",
+        "conforming_limit",
+        "down_pct",
+        "insurance_month",
+        "min_lot",
+        "min_sqft",
+        "price",
+        "price_high",
+        "price_low",
+        "tax_pct",
+        "upkeep_pct"
+      ],
+      "title": "Controls",
       "type": "object"
     },
     "CorrelationReport": {
@@ -1598,6 +1897,48 @@
       "title": "DivergenceDay",
       "type": "object"
     },
+    "Fall": {
+      "description": "What the account's beta says about one large market fall: a straight line, not a forecast.",
+      "properties": {
+        "account_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "limit_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "market": {
+          "default": "S&P 500",
+          "type": "string"
+        },
+        "market_pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "account_pct",
+        "limit_pct",
+        "market",
+        "market_pct"
+      ],
+      "title": "Fall",
+      "type": "object"
+    },
     "FareCell": {
       "properties": {
         "age_days": {
@@ -2110,6 +2451,10 @@
           "default": "",
           "type": "string"
         },
+        "source": {
+          "default": "",
+          "type": "string"
+        },
         "symbol": {
           "type": "string"
         }
@@ -2129,9 +2474,577 @@
         "session_date",
         "session_label",
         "session_note",
+        "source",
         "symbol"
       ],
       "title": "GlobalQuote",
+      "type": "object"
+    },
+    "HeldPosition": {
+      "properties": {
+        "added": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "appraisal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Appraisal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "appraisal_missing": {
+          "default": "",
+          "type": "string"
+        },
+        "avg_cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "beta": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "day_estimated": {
+          "default": false,
+          "type": "boolean"
+        },
+        "day_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "discussed": {
+          "default": false,
+          "type": "boolean"
+        },
+        "gain_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "job": {
+          "default": "",
+          "type": "string"
+        },
+        "lane": {
+          "enum": [
+            "build",
+            "hold",
+            "decide",
+            "leaving"
+          ],
+          "type": "string"
+        },
+        "money_pct": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "quote_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "revisit_if": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "revisit_words": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "risk_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "shares": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stand_in": {
+          "default": "",
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "what_changed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "added",
+        "appraisal",
+        "appraisal_missing",
+        "avg_cost",
+        "beta",
+        "day_estimated",
+        "day_pct",
+        "discussed",
+        "gain_pct",
+        "job",
+        "lane",
+        "money_pct",
+        "name",
+        "quote",
+        "quote_date",
+        "revisit_if",
+        "revisit_words",
+        "risk_pct",
+        "shares",
+        "source",
+        "stand_in",
+        "symbol",
+        "value",
+        "what_changed"
+      ],
+      "title": "HeldPosition",
+      "type": "object"
+    },
+    "HoldingsView": {
+      "description": "`hn finance holdings-view --json`.",
+      "properties": {
+        "account": {
+          "default": "",
+          "type": "string"
+        },
+        "account_value": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "added_note": {
+          "default": "",
+          "type": "string"
+        },
+        "cash": {
+          "default": 0.0,
+          "type": "number"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/CheckView"
+          },
+          "type": "array"
+        },
+        "day_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "day_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "decisions_as_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fall": {
+          "$ref": "#/$defs/Fall"
+        },
+        "lanes": {
+          "items": {
+            "$ref": "#/$defs/LaneTotal"
+          },
+          "type": "array"
+        },
+        "moves": {
+          "items": {
+            "$ref": "#/$defs/MoveView"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "positions": {
+          "items": {
+            "$ref": "#/$defs/HeldPosition"
+          },
+          "type": "array"
+        },
+        "price_basis": {
+          "default": "",
+          "type": "string"
+        },
+        "risk_error": {
+          "default": "",
+          "type": "string"
+        },
+        "risk_from": {
+          "default": "",
+          "type": "string"
+        },
+        "risk_to": {
+          "default": "",
+          "type": "string"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "today": {
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "account",
+        "account_value",
+        "added_note",
+        "cash",
+        "checks",
+        "day_pct",
+        "day_usd",
+        "decisions_as_of",
+        "fall",
+        "lanes",
+        "moves",
+        "notes",
+        "positions",
+        "price_basis",
+        "risk_error",
+        "risk_from",
+        "risk_to",
+        "since",
+        "today",
+        "warnings"
+      ],
+      "title": "HoldingsView",
+      "type": "object"
+    },
+    "HouseView": {
+      "properties": {
+        "as_of": {
+          "default": "",
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "controls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Controls"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hint": {
+          "default": "",
+          "type": "string"
+        },
+        "listings": {
+          "items": {
+            "$ref": "#/$defs/ListingRow"
+          },
+          "type": "array"
+        },
+        "listings_status": {
+          "$ref": "#/$defs/Status",
+          "default": {
+            "error": "",
+            "fetched": "",
+            "ok": false
+          }
+        },
+        "loop": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "loop_note": {
+          "default": "",
+          "type": "string"
+        },
+        "market": {
+          "items": {
+            "$ref": "#/$defs/Reading"
+          },
+          "type": "array"
+        },
+        "metro": {
+          "default": "",
+          "type": "string"
+        },
+        "money": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "money_status": {
+          "$ref": "#/$defs/Status",
+          "default": {
+            "error": "",
+            "fetched": "",
+            "ok": false
+          }
+        },
+        "payments": {
+          "items": {
+            "$ref": "#/$defs/Payment"
+          },
+          "type": "array"
+        },
+        "rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rate_date": {
+          "default": "",
+          "type": "string"
+        },
+        "rate_status": {
+          "$ref": "#/$defs/Status",
+          "default": {
+            "error": "",
+            "fetched": "",
+            "ok": false
+          }
+        },
+        "reason": {
+          "default": "",
+          "type": "string"
+        },
+        "sale_columns": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sales": {
+          "items": {
+            "items": {},
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "sales_counties": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sales_since": {
+          "default": "",
+          "type": "string"
+        },
+        "sales_status": {
+          "$ref": "#/$defs/Status",
+          "default": {
+            "error": "",
+            "fetched": "",
+            "ok": false
+          }
+        },
+        "values_month": {
+          "default": "",
+          "type": "string"
+        },
+        "values_status": {
+          "$ref": "#/$defs/Status",
+          "default": {
+            "error": "",
+            "fetched": "",
+            "ok": false
+          }
+        },
+        "zips": {
+          "items": {
+            "$ref": "#/$defs/Zip"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "available",
+        "controls",
+        "hint",
+        "listings",
+        "listings_status",
+        "loop",
+        "loop_note",
+        "market",
+        "metro",
+        "money",
+        "money_status",
+        "payments",
+        "rate",
+        "rate_date",
+        "rate_status",
+        "reason",
+        "sale_columns",
+        "sales",
+        "sales_counties",
+        "sales_since",
+        "sales_status",
+        "values_month",
+        "values_status",
+        "zips"
+      ],
+      "title": "HouseView",
       "type": "object"
     },
     "InFlight": {
@@ -2233,6 +3146,201 @@
         "url"
       ],
       "title": "InFlight",
+      "type": "object"
+    },
+    "LaneTotal": {
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "id": {
+          "enum": [
+            "build",
+            "hold",
+            "decide",
+            "leaving"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "pct": {
+          "type": "number"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "id",
+        "label",
+        "pct",
+        "value"
+      ],
+      "title": "LaneTotal",
+      "type": "object"
+    },
+    "ListingRow": {
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "baths": {
+          "type": "number"
+        },
+        "beds": {
+          "type": "integer"
+        },
+        "city": {
+          "type": "string"
+        },
+        "features": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "first_seen": {
+          "type": "string"
+        },
+        "has_sales": {
+          "type": "boolean"
+        },
+        "hoa_month": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_seen": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "lot": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "open_day": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "open_house": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "photo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "price": {
+          "type": "integer"
+        },
+        "prices": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "similar": {
+          "type": "integer"
+        },
+        "similar_median": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sqft": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "was": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "zip": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "baths",
+        "beds",
+        "city",
+        "features",
+        "first_seen",
+        "has_sales",
+        "hoa_month",
+        "last_seen",
+        "link",
+        "lot",
+        "open_day",
+        "open_house",
+        "photo",
+        "price",
+        "prices",
+        "similar",
+        "similar_median",
+        "sqft",
+        "status",
+        "was",
+        "zip"
+      ],
+      "title": "ListingRow",
       "type": "object"
     },
     "LodgingProperty": {
@@ -3044,6 +4152,198 @@
       "title": "Modifier",
       "type": "object"
     },
+    "Money": {
+      "properties": {
+        "ahead": {
+          "items": {
+            "$ref": "#/$defs/MonthAhead"
+          },
+          "type": "array"
+        },
+        "free": {
+          "type": "integer"
+        },
+        "invested": {
+          "type": "integer"
+        },
+        "living_month": {
+          "type": "integer"
+        },
+        "paycheck_month": {
+          "type": "integer"
+        },
+        "price_basis": {
+          "type": "string"
+        },
+        "rent_month": {
+          "type": "integer"
+        },
+        "reserves": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "unrealized_gain": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "usable": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ahead",
+        "free",
+        "invested",
+        "living_month",
+        "paycheck_month",
+        "price_basis",
+        "rent_month",
+        "reserves",
+        "unrealized_gain",
+        "usable"
+      ],
+      "title": "Money",
+      "type": "object"
+    },
+    "MonthAhead": {
+      "properties": {
+        "added": {
+          "type": "integer"
+        },
+        "month": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "added",
+        "month"
+      ],
+      "title": "MonthAhead",
+      "type": "object"
+    },
+    "MoveView": {
+      "properties": {
+        "buys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sells": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "state": {
+          "type": "string"
+        },
+        "usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "buys",
+        "ref",
+        "sells",
+        "state",
+        "usd"
+      ],
+      "title": "MoveView",
+      "type": "object"
+    },
+    "OpeningsBoard": {
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "attribution": {
+          "default": "",
+          "type": "string"
+        },
+        "companies": {
+          "items": {
+            "$ref": "#/$defs/BoardCompany"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/BoardGroup"
+          },
+          "type": "array"
+        },
+        "home": {
+          "type": "string"
+        },
+        "left_out": {
+          "default": 0,
+          "type": "integer"
+        },
+        "pick": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "previous": {
+          "type": "string"
+        },
+        "unread": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "attribution",
+        "companies",
+        "groups",
+        "home",
+        "left_out",
+        "pick",
+        "previous",
+        "unread"
+      ],
+      "title": "OpeningsBoard",
+      "type": "object"
+    },
     "OptionBank": {
       "properties": {
         "doc": {
@@ -3692,6 +4992,294 @@
       "title": "OriginFares",
       "type": "object"
     },
+    "PayCompany": {
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "doc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fetched": {
+          "type": "string"
+        },
+        "on_watchlist": {
+          "type": "boolean"
+        },
+        "parent": {
+          "type": "string"
+        },
+        "places": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/PayLevel"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        "seats": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PaySeat"
+          },
+          "type": "object"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "ticker": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "company",
+        "doc",
+        "fetched",
+        "on_watchlist",
+        "parent",
+        "places",
+        "seats",
+        "slug",
+        "ticker",
+        "url"
+      ],
+      "title": "PayCompany",
+      "type": "object"
+    },
+    "PayLevel": {
+      "properties": {
+        "base": {
+          "type": "integer"
+        },
+        "bonus": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "string"
+        },
+        "liquid": {
+          "type": "integer"
+        },
+        "median": {
+          "type": "integer"
+        },
+        "p10": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p90": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stock": {
+          "type": "integer"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "base",
+        "bonus",
+        "level",
+        "liquid",
+        "median",
+        "p10",
+        "p90",
+        "stock",
+        "title",
+        "total"
+      ],
+      "title": "PayLevel",
+      "type": "object"
+    },
+    "PayOption": {
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "label"
+      ],
+      "title": "PayOption",
+      "type": "object"
+    },
+    "PaySeat": {
+      "properties": {
+        "confirmed": {
+          "type": "boolean"
+        },
+        "level": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmed",
+        "level"
+      ],
+      "title": "PaySeat",
+      "type": "object"
+    },
+    "PayTotal": {
+      "description": "A company with a median on file but no split between cash and stock.",
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "fetched": {
+          "type": "string"
+        },
+        "median": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "company",
+        "fetched",
+        "median"
+      ],
+      "title": "PayTotal",
+      "type": "object"
+    },
+    "PayView": {
+      "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "attribution": {
+          "default": "",
+          "type": "string"
+        },
+        "companies": {
+          "items": {
+            "$ref": "#/$defs/PayCompany"
+          },
+          "type": "array"
+        },
+        "default_seat": {
+          "default": "",
+          "type": "string"
+        },
+        "no_level_data": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "places": {
+          "items": {
+            "$ref": "#/$defs/PayOption"
+          },
+          "type": "array"
+        },
+        "seats": {
+          "items": {
+            "$ref": "#/$defs/PayOption"
+          },
+          "type": "array"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "totals_only": {
+          "items": {
+            "$ref": "#/$defs/PayTotal"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "anchor",
+        "attribution",
+        "companies",
+        "default_seat",
+        "no_level_data",
+        "places",
+        "seats",
+        "target",
+        "totals_only"
+      ],
+      "title": "PayView",
+      "type": "object"
+    },
+    "Payment": {
+      "description": "The loan payment on the area's typical home in one month, 20% down at that month's rate.",
+      "properties": {
+        "month": {
+          "type": "string"
+        },
+        "payment": {
+          "type": "integer"
+        },
+        "rate": {
+          "type": "number"
+        },
+        "value": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "month",
+        "payment",
+        "rate",
+        "value"
+      ],
+      "title": "Payment",
+      "type": "object"
+    },
     "PlaceConditions": {
       "properties": {
         "air": {
@@ -4238,6 +5826,47 @@
         "updated_at"
       ],
       "title": "PocketStatus",
+      "type": "object"
+    },
+    "Reading": {
+      "properties": {
+        "format": {
+          "type": "string"
+        },
+        "from_zero": {
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "months": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "format",
+        "from_zero",
+        "key",
+        "label",
+        "months"
+      ],
+      "title": "Reading",
       "type": "object"
     },
     "RoleCompany": {
@@ -4793,6 +6422,28 @@
       "title": "SeasonalRow",
       "type": "object"
     },
+    "Status": {
+      "properties": {
+        "error": {
+          "default": "",
+          "type": "string"
+        },
+        "fetched": {
+          "default": "",
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "error",
+        "fetched",
+        "ok"
+      ],
+      "title": "Status",
+      "type": "object"
+    },
     "SupportLevel": {
       "description": "A clustered swing-low level (see `harness.finance.levels`) \u2014 an observation of past\nprice behavior, never a prediction.",
       "properties": {
@@ -5234,6 +6885,50 @@
       ],
       "title": "VisitSchedule",
       "type": "object"
+    },
+    "Zip": {
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "county": {
+          "type": "string"
+        },
+        "geometry": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "has_sales": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": "integer"
+        },
+        "year_change": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "zip": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "city",
+        "county",
+        "geometry",
+        "has_sales",
+        "value",
+        "year_change",
+        "zip"
+      ],
+      "title": "Zip",
+      "type": "object"
     }
   },
   "properties": {
@@ -5267,11 +6962,23 @@
     "GlobalQuote": {
       "$ref": "#/$defs/GlobalQuote"
     },
+    "HoldingsView": {
+      "$ref": "#/$defs/HoldingsView"
+    },
+    "HouseView": {
+      "$ref": "#/$defs/HouseView"
+    },
     "MarketOverview": {
       "$ref": "#/$defs/MarketOverview"
     },
+    "OpeningsBoard": {
+      "$ref": "#/$defs/OpeningsBoard"
+    },
     "OptionBank": {
       "$ref": "#/$defs/OptionBank"
+    },
+    "PayView": {
+      "$ref": "#/$defs/PayView"
     },
     "PlanningCalendar": {
       "$ref": "#/$defs/PlanningCalendar"

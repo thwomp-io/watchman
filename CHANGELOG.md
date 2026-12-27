@@ -5,6 +5,59 @@ All notable changes to Watchman, following [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-27
+
+A tab for a home search, three rebuilt tabs (Holdings, Openings, Pay), and a console that loads several times
+faster.
+
+### Added
+- **The House tab and its lane, `hn house`**: for an area you draw, what a price costs in cash and a month, home
+  values by zip on a map, the metro's market, a year of recorded sales, and the payment on the typical home
+  since 2012. Price, down payment and rate sliders move every panel. The homes in a saved listing alert appear as
+  photo cards beside sales like them. Values, rates and zip shapes work anywhere in the United States, from Zillow,
+  Freddie Mac and the Census Bureau; recorded sales come from a module per county, and one ships today.
+  `hn house refresh` is the only command that downloads. Off until `house.global_settings` names an area; the
+  sample persona shows an invented town.
+- **Pay**, in place of Ladders: companies at one level on one scale, split into cash, stock you can sell and
+  private stock, with the 10th to 90th percentile under each bar. A level no source names is listed apart as a
+  guess. `career.comp_anchor.target_liquid` draws the figure you are aiming for.
+- `hn finance risk`: each holding's share of the account's money against its share of the past year's swings, and
+  the account's beta. A fund is measured through stand-ins you name.
+- `hn career levels-login`: a free levels.fyi sign-in through the browser, for companies its open server does not
+  answer about.
+- Projections entries can carry your ruling on a name (declined, no new money, waiting) and a sector to group by:
+  `hn finance bank rule` and `bank sector`.
+- `hn finance global` reads the Taiwan index from the Taiwan Stock Exchange, with the chart feed as a second source.
+
+### Changed
+- **Holdings** is built around decisions: each position as build, hold, to decide or leaving, with your own words,
+  what would reopen it, planned moves and dates to check. It reads a file you keep,
+  `finance/reference/holdings-decisions.yaml`.
+- **Openings** is one row per company, a square per opening under its kind of work, beside what the Staff level
+  pays, with the best match at each company in a reading list.
+- **Speed.** Measured on one machine, every command of a tab at once: Global 13 seconds to 2, Core 6 to 2, travel
+  Planning 31 to 1 after the day's first read. The global board asks for 20 symbols a request, so a full read is 11
+  requests where it was 60; requests to one host share a connection; settings are parsed once per command. Event
+  searches are kept for a day, so a new listing can take a day to appear.
+- `hn career openings` reads its boards side by side and each Workday board once: a watchlist that took seven minutes
+  takes about 15 seconds. A board that fails keeps its last good openings, marked with their date.
+- Pay by level comes from levels.fyi's free agent server; the pages it was read from now refuse tools.
+- The MCP server runs on version 2 of the MCP SDK. Its tools are the same.
+- Dependencies updated, including zbus 6.9 for RUSTSEC-2026-0724 on Linux.
+
+### Upgrading
+Dashboard files you already have are never rewritten. To get a rebuilt tab, delete its file and restart, or edit it:
+- `finance-holdings`: the widget's `kind` is `holdingsview` and its command `hn finance holdings-view --json`.
+- `career` (Openings): add `--board` to its `roles` command.
+
+### Fixed
+- Going from one dashboard with a saved panel layout to another stacked the panels at the left edge.
+- An index just after its close was labeled with the day's close while the feed still showed a mid-session value. It
+  reads `close pending` until the close is in.
+- The Projections tiles and the Defensive view could price the same name differently after hours.
+- A hybrid job posting is no longer counted as remote, and a posting lists every place it is offered.
+- The beads board kept a different order for tied items on every read.
+
 ## [0.21.0] - 2026-12-21
 
 A security pass over the served console and the pocket agent, and a Defensive view that leads with each

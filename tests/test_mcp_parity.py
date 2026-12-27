@@ -56,7 +56,7 @@ DIFFERENCES: dict[str, dict[str, str]] = {
              "limit": "write", "notify": "write", "pool": "write", "refresh_stale": "write",
              "report": "gap", "source": "render", "state": "gap", "title": "gap"},
     "pool": {"from_survey": "write", "single": "write", "write": "write"},
-    "roles": {"limit": "render"},
+    "roles": {"board": "render", "limit": "render"},
     "campaign": {"mail_limit": "render"},
     "places_search": {"refresh": "renamed", "yes": "renamed", "spend": "renamed"},
     "places_show": {"yes": "renamed", "spend": "renamed"},
@@ -108,7 +108,7 @@ def _survey() -> Survey:
             if name not in commands:
                 orphans.add(tool.name)
                 continue
-            theirs = set((tool.inputSchema.get("properties") or {}).keys())
+            theirs = set((tool.input_schema.get("properties") or {}).keys())
             ours = commands[name] - OUTPUT_ONLY
             if ours ^ theirs:
                 differ[tool.name] = ours ^ theirs

@@ -11,6 +11,7 @@ corpus root (env-overridable `TRACKER_PATH`, else `~/projects/corpus`).
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 
 from pydantic import Field, field_validator
@@ -111,14 +112,30 @@ def overlay_path(settings: BaseToolkitSettings | None = None) -> Path:
 
 def user_overlay(settings: BaseToolkitSettings | None = None) -> dict[str, object]:
     """The parsed overlay (whole document). {} on missing/unparseable — never raises."""
+    return copy.deepcopy(_parsed_overlay(overlay_path(settings)))
+
+
+# path → ((mtime, size), the document). One verb asks for dozens of settings; the file is parsed
+# again only when it changes, so a running console still picks up an edit.
+_overlays: dict[Path, tuple[tuple[int, int], dict[str, object]]] = {}
+
+
+def _parsed_overlay(path: Path) -> dict[str, object]:
+    """The overlay as parsed, shared between callers: copy whatever is handed out."""
     import yaml
 
-    path = overlay_path(settings)
     try:
+        stat = path.stat()
+        stamp = (stat.st_mtime_ns, stat.st_size)
+        kept = _overlays.get(path)
+        if kept is not None and kept[0] == stamp:
+            return kept[1]
         loaded = load_yaml(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return {}
-    return loaded if isinstance(loaded, dict) else {}
+    document: dict[str, object] = loaded if isinstance(loaded, dict) else {}
+    _overlays[path] = (stamp, document)
+    return document
 
 
 def overlay_get(lane: str, *keys: str, default: object = None,
@@ -126,11 +143,11 @@ def overlay_get(lane: str, *keys: str, default: object = None,
     """Walk `<lane>.global_settings.<keys…>`; None/missing at any hop → default.
 
     The one accessor lanes use — e.g. `overlay_get("finance", "fund_holdings", "query")`."""
-    node: object = user_overlay(settings).get(lane, {})
+    node: object = _parsed_overlay(overlay_path(settings)).get(lane, {})
     if isinstance(node, dict):
         node = node.get("global_settings", {})
     for k in keys:
         if not isinstance(node, dict):
             return default
         node = node.get(k)
-    return default if node is None else node
+    return default if node is None else copy.deepcopy(node)

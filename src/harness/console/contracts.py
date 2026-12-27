@@ -13,7 +13,10 @@ from typing import Any
 from pydantic import TypeAdapter
 
 from harness.career.campaign import CampaignReport
+from harness.career.openings_board import OpeningsBoard
+from harness.career.pay import PayView
 from harness.career.roles import RolesReport
+from harness.finance.holdings_view import HoldingsView
 from harness.finance.models import (
     BarsReport,
     CorrelationReport,
@@ -23,6 +26,7 @@ from harness.finance.models import (
     MarketOverview,
 )
 from harness.finance.providers.global_provider import GlobalQuote
+from harness.house.view import HouseView
 from harness.pocket.models import PocketSnapshot
 from harness.travel.bank import PlanningCalendar, TripBanks, VisitBank
 from harness.travel.destinations import DestinationDossier, DestinationIndex, FareMatrix
@@ -38,6 +42,7 @@ CONTRACTS: dict[str, Any] = {
     "CorrelationReport": CorrelationReport,  # `hn finance correlate --json` — the heatmap
     "MarketOverview": MarketOverview,  # `hn finance market --json --trend N` — the index cards
     "DayGL": DayGL,  # `hn finance daygl --json` — the day board
+    "HoldingsView": HoldingsView,  # `hn finance holdings-view --json` — the Holdings tab
     "VisitBank": VisitBank,  # `hn travel bank --json` — the Visits tab tiles
     "VisitSchedule": VisitSchedule,  # `hn travel schedule --json` — the timeline
     "TripBanks": TripBanks,  # `hn travel banks --json` — the Visits/Trips picker
@@ -47,8 +52,11 @@ CONTRACTS: dict[str, Any] = {
     "OptionBank": OptionBank,  # `hn travel options --json` — a trip's option tiles
     "FareMatrix": FareMatrix,  # `hn travel fares --json` — Planning's fare matrix
     "PlanningCalendar": PlanningCalendar,  # `hn travel upcoming --json` — Planning's calendar cards
-    "RolesReport": RolesReport,  # `hn career roles --json` — the Openings tab
+    "RolesReport": RolesReport,  # `hn career roles --json` — the role items
+    "OpeningsBoard": OpeningsBoard,  # `hn career roles --board --json` — the Openings tab
     "CampaignReport": CampaignReport,  # `hn career campaign --json` — the Campaign tab
+    "PayView": PayView,  # `hn career comp --all --json` → `pay` — the Pay tab
+    "HouseView": HouseView,  # `hn house view --json` — the House tab
     "PocketSnapshot": PocketSnapshot,  # the door's `pocket_state` — the Chat tab
 }
 

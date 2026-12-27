@@ -3,21 +3,24 @@
 `hn career comp --refresh-stale [--limit N] [--pool] [--dry-run] [--notify]`. The Ladders tab only
 holds what `hn career comp <company>` has fetched; without this verb that is a manual fetch. This makes it
 a standing feed with a hard per-run cap, so the cache grows and stays fresh on its own while
-levels.fyi is never burst. The cap's default is 40, sized from a clean paced run at the provider's
-2s pacing; pacing + stop-on-throttle are the real guards, the cap is the ceiling.
+levels.fyi is never burst. The cap's default is 40, sized from a clean paced run;
+pacing + stop-on-throttle are the real guards, the cap is the ceiling.
 
 The plan, in order (the first `limit` are this run's; the rest wait for the next):
   1. STALE   — cached ladders past the TTL for the feed's `{family}/{location}` key, oldest first.
   2. WATCHLIST — watchlist companies with no ladder for that key, in watchlist order (the curated
      top-down list IS the priority); a name the slug index cannot resolve exactly is SKIPPED with
      the `hn career slugs` pointer, never guessed into a paced 404.
+  With `--location` naming another place, step 2 is instead the companies whose country ladder has a
+  pay split and no copy for that place.
   3. POOL (`--pool`) — companies in the newest persisted pool survey per cut (in-play rows only —
      the screen-gated pane gets no fetch budget) with no ladder. Survey rows only; the watchlist is
      never written.
-One company per fetch through `comp.get_ladder` (the provider's own 2s min-interval paces the run;
-the feed adds no second throttle). The run STOPS the first time the site refuses a request — any
-error status but a 404, or its empty-page answer — logs it by name and never retries inside the
-same run. A 404 (a slug the site does not know) is logged and the run continues.
+One company per fetch through `comp.get_ladder` (the provider's own min-interval paces the run;
+the feed adds no second throttle). A company the site shows only with an account is logged, set aside
+for 90 days and counted in the summary; the run continues. The run STOPS the first time the site
+refuses a request — any error status but a 404, or its empty-page answer — logs it by name and never
+retries inside the same run. A 404 (a slug the site does not know) is logged and the run continues.
 
 Every candidate writes one line to `role-hunt/comp/feed-log.jsonl` (`ts · slug · action
 fetched|skipped|error · reason`) — the did-it-run audit, next to the cache it feeds. `--notify`
@@ -32,7 +35,6 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -43,6 +45,8 @@ from harness import clock
 from harness.autocommit import CommitOutcome, commit_path
 from harness.career import comp as compmod
 from harness.career.pool import pool_dir
+from harness.career.providers.levels_auth import signed_in_at
+from harness.career.providers.levels_mcp import SignInRequired
 from harness.career.watchlist import load_watchlist
 from harness.errors import ProviderError
 from harness.settings import overlay_get
@@ -52,8 +56,10 @@ PRODUCER = "ladders"
 KIND = "ladder_feed"
 LOG_NAME = "feed-log.jsonl"
 DEFAULT_LIMIT = 40
+SIGN_IN_REASON = "needs a levels.fyi sign-in"
+SIGN_IN_RECHECK_DAYS = 90  # the open set can grow; ask again this often, not every run
 
-Reason = Literal["stale", "watchlist", "pool"]
+Reason = Literal["stale", "watchlist", "place", "pool"]
 Action = Literal["fetched", "skipped", "error"]
 
 
@@ -78,6 +84,7 @@ class FeedPlan(BaseModel):
     ttl_days: int
     candidates: list[Candidate] = Field(default_factory=list)  # every candidate, in feed order
     unresolved: list[Skipped] = Field(default_factory=list)
+    sign_in: list[str] = Field(default_factory=list)  # slugs set aside: the site wants an account for them
     fresh: int = 0  # cached ladders inside the TTL for this key (the "N fresh" of the summary)
 
     @property
@@ -113,8 +120,14 @@ class FeedResult(BaseModel):
     def errors(self) -> int:
         return sum(1 for e in self.entries if e.action == "error")
 
+    @property
+    def sign_in(self) -> int:
+        return len(self.plan.sign_in) + sum(1 for e in self.entries if e.reason == SIGN_IN_REASON)
+
     def summary(self) -> str:
         s = f"ladders: {self.refreshed} refreshed, {self.new} new, {self.plan.fresh} fresh"
+        if self.sign_in:
+            s += f", {self.sign_in} need a sign-in"
         if self.errors:
             s += f", {self.errors} error{'s' if self.errors != 1 else ''}"
         if self.stopped:
@@ -148,6 +161,32 @@ def _age_days(stamp: str, now: datetime) -> int | None:
     if then.tzinfo is None:
         then = then.replace(tzinfo=UTC)
     return (now - then).days
+
+
+def _needs_sign_in(role_hunt: Path, now: datetime) -> set[str]:
+    """Slugs whose latest line in the feed log, within the recheck window, asked for an account. A
+    refusal from before the current sign-in says nothing now, so it does not count."""
+    since = signed_in_at()
+    try:
+        lines = log_path(role_hunt).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    last: dict[str, dict[str, Any]] = {}
+    for ln in lines:
+        try:
+            row = json.loads(ln)
+            last[str(row["slug"])] = row
+        except (ValueError, KeyError, TypeError):
+            continue
+    out = set()
+    for slug, row in last.items():
+        stamp = str(row.get("ts", ""))
+        age = _age_days(stamp, now)
+        if since is not None and age is not None and datetime.fromisoformat(stamp).timestamp() < since:
+            continue
+        if row.get("reason") == SIGN_IN_REASON and age is not None and age < SIGN_IN_RECHECK_DAYS:
+            out.add(slug)
+    return out
 
 
 def _cached_for_key(role_hunt: Path, key: str) -> dict[str, dict[str, Any]]:
@@ -245,9 +284,20 @@ def plan_feed(
         plan.candidates.append(cand)
         seen.add(cand.slug)
 
+    # A second place: only the companies whose country ladder the site answers in full. The watchlist
+    # was already asked there, so asking again here would only repeat its refusals.
+    elsewhere = location != compmod.DEFAULT_LOCATION
+    if elsewhere:
+        for slug, entry in _cached_for_key(role_hunt, f"{family}/{compmod.DEFAULT_LOCATION}").items():
+            if slug not in cached and any(lv.get("base") for lv in entry.get("levels", [])):
+                seen.add(slug)
+                plan.candidates.append(Candidate(
+                    slug=slug, company=str(entry.get("company") or slug), reason="place", detail=location
+                ))
+
     # (2) watchlist companies with no ladder for this key
     try:
-        wl = load_watchlist(tracker_path, root=role_hunt)
+        wl = None if elsewhere else load_watchlist(tracker_path, root=role_hunt)
     except ProviderError as e:
         plan.unresolved.append(Skipped(company="(watchlist)", reason=str(e)))
         wl = None
@@ -277,6 +327,10 @@ def plan_feed(
                 continue
             seen.add(slug)
             plan.candidates.append(Candidate(slug=slug, company=company, reason="pool", detail=detail))
+
+    gated = _needs_sign_in(role_hunt, now)
+    plan.sign_in = [c.slug for c in plan.candidates if c.slug in gated]
+    plan.candidates = [c for c in plan.candidates if c.slug not in gated]
     return plan
 
 
@@ -309,11 +363,11 @@ def run_feed(
     role_hunt: Path,
     plan: FeedPlan,
     *,
-    fetch: Callable[[str], str] | None = None,
+    fetch: compmod.LadderFetch | None = None,
     log: Path | None = None,
     now: datetime | None = None,
 ) -> FeedResult:
-    """Fetch the plan's selected candidates in order, one paced page each, logging every outcome.
+    """Fetch the plan's selected candidates in order, one paced call each, logging every outcome.
     `fetch` resolves at call time inside `get_ladder` (a test replaces the provider; the real
     provider's min-interval is the pacing). Stops on the first throttle-shaped refusal."""
     now = now or _now()
@@ -336,6 +390,8 @@ def run_feed(
                     slug=cand.slug,
                 )
                 entry = FeedEntry(ts=ts, slug=cand.slug, action="fetched", reason=cand.reason)
+            except SignInRequired:
+                entry = FeedEntry(ts=ts, slug=cand.slug, action="skipped", reason=SIGN_IN_REASON)
             except ProviderError as e:
                 entry = FeedEntry(ts=ts, slug=cand.slug, action="error", reason=str(e)[:400])
                 if is_throttle(e):

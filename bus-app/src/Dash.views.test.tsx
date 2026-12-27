@@ -11,10 +11,10 @@ const w = (id: string, view?: string): Widget => ({
 const dash = (...widgets: Widget[]): Dashboard => ({ lane: "x", title: "X", widgets });
 
 describe("dashboard views", () => {
-  const two = dash(w("tiles", "Growth"), w("board", "Defensive"), w("note"));
+  const two = dash(w("tiles", "All names"), w("board", "Defensive"), w("note"));
 
   it("lists the named views in first-appearance order", () => {
-    expect(dashboardViews(two)).toEqual(["Growth", "Defensive"]);
+    expect(dashboardViews(two)).toEqual(["All names", "Defensive"]);
   });
 
   it("has no toggle with fewer than two views", () => {
@@ -24,13 +24,13 @@ describe("dashboard views", () => {
 
   it("shows a view's widgets plus the ones that name none", () => {
     expect(inView(two, "Defensive").widgets.map((x) => x.id)).toEqual(["board", "note"]);
-    expect(inView(two, "Growth").widgets.map((x) => x.id)).toEqual(["tiles", "note"]);
+    expect(inView(two, "All names").widgets.map((x) => x.id)).toEqual(["tiles", "note"]);
   });
 
   it("falls back to the first view for none or an unknown one, and leaves a plain dashboard whole", () => {
     expect(inView(two, null).widgets.map((x) => x.id)).toEqual(["tiles", "note"]);
     expect(inView(two, "Gone").widgets.map((x) => x.id)).toEqual(["tiles", "note"]);
     const plain = dash(w("a"), w("b"));
-    expect(inView(plain, "Growth")).toBe(plain);
+    expect(inView(plain, "All names")).toBe(plain);
   });
 });

@@ -16,7 +16,9 @@ So the contact form is sent only where a provider's policy requires it. Never an
 
 from __future__ import annotations
 
+import threading
 import time
+from http.cookiejar import DefaultCookiePolicy
 
 import httpx
 
@@ -27,6 +29,21 @@ USER_AGENT = f"harness/{__version__}"
 CONTACT_USER_AGENT = f"{USER_AGENT} (+{PROJECT_URL})"  # only for hosts that require a contact
 
 _RETRY_STATUS = {429, 500, 502, 503, 504}
+
+_shared: httpx.Client | None = None
+_shared_lock = threading.Lock()
+
+
+def shared_client() -> httpx.Client:
+    """The process's one client for calls that bring none of their own. It keeps connections open, so
+    a verb that asks one host several times pays for the TLS handshake once. It stores no cookies:
+    calls stay independent of each other, as they were when each opened its own client."""
+    global _shared
+    with _shared_lock:
+        if _shared is None:
+            _shared = httpx.Client()
+            _shared.cookies.jar.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+        return _shared
 
 
 def get_with_retry(
@@ -58,7 +75,7 @@ def get_with_retry(
             if client is not None:
                 resp = client.get(url, params=params, headers=merged)
             else:
-                resp = httpx.get(
+                resp = shared_client().get(
                     url, params=params, headers=merged,
                     timeout=timeout, follow_redirects=follow_redirects,
                 )
@@ -105,16 +122,21 @@ def post_with_retry(
     *,
     json_body: dict[str, object] | None = None,
     headers: dict[str, str] | None = None,
+    client: httpx.Client | None = None,
     timeout: float = 30.0,
     retries: int = 3,
     base_delay: float = 1.0,
 ) -> httpx.Response:
-    """POST `url` with a JSON body, same retry/UA semantics as `get_with_retry` (Workday CXS et al.)."""
+    """POST `url` with a JSON body, same retry/UA semantics as `get_with_retry` (Workday CXS et al.).
+    A passed `client` keeps the connection open between calls and carries its own timeout."""
     merged = {"User-Agent": USER_AGENT, **(headers or {})}
     last: Exception | None = None
     for attempt in range(retries):
         try:
-            resp = httpx.post(url, json=json_body, headers=merged, timeout=timeout)
+            if client is not None:
+                resp = client.post(url, json=json_body, headers=merged)
+            else:
+                resp = shared_client().post(url, json=json_body, headers=merged, timeout=timeout)
             if resp.status_code in _RETRY_STATUS:
                 last = httpx.HTTPStatusError(
                     f"HTTP {resp.status_code}", request=resp.request, response=resp

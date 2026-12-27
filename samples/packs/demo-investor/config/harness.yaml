@@ -2,6 +2,8 @@
 # pack's config/harness.yaml wins over the corpus-resident file).
 finance:
   global_settings:
+    # The Holdings tab's risk figures (FICTIONAL prices): betas are measured against the pack's broad fund.
+    holdings: {market: VTI}
     # Exposure groups (the Holdings tab): how much of the account sits in a named set of holdings,
     # held directly and again with a stated fraction of each fund counted in. FICTIONAL sample numbers.
     exposure:
@@ -72,6 +74,7 @@ career:
     # anchor this persona negotiates from (FICTIONAL sample value).
     comp_anchor:
       anchor_tc: 320000
+      target_liquid: 480000
       bands: [staff, principal]
 
 watchmen:
@@ -85,3 +88,22 @@ watchmen:
       - {label: org.example.console.backup, state: exited, last_exit: 0}
       - {label: org.example.console.serve, state: running}
       - {label: org.example.console.ladders, state: exited, last_exit: 1}
+
+# The House tab: an INVENTED town and invented finances (scripts/gen_sample_house.py writes its data).
+house:
+  global_settings:
+    area:
+      note: "the area this sample persona is looking in"
+      loop: [[-40.24, 35.22], [-40.1, 35.24], [-39.97, 35.19], [-39.93, 35.08], [-40.02, 35.0], [-40.19, 35.01], [-40.27, 35.1]]
+    metro: "Port Ellery, ZZ"
+    money:
+      accounts: [taxable, cash]
+      reserves:
+        - {label: "an emergency fund", amount: 30000}
+      paycheck_week: 1850
+      living_month: 4200
+      rent_month: 1900
+      lumps:
+        - {month: 3, amount: 9000, label: "bonus"}
+    costs: {closing_pct: 2, tax_pct: 1.1, insurance_month: 160, upkeep_pct: 1, conforming_limit: 500000}
+    start: {price: 480000, price_range: [250000, 900000], down_pct: 20, min_sqft: 1800, min_lot: 5000}

@@ -29,7 +29,8 @@ Three rules hold everywhere:
 
 ## A lane
 
-`src/harness/<lane>/` has the same layers in each of the three lanes:
+`src/harness/<lane>/` has the same layers in finance, career and travel; the smaller lanes (`house`, `beads`,
+`bus` and the rest) keep the ones they need:
 
 | Layer | Where | What it does |
 |---|---|---|

@@ -123,6 +123,13 @@ class ResponseCache:
             path.write_text(json.dumps(raw))
         return raw, False
 
+    def prune(self) -> None:
+        """Delete this cache's own files that are past their time. For a cache whose keys carry dates,
+        which would otherwise grow by a day's worth every day."""
+        for path in self.directory.glob("*.json"):
+            if not is_fresh(path, self.ttl_s):
+                path.unlink(missing_ok=True)
+
     def entries(self) -> Iterator[Any]:
         """Every stored response, any age, in file-name order; an unreadable file is skipped."""
         if not self.directory.is_dir():

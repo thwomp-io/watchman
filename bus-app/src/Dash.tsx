@@ -19,9 +19,9 @@ import ProjectionTiles, { type ProjectionData } from "./ProjectionTiles";
 import HoldingsGrid, { type HoldingsData } from "./HoldingsGrid";
 import NudgeCards, { type NudgeData } from "./NudgeCards";
 import PoolTiles, { type PoolData } from "./PoolTiles";
-import RoleTiles, { type RolesData } from "./RoleTiles";
+import OpeningsTab from "./OpeningsTab";
 import CampaignBoard, { type CampaignData } from "./CampaignBoard";
-import LaddersGrid, { type LaddersData } from "./LaddersGrid";
+import PayTab from "./PayTab";
 import BankTiles from "./BankTiles";
 import OptionTiles from "./OptionTiles";
 import TripConditions from "./TripConditions";
@@ -50,8 +50,9 @@ import ConditionBars, { type ConditionsData } from "./ConditionBars";
 import SessionBand, { type Venue } from "./SessionBand";
 import RailBoard, { type GlobalPayload } from "./RailBoard";
 import RatesPanel, { type RatesData } from "./RatesPanel";
-import type {
-  BarsReport, CorrelationReport, DayGL, DestinationDossier as DossierData, DestinationIndex, MarketOverview,
+import type { OpeningsBoard, PayView,
+  BarsReport, CorrelationReport, DayGL, DestinationDossier as DossierData, DestinationIndex, HoldingsView, HouseView,
+  MarketOverview,
   FareMatrix as FareMatrixData, OptionBank, TripConditionsReport, VisitBank, VisitSchedule,
 } from "./generated/contracts";
 import type { BusEvent, Dashboard, DirDoc, NewsItem, SurfaceState, Widget, WireDigest } from "./types";
@@ -71,6 +72,8 @@ import GatesBoard from "./viz/GatesBoard";
 import BeadTree from "./viz/BeadTree";
 import Calendar from "./viz/Calendar";
 import { useNav } from "./nav";
+import House from "./House";
+import Holdings from "./Holdings";
 import DefensiveBoard, { type DefensiveData, type ParamValues } from "./DefensiveBoard";
 import FailureNote, { toFailure } from "./FailureNote";
 import { preprocessLinks, VaultImage } from "./VaultZone";
@@ -559,6 +562,8 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
           {widget.kind === "projections" && (
             <ProjectionTiles data={pluck(state.data, widget.value_path) as ProjectionData} />
           )}
+          {widget.kind === "holdingsview" && <Holdings data={pluck(state.data, widget.value_path) as HoldingsView} />}
+          {widget.kind === "house" && <House data={pluck(state.data, widget.value_path) as HouseView} />}
           {widget.kind === "defensive" && (
             <DefensiveBoard
               data={pluck(state.data, widget.value_path) as DefensiveData}
@@ -575,13 +580,14 @@ function WidgetCard({ lane, widget, forceTick }: { lane: string; widget: Widget;
             <PoolTiles data={pluck(state.data, widget.value_path) as PoolData} />
           )}
           {widget.kind === "roles" && (
-            <RoleTiles lane={lane} data={pluck(state.data, widget.value_path) as RolesData} />
+            <OpeningsTab lane={lane} data={pluck(state.data, widget.value_path) as OpeningsBoard | undefined} />
           )}
           {widget.kind === "campaign" && (
             <CampaignBoard data={pluck(state.data, widget.value_path) as CampaignData} />
           )}
           {widget.kind === "ladders" && (
-            <LaddersGrid data={pluck(state.data, widget.value_path) as LaddersData} />
+            // `comp --all --json` carries the tab's own contract under `pay`
+            <PayTab data={(pluck(state.data, widget.value_path) as { pay?: PayView } | undefined)?.pay} />
           )}
           {widget.kind === "bank" && (
             <BankTiles data={pluck(state.data, widget.value_path) as VisitBank} />
@@ -1039,7 +1045,7 @@ export default function Dash({ reloadKey }: { reloadKey?: string } = {}) {
       )}
       {current && shown && !expandedWidget && (
         isStudioManaged(current) && !compact
-          ? <StudioGrid dashboard={shown.dashboard} forceTick={allTick} editable={unlocked}
+          ? <StudioGrid key={current.lane} dashboard={shown.dashboard} forceTick={allTick} editable={unlocked}
                         onCommit={(cells, activeId) => commitLayout(current, cells, activeId, shown.dashboard)} />
           : <div className={`dash-grid lane-${current.lane}`} key={`${current.lane}:${shown.view ?? ""}`}>
               {shown.dashboard.widgets.map((w) =>
@@ -1187,7 +1193,7 @@ export function migrateLegacyLayouts(d: Dashboard, cols: number): Dashboard {
         || wg.kind === "defensive" || wg.kind === "pool" || wg.kind === "ladders" || wg.kind === "bank"
         || wg.kind === "options" ? 6
       : wg.kind === "destinations" || wg.kind === "fares" ? 5
-      : wg.kind === "dossier" ? 9
+      : wg.kind === "dossier" || wg.kind === "house" || wg.kind === "holdingsview" ? 9
       // the timeline is a full day axis + its chips, unclipped: ~830px (7 × 110 + margins)
       : wg.kind === "schedule" ? 7
       // role tiles: two chip rows + the on-profile pane; the campaign: the in-flight cards + the calendar
@@ -1205,6 +1211,9 @@ export function migrateLegacyLayouts(d: Dashboard, cols: number): Dashboard {
   return { ...d, widgets, owner: "user" };
 }
 
+// Rendered with `key={lane}`, on the component and never on the div inside it: the width hook observes the
+// element it first mounted with, so replacing only that element leaves it reading a detached node, whose
+// width is 0, and every panel lands at the left edge.
 function StudioGrid({ dashboard, forceTick, editable, onCommit }: {
   dashboard: Dashboard;
   forceTick: number;
@@ -1221,7 +1230,7 @@ function StudioGrid({ dashboard, forceTick, editable, onCommit }: {
     static: !editable,
   }));
   return (
-    <div className={`studio-grid${editable ? " editing" : ""}`} key={dashboard.lane} ref={containerRef}>
+    <div className={`studio-grid${editable ? " editing" : ""}`} ref={containerRef}>
       {mounted && (
         <GridLayout
           width={width}

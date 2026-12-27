@@ -18,37 +18,140 @@
           "level": "L3",
           "median_tc": 266000,
           "yoe": "0\u20132",
-          "title": null
+          "title": null,
+          "p10_tc": 213000,
+          "p90_tc": 335000,
+          "base": 213000,
+          "stock": 32000,
+          "bonus": 21000
         },
         {
           "level": "L4",
           "median_tc": 359000,
           "yoe": "2\u20135",
-          "title": "Software Engineer II"
+          "title": "Software Engineer II",
+          "p10_tc": 287000,
+          "p90_tc": 452000,
+          "base": 255000,
+          "stock": 75000,
+          "bonus": 29000
         },
         {
           "level": "L5",
           "median_tc": 479000,
           "yoe": "5\u20138",
-          "title": "Senior Software Engineer"
+          "title": "Senior Software Engineer",
+          "p10_tc": 383000,
+          "p90_tc": 604000,
+          "base": 297000,
+          "stock": 144000,
+          "bonus": 38000
         },
         {
           "level": "L6",
           "median_tc": 638000,
           "yoe": "8\u201312",
-          "title": "Staff Software Engineer"
+          "title": "Staff Software Engineer",
+          "p10_tc": 510000,
+          "p90_tc": 804000,
+          "base": 338000,
+          "stock": 249000,
+          "bonus": 51000
         },
         {
           "level": "L7",
           "median_tc": 825000,
           "yoe": "12+",
-          "title": "Principal Software Engineer"
+          "title": "Principal Software Engineer",
+          "p10_tc": 660000,
+          "p90_tc": 1040000,
+          "base": 363000,
+          "stock": 396000,
+          "bonus": 66000
         }
       ],
       "mix": {
         "base": 263450,
         "stock": 167650,
         "bonus": 47900
+      },
+      "note": null,
+      "fetched_at": "2026-08-20T12:00:00+00:00",
+      "source": "sample-pack",
+      "attribution": "Fictional sample data (demo pack) \u2014 not from levels.fyi"
+    },
+    "software-engineer/lakeport-metro-area": {
+      "company": "Confluent",
+      "slug": "confluent",
+      "family": "software-engineer",
+      "location": "lakeport-metro-area",
+      "currency": "USD",
+      "url": "https://example.invalid/sample-pack/confluent",
+      "generated": "2026-08-20T12:00:00+00:00",
+      "last_updated": "September 8, 2026",
+      "median_tc": 512000,
+      "high_tc": 1411000,
+      "levels": [
+        {
+          "level": "L3",
+          "median_tc": 285000,
+          "yoe": "0\u20132",
+          "title": null,
+          "p10_tc": 228000,
+          "p90_tc": 359000,
+          "base": 228000,
+          "stock": 34000,
+          "bonus": 23000
+        },
+        {
+          "level": "L4",
+          "median_tc": 384000,
+          "yoe": "2\u20135",
+          "title": "Software Engineer II",
+          "p10_tc": 307000,
+          "p90_tc": 484000,
+          "base": 273000,
+          "stock": 81000,
+          "bonus": 31000
+        },
+        {
+          "level": "L5",
+          "median_tc": 512000,
+          "yoe": "5\u20138",
+          "title": "Senior Software Engineer",
+          "p10_tc": 410000,
+          "p90_tc": 645000,
+          "base": 317000,
+          "stock": 154000,
+          "bonus": 41000
+        },
+        {
+          "level": "L6",
+          "median_tc": 683000,
+          "yoe": "8\u201312",
+          "title": "Staff Software Engineer",
+          "p10_tc": 546000,
+          "p90_tc": 861000,
+          "base": 362000,
+          "stock": 266000,
+          "bonus": 55000
+        },
+        {
+          "level": "L7",
+          "median_tc": 882000,
+          "yoe": "12+",
+          "title": "Principal Software Engineer",
+          "p10_tc": 706000,
+          "p90_tc": 1111000,
+          "base": 388000,
+          "stock": 423000,
+          "bonus": 71000
+        }
+      ],
+      "mix": {
+        "base": 281600,
+        "stock": 179200,
+        "bonus": 51200
       },
       "note": null,
       "fetched_at": "2026-08-20T12:00:00+00:00",

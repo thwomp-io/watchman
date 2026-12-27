@@ -191,7 +191,7 @@ export interface Widget {
   // Parameters the widget's command takes ({name} placeholders in its args). The viewer may change
   // them; the console door checks each value against this declaration before the verb runs.
   params?: Record<string, WidgetParam> | null;
-  // A named view of the dashboard this widget belongs to ("Growth", "Defensive"). When a
+  // A named view of the dashboard this widget belongs to ("All names", "Defensive"). When a
   // dashboard's widgets name two or more views, the tab shows a toggle and renders one view's
   // widgets at a time; a widget with no view shows in every one.
   view?: string | null;

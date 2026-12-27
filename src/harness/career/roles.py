@@ -466,6 +466,22 @@ def attach_openings(tracker: Path, role_hunt: Path, pool: dict[str, Any]) -> dic
     return pool
 
 
+def scan_items(
+    tracker: Path, role_hunt: Path, *, today: date | None = None
+) -> tuple[list[RoleItem], list[RoleItem], list[CompanyScan], str]:
+    """(in-play items, screen-gated items, the scan, its date) for the latest scan on disk."""
+    scans, as_of = CareerService(tracker, role_hunt_root=role_hunt).latest_scan()
+    pool = merge_pool(tracker, role_hunt)
+    anchor = anchor_tc()
+    items, gated = build_roles(
+        scans, as_of=as_of or "", pool=pool, anchor=anchor, bands=rarity_bands(role_hunt),
+        cat=load_role_catalogue(role_hunt), home=home_area(), role_hunt=role_hunt,
+        today=today or clock.today(), ladders=ladder_index(role_hunt, pool, anchor),
+        aliases=levels_aliases(role_hunt, scans),
+    )
+    return items, gated, scans, as_of or ""
+
+
 def roles_payload(
     tracker: Path,
     role_hunt: Path,
@@ -477,17 +493,8 @@ def roles_payload(
 ) -> dict[str, Any]:
     """The `hn career roles --json` contract (RolesReport). `location`: all | us (drops outside-US)
     | home (home area + remote US + unknown). `company`: a slug or name; "auto"/None = every company."""
-    svc = CareerService(tracker, role_hunt_root=role_hunt)
-    scans, as_of = svc.latest_scan()
-    today = today or clock.today()
-    pool = merge_pool(tracker, role_hunt)
-    anchor = anchor_tc()
-    bands = rarity_bands(role_hunt)
-    items, gated = build_roles(
-        scans, as_of=as_of or "", pool=pool, anchor=anchor, bands=bands,
-        cat=load_role_catalogue(role_hunt), home=home_area(), role_hunt=role_hunt, today=today,
-        ladders=ladder_index(role_hunt, pool, anchor), aliases=levels_aliases(role_hunt, scans),
-    )
+    items, gated, _, as_of = scan_items(tracker, role_hunt, today=today)
+    anchor, bands = anchor_tc(), rarity_bands(role_hunt)
     every = items
     if company and company != "auto":
         want = slugify(company)
@@ -500,7 +507,7 @@ def roles_payload(
     if new_only:
         items = [r for r in items if r.new]
     return RolesReport(
-        as_of=as_of or "",
+        as_of=as_of,
         anchor=anchor,
         bands=bands,
         filters=RoleFilters(new=new_only, location=location, company=company or "auto"),

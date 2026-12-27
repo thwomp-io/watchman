@@ -32,4 +32,6 @@ class CompanyScan(BaseModel):
     matched: list[Opening] = []
     total_open: int = 0  # board-wide posting count before title filters
     error: str | None = None
+    kept_from: str | None = None  # the board failed; `matched` is this earlier scan's, by date
+    capped: list[str] = []  # keywords that hit the search cap: the board holds more than `matched`
     skipped: str | None = None  # ats=none companies: why there's nothing to query

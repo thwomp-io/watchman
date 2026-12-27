@@ -18,7 +18,6 @@ from harness.finance.models import (
     TrapMap,
 )
 from harness.finance.providers.base import ProviderError
-from harness.finance.providers.news_provider import fetch_recent_filings
 from harness.finance.scorecards import next_print_from_cards
 
 if TYPE_CHECKING:
@@ -32,9 +31,9 @@ def gates(svc: FinanceService,  *, horizon_days: int = 30) -> GatesBoard:
     macro rows read the seed's macro_events verbatim. Built for the Plans tab's
     countdown bars, where a widget refresh must not cost a full pulse run."""
     from datetime import date as _date
+    from datetime import timedelta
 
-    from harness.finance.providers.nasdaq_provider import fetch_earnings_date
-    from harness.finance.watch_state import EarningsDateCache
+    from harness.finance.watch import announced_dates, estimated_prints
 
     seed = svc.reader.read_portfolio()
     today = clock.today()
@@ -44,8 +43,9 @@ def gates(svc: FinanceService,  *, horizon_days: int = 30) -> GatesBoard:
     )
 
     # held-name prints — confirmed (nasdaq, day-TTL cache) first, cadence estimate fallback
-    earnings_cache = EarningsDateCache.load()
-    earnings_dirty = False
+    stocks = [h.symbol for h in seed.holdings if h.asset_type == "stock"] if clock.pinned() is None else []
+    announced, _ = announced_dates(stocks, today)
+    estimates = estimated_prints(svc, [s for s in stocks if announced.fresh(s, today) is None], today)
     for h in seed.holdings:
         if h.asset_type != "stock":
             continue
@@ -57,14 +57,7 @@ def gates(svc: FinanceService,  *, horizon_days: int = 30) -> GatesBoard:
                     date=day.isoformat(), days=(day - today).days, confirmed=False,
                 ))
             continue
-        ed = earnings_cache.fresh(h.symbol, today)
-        if ed is None:
-            try:
-                ed = fetch_earnings_date(h.symbol)
-                earnings_cache.put(ed, today)
-                earnings_dirty = True
-            except ProviderError:
-                ed = None
+        ed = announced.fresh(h.symbol, today)
         if ed is not None:
             days = (ed.report_date - today).days
             if 0 <= days <= horizon_days:
@@ -76,31 +69,18 @@ def gates(svc: FinanceService,  *, horizon_days: int = 30) -> GatesBoard:
                 ))
             continue
         # cadence fallback (honest estimate; unresolvable symbols skip silently — ETF-shaped)
-        cik = svc.cik_for(h.symbol)
-        if not cik:
+        estimate, problem = estimates.get(h.symbol) or (None, "")
+        if problem:
+            board.notes.append(problem)
+        if estimate is None or estimate.days_out is None:
             continue
-        try:
-            from harness.finance.research import estimate_next_print
-
-            est = estimate_next_print(fetch_recent_filings(cik, limit=14))
-        except ProviderError as e:
-            board.notes.append(f"{h.symbol} print estimate failed: {e}")
-            continue
-        if not est:
-            continue
-        try:
-            est_date = _date.fromisoformat(est.split()[1])
-        except (ValueError, IndexError):
-            continue
-        days = (est_date - today).days
-        if 0 <= days <= horizon_days:
+        if 0 <= estimate.days_out <= horizon_days:
             board.gates.append(GateItem(
                 kind="print", symbol=h.symbol,
                 label=f"{h.symbol} print (est)",
-                date=est_date.isoformat(), days=days, confirmed=False,
+                date=(today + timedelta(days=estimate.days_out)).isoformat(), days=estimate.days_out,
+                confirmed=False,
             ))
-    if earnings_dirty:
-        earnings_cache.save()
 
     # macro events — the seed's calendar verbatim, inside the horizon
     for ev in seed.macro_events:

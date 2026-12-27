@@ -7,7 +7,7 @@
   "widgets": [
     {
       "id": "roles",
-      "title": "Openings — role items, by fit",
+      "title": "Openings by company",
       "kind": "roles",
       "source": {
         "type": "command",
@@ -19,6 +19,7 @@
           "roles",
           "--company",
           "{symbol}",
+          "--board",
           "--json"
         ],
         "cwd": "."
@@ -35,58 +36,6 @@
       "columns": [],
       "tickers": [],
       "rows": 4,
-      "layout": null
-    },
-    {
-      "id": "matrix",
-      "title": "Hiring map — company × role shape",
-      "kind": "viz",
-      "source": {
-        "type": "command",
-        "cmd": "uv",
-        "args": [
-          "run",
-          "hn",
-          "career",
-          "shortlist",
-          "--json"
-        ],
-        "cwd": "."
-      },
-      "refresh": "manual",
-      "span": 2,
-      "value_path": "matrix",
-      "prefix": null,
-      "suffix": null,
-      "signed": null,
-      "title_path": null,
-      "symbols": [],
-      "symbols_from": null,
-      "columns": [],
-      "tickers": [],
-      "rows": 3,
-      "layout": null
-    },
-    {
-      "id": "scans",
-      "title": "Openings scans",
-      "kind": "doc_series",
-      "source": {
-        "type": "file",
-        "path": "role-hunt/discoveries"
-      },
-      "refresh": "local60s",
-      "span": 2,
-      "value_path": null,
-      "prefix": null,
-      "suffix": null,
-      "signed": null,
-      "title_path": null,
-      "symbols": [],
-      "symbols_from": null,
-      "columns": [],
-      "tickers": [],
-      "rows": 3,
       "layout": null
     }
   ]

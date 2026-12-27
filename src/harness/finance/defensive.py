@@ -316,6 +316,18 @@ def roster_from_config(raw: object) -> Roster:
                   float(target) if target is not None else None, profiles)
 
 
+def roster_symbols() -> frozenset[str]:
+    """The names on the configured defensive roster, less the screened-out ones; empty with no
+    roster, or one that does not read (the Defensive view itself says why)."""
+    from harness.settings import overlay_get
+
+    try:
+        roster = roster_from_config(overlay_get("finance", "defensive"))
+    except DefensiveError:
+        return frozenset()
+    return frozenset(roster.symbols) - roster.screened_out
+
+
 # --- the records: what the filings say, written by the user ----------------------------------------
 
 RECORDS_VERSION = 1
@@ -755,8 +767,7 @@ def build_view(
     if path is not None:
         try:
             params = [p for p in load_params(path) if p.symbol in set(roster.symbols)]
-            quotes = {q.symbol: q.price for q in svc.quote([p.symbol for p in params])
-                      if q.available and q.price is not None} if params else {}
+            quotes = svc.valuation_prices([p.symbol for p in params])
             contract = build_contract(params, quotes, {}, filings=BankFilings.load().names,
                                       ranges=BankRanges.load().names)
             bank = {e["symbol"]: e for e in contract["projections"]}

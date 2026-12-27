@@ -19,6 +19,13 @@ def _no_exchange_calendar(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _own_cache(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """No test reads or writes this machine's cache: a kept answer would hide a request from the test
+    that expects one, and a fixture's answer would reach the real console."""
+    monkeypatch.setenv("HARNESS_CACHE_DIR", str(tmp_path_factory.mktemp("cache")))
+
+
+@pytest.fixture(autouse=True)
 def _real_clock(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Every test starts on the machine's clock. Loading a sample pack pins the process's clock
     (`HARNESS_NOW`), and a pin left behind would date every later test in the run."""

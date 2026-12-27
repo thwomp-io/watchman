@@ -1,0 +1,80 @@
+# FICTIONAL sample decisions: an invented reader's words about invented holdings. Not advice.
+# The Holdings tab reads this file; the format is at the top of harness/finance/holdings_view.py.
+as_of: "2026-08-18"
+since: "2026-03-02"
+drawdown_limit_pct: 40
+basis_on_since: {VTI: 196400.0, VXUS: 61180.0, BND: 50470.0, AAPL: 33650.0, MSFT: 25320.0, COST: 21150.0, ORCL: 47296.0}
+positions:
+- symbol: VTI
+  decision: build
+  name: "Total US market"
+  job: "Most of the US stock market in one fund"
+  quote: "This is the plan. Everything else has to earn its place next to it"
+  quote_date: "2026-08-18"
+  source: finance/plans/2026-08-orcl-diversification-plan.md
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: VXUS
+  decision: build
+  name: "International"
+  job: "The rest of the world, at a fifth of the stock money"
+  quote: "I keep putting this one off and I should not"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: "It passes a fifth of the stock money"
+  decided: "2026-08-18"
+- symbol: AAPL
+  decision: hold
+  name: "Apple"
+  job: "Phones, and the services sold on them"
+  quote: "Happy to own it, no reason to add"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: "Services growth stalls for two reports"
+  decided: "2026-08-18"
+- symbol: MSFT
+  decision: hold
+  name: "Microsoft"
+  job: "Business software and cloud"
+  quote: "I would buy it again at this price"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: null
+  what_changed: price
+  decided: "2026-08-18"
+- symbol: BND
+  decision: hold
+  name: "US bonds"
+  job: "What the property tax gets paid from in a bad year"
+  revisit_if: null
+  decided: "2026-08-18"
+- symbol: COST
+  decision: decide
+  name: "Costco"
+  job: "Warehouse stores that live on membership fees"
+  quote: "Love the store, not sure about the price"
+  quote_date: "2026-08-18"
+  source: null
+  revisit_if: "The September report"
+  what_changed: price
+  decided: "2026-08-18"
+- symbol: ORCL
+  decision: leaving
+  name: "Oracle"
+  job: "Stock from an old job"
+  quote: "It got this big by accident"
+  quote_date: "2026-08-18"
+  source: finance/plans/2026-08-orcl-diversification-plan.md
+  revisit_if: "The next scheduled window"
+  what_changed: view
+  decided: "2026-08-18"
+moves:
+- {from: [ORCL], to: [VTI], usd: 17300, state: ticket, ref: finance/execution/2026-06-18-orcl-trim.md}
+- {from: [ORCL], to: [VXUS], usd: 12000, state: draft, ref: finance/plans/2026-08-orcl-diversification-plan.md}
+checks:
+- {date: "2026-09-10", confirmed: false, label: "Oracle report", symbols: [ORCL]}
+- {date: "2026-09-24", confirmed: false, label: "Costco report", symbols: [COST]}
+- {date: "2026-10-01", confirmed: true, label: "Quarterly review", symbols: []}
+- {date: "2026-10-28", confirmed: false, label: "Microsoft report", symbols: [MSFT]}
+- {date: "2026-10-29", confirmed: false, label: "Apple report", symbols: [AAPL]}
+- {date: "2026-12-15", confirmed: true, label: "Tax-loss check on the 2025 lot", symbols: [ORCL]}

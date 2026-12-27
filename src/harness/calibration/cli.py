@@ -6,12 +6,12 @@ import datetime as _dt
 import json
 
 import typer
-from rich.console import Console
 from rich.table import Table
 
 from harness import clock
 from harness._cli import ReportingGroup
 from harness.calibration.ledger import Calibration, Entry, EntryError, propose
+from harness.console_out import VerbConsole
 from harness.errors import HarnessError, UsageError
 from harness.settings import BaseToolkitSettings
 
@@ -22,7 +22,7 @@ app = typer.Typer(
     help="Scored predictions: a claim, a probability and a test logged before the outcome, resolved "
     "later, and scored (Brier and reliability) per owner.",
 )
-console = Console()
+console = VerbConsole()
 
 
 def _ledger() -> Calibration:

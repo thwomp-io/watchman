@@ -201,23 +201,37 @@ def build_index(
 # ————— queries —————
 
 
+_tables: tuple[list[str], tuple[set[str], dict[str, frozenset[str]]]] | None = None
+
+
+def _slug_tables(slugs: list[str]) -> tuple[set[str], dict[str, frozenset[str]]]:
+    """(the slugs as a set, each slug's words), built once for a loaded index: a scan resolves
+    hundreds of names against the same tens of thousands of companies."""
+    global _tables
+    if _tables is None or _tables[0] is not slugs:
+        _tables = (slugs, (set(slugs), {s: frozenset(s.split("-")) for s in slugs}))
+    return _tables[1]
+
+
 def resolve_slug_in_index(index: dict[str, Any], name: str) -> tuple[str | None, list[str]]:
     """(exact slug or None, candidates). Exact = the slugified name is a listed company. Candidates
     (when no exact hit) = slugs starting with the slugified name, then slugs containing every
     token of the name — ranked short-first so 'Example' offers example-games before example-games-korea."""
     slugs: list[str] = index.get("companies", [])
     guess = slugify(name)
-    have = set(slugs)
+    have, words = _slug_tables(slugs)
     if guess in have:
         return guess, []
     tokens = [t for t in guess.split("-") if t]
     starts = [s for s in slugs if s.startswith(guess)]
-    contains = [s for s in slugs if s not in starts and all(t in s.split("-") for t in tokens)]
+    begun = set(starts)
+    contains = [s for s in slugs if s not in begun and words[s].issuperset(tokens)]
     # Third tier: a distinctive token on its own ('Grafana Labs' is listed as `grafana`, 'Acme
     # Games Studio' as `acme-games`). Short/generic tokens (labs, games, of, inc) never qualify.
     seen = set(starts) | set(contains)
     strong = [t for t in tokens if len(t) >= 5 and t not in _GENERIC]
-    loose = [s for s in slugs if s not in seen and any(s == t or s.startswith(t + "-") for t in strong)]
+    loose = [s for s in slugs if strong and s not in seen
+             and any(s == t or s.startswith(t + "-") for t in strong)]
     cands = sorted(starts, key=len) + sorted(contains, key=len) + sorted(loose, key=len)
     return None, cands[:12]
 

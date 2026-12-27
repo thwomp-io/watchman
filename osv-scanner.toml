@@ -18,6 +18,14 @@ reason = "zbus_names via zbus (Linux-only D-Bus under the notification/single-in
 id = "RUSTSEC-2026-0372"
 reason = "zvariant_derive via zbus (Linux-only D-Bus under the notification/single-instance plugins); no fix published"
 
+# zbus 5.19.0 (RUSTSEC-2026-0724, fixed in 6.9.0): another program on the user's own session bus can stop the
+# shell reading from it, which costs notifications and the single-instance check on Linux. The copy we choose
+# is on 6.9.0; this one is pinned to 5.x by tauri-plugin-notification 2.8.1 and tauri-plugin-single-instance
+# 2.5.5, the newest stable releases. Remove this entry when a stable release of both moves to zbus 6.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0724"
+reason = "zbus 5.x via the stable Tauri plugins (Linux desktop only, session bus); 6.9 needs their next major"
+
 # pillow (GHSA-rr9w-vmjp-9cg9, published 2026-12-21, every version through 13.0.0, no fixed version):
 # ImageMath's integer divide and modulo crash the process on INT32_MIN by -1. ACCEPTED: nothing here
 # uses ImageMath (`grep -rn ImageMath src` is empty; tests/test_no_imagemath.py keeps it so), and the

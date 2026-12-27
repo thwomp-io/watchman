@@ -15,6 +15,7 @@ projections:
     ref_price: 152.40
     as_of: 2026-08-12
     provenance: finance/research/prints/JNJ-2026-07-15.md
+    sector: Healthcare
     notes: >-
       An income holding modeled honestly: single-digit growth, a mid-teens multiple. The grid's job
       here is to show that the return is the dividend plus a little, not to find upside.
@@ -29,6 +30,7 @@ projections:
     ref_price: 169.80
     as_of: 2026-08-12
     provenance: finance/research/prints/PG-2026-07-29.md
+    sector: "Consumer defensive"
     notes: >-
       Priced for its stability. Modeled upside is thin; the position earns its seat on the dividend
       streak and the low correlation to the growth names the sleeve doesn't hold.
@@ -43,6 +45,7 @@ projections:
     ref_price: 62.70
     as_of: 2026-08-12
     provenance: finance/research/compares/2026-06-16-income-sleeve.md
+    sector: "Consumer defensive"
     notes: >-
       The most defensive name in the book. The band exists so the Holdings tab can appraise the
       entry; nobody is buying this for the modeled 12-month return.
@@ -57,6 +60,7 @@ projections:
     ref_price: 248.10
     as_of: 2026-08-12
     provenance: finance/research/prints/JPM-2026-07-14.md
+    sector: "Financial services"
     notes: >-
       The income sleeve's one cyclical. The multiple band is deliberately tight — banks re-rate on
       the credit cycle, not on earnings beats, and the plan sizes the position for that.
@@ -71,6 +75,7 @@ projections:
     ref_price: 274.80
     as_of: 2026-08-12
     provenance: finance/research/prints/IBM-2026-07-22.md
+    sector: Technology
     notes: >-
       The career-accumulated position being unwound into bonds on a schedule. The BAD Q2 print
       pulled the growth band down; the entry-level appraisal on the Holdings tab shows why the
@@ -86,6 +91,7 @@ projections:
     ref_price: 245.48
     as_of: 2026-08-12
     provenance: watchlist note — no filed print card yet; re-anchor at the first graded print
+    sector: Healthcare
     notes: >-
       Watchlist candidate for the income sleeve; the immunology franchise transition is the debate.
       Re-anchor from a filed print before any entry decision.

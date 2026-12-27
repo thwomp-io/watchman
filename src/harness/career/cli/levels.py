@@ -158,3 +158,19 @@ def industries(
     for s, v in rows:
         console.print(f"  {s:<28} {BASE}/industry/{s}   [dim]{len(v.get('locations', []))} geo pages[/dim]")
     console.print(f"[dim]{len(rows)} industries[/dim]")
+
+
+def levels_login() -> None:
+    """Sign in to levels.fyi's free agent server through the browser. You approve it on their page; this
+    keeps a token on this machine. It opens pay by level for companies beyond the 40 or so open to all."""
+    from harness.career.providers import levels_auth
+
+    levels_auth.login(say=lambda text: console.print(text, markup=False, soft_wrap=True))
+    console.print("[green]signed in to levels.fyi[/green] · `hn career comp --refresh-stale` fetches with it")
+
+
+def levels_logout() -> None:
+    """Forget the levels.fyi sign-in kept on this machine."""
+    from harness.career.providers import levels_auth
+
+    console.print("signed out of levels.fyi" if levels_auth.logout() else "not signed in to levels.fyi")

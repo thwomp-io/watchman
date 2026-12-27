@@ -28,9 +28,13 @@ from functools import cache
 IN, NEUTRAL, OFF = "in", "neutral", "off"
 
 # (label, lane, tokens) — evaluated in this order. Token = whole word or phrase, plural "s" allowed.
-# Phrases that look in-lane but are facilities work — checked before everything else.
+# Phrases that look in-lane but are facilities or client work — checked before everything else.
 _PRE_OFF: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("Data center / Facilities", OFF, ("physical security", "security officer", "security guard")),
+    ("Data center / Facilities", OFF, (
+        "physical security", "security officer", "security guard", "data center security design",
+    )),
+    # client-services titles, whatever the practice is called ("Principal Consultant, Incident Response")
+    ("Business / GTM", OFF, ("consultant", "solution specialist", "solutions specialist")),
 )
 _STRONG: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("SRE / Reliability", IN, (

@@ -4,17 +4,17 @@ lane performs is into its OWN derived-cache dir (the generated ticket docs)."""
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 from rich.table import Table
 
 from harness._cli import ReportingGroup
+from harness.console_out import VerbConsole
 
 app = typer.Typer(
     cls=ReportingGroup,
     no_args_is_help=True,
     help="Read-only board over the tracker's beads export",
 )
-console = Console()
+console = VerbConsole()
 
 TICKETS_REL = "ops/beads"
 

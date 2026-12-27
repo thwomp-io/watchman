@@ -29,11 +29,15 @@ def _ladder_feed(
     notify: bool,
     commit: bool,
     as_json: bool,
+    location: str,
 ) -> None:
     """`comp --refresh-stale`: plan → (dry-run: print it) → run → log → one bus event → commit."""
     from harness.career import ladder_feed as feed
+    from harness.career.listings import refresh_listed
 
-    plan = feed.plan_feed(root, get_settings().tracker_path, limit=limit, include_pool=include_pool)
+    plan = feed.plan_feed(
+        root, get_settings().tracker_path, limit=limit, include_pool=include_pool, location=location
+    )
     if dry_run:
         if as_json:
             console.print_json(json.dumps(plan.model_dump()))
@@ -50,6 +54,8 @@ def _ladder_feed(
         if not plan.candidates:
             console.print("[dim]nothing to do — every ladder is fresh[/dim]")
         return
+    if why := refresh_listed():
+        console.print(f"[yellow]the list of traded companies was not refreshed[/yellow]: {why}")
     res = feed.run_feed(root, plan)
     published = feed.publish_summary(res) if notify else False
     committed = feed.commit_run(root, get_settings().tracker_path, res, notify=notify) if commit else None
@@ -202,12 +208,13 @@ def _show_ladder(
     console.print(
         f"[bold]{ladder.company}[/bold] ({ladder.slug}) — {fam} · {loc} · {ladder.currency} · {how}"
     )
-    line = f"Median TC [bold]{compmod.fmt_money(ladder.median_tc)}[/bold]"
-    if ladder.high_tc:
-        line += f" · high {compmod.fmt_money(ladder.high_tc)}"
-    if ladder.last_updated:
-        line += f" · site updated {ladder.last_updated}"
-    console.print(line)
+    if ladder.median_tc:
+        line = f"Median TC [bold]{compmod.fmt_money(ladder.median_tc)}[/bold]"
+        if ladder.high_tc:
+            line += f" · high {compmod.fmt_money(ladder.high_tc)}"
+        if ladder.last_updated:
+            line += f" · site updated {ladder.last_updated}"
+        console.print(line)
     if ladder.mix:
         m = ladder.mix
         console.print(
@@ -218,10 +225,12 @@ def _show_ladder(
         t = Table(show_header=True, header_style="bold", pad_edge=False)
         t.add_column("Level")
         t.add_column("Median TC", justify="right")
-        t.add_column("YOE")
+        t.add_column("10th–90th", justify="right")
+        t.add_column("Base · stock · bonus (avg)", justify="right")
         t.add_column("Title (site-stated)")
         for lv in ladder.levels:
-            t.add_row(lv.level, compmod.fmt_money(lv.median_tc), lv.yoe or "—", lv.title or "—")
+            t.add_row(lv.level, compmod.fmt_money(lv.median_tc), compmod.fmt_range(lv), compmod.fmt_mix(lv),
+                      lv.title or "—")
         console.print(t)
     else:
         console.print(f"[yellow]{ladder.note}[/yellow]")
@@ -313,7 +322,7 @@ def comp(
         with unattended(LADDERS_JOB, report=notify):
             _ladder_feed(
                 root, limit=limit, include_pool=pool, dry_run=dry_run, notify=notify, commit=commit,
-                as_json=as_json,
+                as_json=as_json, location=location,
             )
         return
     if all_cached:

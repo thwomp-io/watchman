@@ -3,11 +3,10 @@ sign-colored number formatters."""
 
 from __future__ import annotations
 
-from rich.console import Console
-
+from harness.console_out import VerbConsole
 from harness.finance.service import FinanceService
 
-console = Console()
+console = VerbConsole()
 
 
 def finance_service(feed: str = "iex") -> FinanceService:
