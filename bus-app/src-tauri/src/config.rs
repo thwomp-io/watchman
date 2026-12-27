@@ -169,157 +169,6 @@ fn augment_path_with(current: &str, candidates: &[String], sep: char) -> String 
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keeps_inherited_path_as_suffix_and_never_duplicates() {
-        // "/" exists on every unix; use it as a stand-in candidate so the test is FS-stable.
-        let candidates = ["/".to_string()];
-        // Already present -> no change.
-        let already = "/usr/bin:/:/bin";
-        assert_eq!(augment_path_with(already, &candidates, ':'), already);
-        // Absent -> prepended, original preserved as suffix, exactly once.
-        let out = augment_path_with("/usr/bin:/bin", &candidates, ':');
-        assert_eq!(out, "/:/usr/bin:/bin");
-        assert_eq!(out.split(':').filter(|p| *p == "/").count(), 1);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn save_writes_the_config_owner_only_and_keeps_it_across_resaves() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("harness-config-perms-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let path = dir.join(".config/harness/bus-app.json");
-        let cfg = default_config();
-        save_to(&path, &cfg).expect("first save");
-        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600, "bus-app.json must be owner-only (it can carry bus_token)");
-        // No temp file left behind, and a re-save over the existing file holds the mode.
-        assert!(!path.with_extension("json.tmp").exists());
-        save_to(&path, &cfg).expect("second save");
-        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600);
-        // The .bak path takes the same restriction (the load() unreadable-registry branch).
-        let bak = path.with_extension("json.bak");
-        fs::write(&bak, "{not json").unwrap();
-        fs::set_permissions(&bak, fs::Permissions::from_mode(0o644)).unwrap();
-        restrict_to_owner(&bak);
-        assert_eq!(fs::metadata(&bak).unwrap().permissions().mode() & 0o777, 0o600);
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn nonexistent_candidates_are_skipped() {
-        let candidates = ["/no/such/dir/xyzzy".to_string()];
-        assert_eq!(augment_path_with("/usr/bin", &candidates, ':'), "/usr/bin");
-    }
-
-    #[test]
-    fn empty_inherited_path_yields_bare_prefix() {
-        assert_eq!(augment_path_with("", &["/".to_string()], ':'), "/");
-    }
-
-    #[test]
-    fn windows_semicolon_separator_never_splits_drive_colons() {
-        // Splitting a Windows PATH on ':' would shred `C:\…` entries; with ';' the drive colons
-        // survive. Existing dir = "/" so the candidate passes is_dir() on any test host; the
-        // SEPARATOR is what's under test.
-        let candidates = ["/".to_string()];
-        let win_path = r"C:\Windows\system32;C:\Users\u\.local\bin";
-        let out = augment_path_with(win_path, &candidates, ';');
-        assert_eq!(out, format!(r"/;{win_path}"));
-        // And a candidate already present under ';' isn't re-prepended.
-        let already = format!(r"/;{win_path}");
-        assert_eq!(augment_path_with(&already, &candidates, ';'), already);
-    }
-
-    #[test]
-    fn manifest_is_default_reads_the_flag_tolerating_comments_and_indent() {
-        assert!(manifest_is_default("name: x\ndefault: true\n"));
-        assert!(manifest_is_default("default: true  # the bundled default"));
-        assert!(manifest_is_default("  default: true")); // indented
-        assert!(!manifest_is_default("default: false"));
-        assert!(!manifest_is_default("name: x\n# default: true (commented out)"));
-        assert!(!manifest_is_default("defaulting: true")); // key must be exactly `default`
-        assert!(!manifest_is_default("lanes:\n  - finance"));
-    }
-
-    #[test]
-    fn harness_home_prefers_nonblank_override_else_real_home() {
-        let real = PathBuf::from("/Users/real");
-        // override wins
-        assert_eq!(
-            harness_home_from(Some("/tmp/sandbox".into()), real.clone()),
-            PathBuf::from("/tmp/sandbox")
-        );
-        // blank / whitespace override is ignored -> real home
-        assert_eq!(harness_home_from(Some("   ".into()), real.clone()), real);
-        assert_eq!(harness_home_from(None, real.clone()), real);
-        // trimmed
-        assert_eq!(
-            harness_home_from(Some("  /tmp/sb  ".into()), real),
-            PathBuf::from("/tmp/sb")
-        );
-    }
-
-    #[test]
-    fn bundled_pack_detection_gates_the_demo_seal() {
-        // A pack under the repo samples dir is bundled (the demo-pack full seal engages)…
-        let bundled = samples_packs_dir().join("demo-investor");
-        assert!(is_bundled_pack(&bundled));
-        // …a personal pack anywhere else is not (blend semantics stay).
-        assert!(!is_bundled_pack(Path::new("/somewhere/else/my-pack")));
-    }
-
-    #[test]
-    fn bus_endpoint_resolves_local_remote_and_seal() {
-        let mut cfg = default_config();
-        // Default: local file (OOTB unchanged).
-        assert!(matches!(bus_endpoint(&cfg), BusEndpoint::Local(_)));
-        // bus_url set → remote; trailing slash normalized; token rides along.
-        cfg.bus_url = Some("http://bus-host.tailnet.example:8787/".into());
-        cfg.bus_token = Some(" secret ".into());
-        assert_eq!(
-            bus_endpoint(&cfg),
-            BusEndpoint::Remote { url: "http://bus-host.tailnet.example:8787".into(), token: "secret".into() }
-        );
-        // Missing token stays REMOTE (empty token) — the client errors actionably, never a
-        // silent local fallback the user opted out of.
-        cfg.bus_token = None;
-        assert_eq!(
-            bus_endpoint(&cfg),
-            BusEndpoint::Remote { url: "http://bus-host.tailnet.example:8787".into(), token: String::new() }
-        );
-        // Blank url = unset.
-        cfg.bus_url = Some("   ".into());
-        assert!(matches!(bus_endpoint(&cfg), BusEndpoint::Local(_)));
-        // Demo seal trumps remote: bundled pack active → the sealed local bus, never the network.
-        cfg.bus_url = Some("http://bus-host.tailnet.example:8787".into());
-        cfg.active_pack = Some(samples_packs_dir().join("demo-investor").display().to_string());
-        assert_eq!(
-            bus_endpoint(&cfg),
-            BusEndpoint::Local(demo_seal_state_dir().join("bus.db"))
-        );
-    }
-
-    #[test]
-    fn demo_seal_covers_the_bus_db() {
-        // The seal must reach the Inbox's direct bus.db read, not just spawns/file reads —
-        // a bundled pack active means a demo-scoped bus, never the real one.
-        let mut cfg = default_config();
-        cfg.active_pack = Some(samples_packs_dir().join("demo-investor").display().to_string());
-        assert_eq!(db_path(&cfg), demo_seal_state_dir().join("bus.db"));
-        // No pack (or a personal pack) → the normal resolution chain.
-        cfg.active_pack = None;
-        assert_ne!(db_path(&cfg), demo_seal_state_dir().join("bus.db"));
-        cfg.active_pack = Some("/somewhere/else/my-pack".into());
-        assert_ne!(db_path(&cfg), demo_seal_state_dir().join("bus.db"));
-    }
-}
-
 /// Where the app's bus lives: the local SQLite file (default) or a served bus over HTTP.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BusEndpoint {
@@ -663,4 +512,155 @@ pub fn load() -> AppConfig {
     cfg.active_pack = default_pack_dir().map(|p| p.to_string_lossy().into_owned());
     let _ = save(&cfg);
     cfg
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_inherited_path_as_suffix_and_never_duplicates() {
+        // "/" exists on every unix; use it as a stand-in candidate so the test is FS-stable.
+        let candidates = ["/".to_string()];
+        // Already present -> no change.
+        let already = "/usr/bin:/:/bin";
+        assert_eq!(augment_path_with(already, &candidates, ':'), already);
+        // Absent -> prepended, original preserved as suffix, exactly once.
+        let out = augment_path_with("/usr/bin:/bin", &candidates, ':');
+        assert_eq!(out, "/:/usr/bin:/bin");
+        assert_eq!(out.split(':').filter(|p| *p == "/").count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn save_writes_the_config_owner_only_and_keeps_it_across_resaves() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("harness-config-perms-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join(".config/harness/bus-app.json");
+        let cfg = default_config();
+        save_to(&path, &cfg).expect("first save");
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "bus-app.json must be owner-only (it can carry bus_token)");
+        // No temp file left behind, and a re-save over the existing file holds the mode.
+        assert!(!path.with_extension("json.tmp").exists());
+        save_to(&path, &cfg).expect("second save");
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        // The .bak path takes the same restriction (the load() unreadable-registry branch).
+        let bak = path.with_extension("json.bak");
+        fs::write(&bak, "{not json").unwrap();
+        fs::set_permissions(&bak, fs::Permissions::from_mode(0o644)).unwrap();
+        restrict_to_owner(&bak);
+        assert_eq!(fs::metadata(&bak).unwrap().permissions().mode() & 0o777, 0o600);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn nonexistent_candidates_are_skipped() {
+        let candidates = ["/no/such/dir/xyzzy".to_string()];
+        assert_eq!(augment_path_with("/usr/bin", &candidates, ':'), "/usr/bin");
+    }
+
+    #[test]
+    fn empty_inherited_path_yields_bare_prefix() {
+        assert_eq!(augment_path_with("", &["/".to_string()], ':'), "/");
+    }
+
+    #[test]
+    fn windows_semicolon_separator_never_splits_drive_colons() {
+        // Splitting a Windows PATH on ':' would shred `C:\…` entries; with ';' the drive colons
+        // survive. Existing dir = "/" so the candidate passes is_dir() on any test host; the
+        // SEPARATOR is what's under test.
+        let candidates = ["/".to_string()];
+        let win_path = r"C:\Windows\system32;C:\Users\u\.local\bin";
+        let out = augment_path_with(win_path, &candidates, ';');
+        assert_eq!(out, format!(r"/;{win_path}"));
+        // And a candidate already present under ';' isn't re-prepended.
+        let already = format!(r"/;{win_path}");
+        assert_eq!(augment_path_with(&already, &candidates, ';'), already);
+    }
+
+    #[test]
+    fn manifest_is_default_reads_the_flag_tolerating_comments_and_indent() {
+        assert!(manifest_is_default("name: x\ndefault: true\n"));
+        assert!(manifest_is_default("default: true  # the bundled default"));
+        assert!(manifest_is_default("  default: true")); // indented
+        assert!(!manifest_is_default("default: false"));
+        assert!(!manifest_is_default("name: x\n# default: true (commented out)"));
+        assert!(!manifest_is_default("defaulting: true")); // key must be exactly `default`
+        assert!(!manifest_is_default("lanes:\n  - finance"));
+    }
+
+    #[test]
+    fn harness_home_prefers_nonblank_override_else_real_home() {
+        let real = PathBuf::from("/Users/real");
+        // override wins
+        assert_eq!(
+            harness_home_from(Some("/tmp/sandbox".into()), real.clone()),
+            PathBuf::from("/tmp/sandbox")
+        );
+        // blank / whitespace override is ignored -> real home
+        assert_eq!(harness_home_from(Some("   ".into()), real.clone()), real);
+        assert_eq!(harness_home_from(None, real.clone()), real);
+        // trimmed
+        assert_eq!(
+            harness_home_from(Some("  /tmp/sb  ".into()), real),
+            PathBuf::from("/tmp/sb")
+        );
+    }
+
+    #[test]
+    fn bundled_pack_detection_gates_the_demo_seal() {
+        // A pack under the repo samples dir is bundled (the demo-pack full seal engages)…
+        let bundled = samples_packs_dir().join("demo-investor");
+        assert!(is_bundled_pack(&bundled));
+        // …a personal pack anywhere else is not (blend semantics stay).
+        assert!(!is_bundled_pack(Path::new("/somewhere/else/my-pack")));
+    }
+
+    #[test]
+    fn bus_endpoint_resolves_local_remote_and_seal() {
+        let mut cfg = default_config();
+        // Default: local file (OOTB unchanged).
+        assert!(matches!(bus_endpoint(&cfg), BusEndpoint::Local(_)));
+        // bus_url set → remote; trailing slash normalized; token rides along.
+        cfg.bus_url = Some("http://bus-host.tailnet.example:8787/".into());
+        cfg.bus_token = Some(" secret ".into());
+        assert_eq!(
+            bus_endpoint(&cfg),
+            BusEndpoint::Remote { url: "http://bus-host.tailnet.example:8787".into(), token: "secret".into() }
+        );
+        // Missing token stays REMOTE (empty token) — the client errors actionably, never a
+        // silent local fallback the user opted out of.
+        cfg.bus_token = None;
+        assert_eq!(
+            bus_endpoint(&cfg),
+            BusEndpoint::Remote { url: "http://bus-host.tailnet.example:8787".into(), token: String::new() }
+        );
+        // Blank url = unset.
+        cfg.bus_url = Some("   ".into());
+        assert!(matches!(bus_endpoint(&cfg), BusEndpoint::Local(_)));
+        // Demo seal trumps remote: bundled pack active → the sealed local bus, never the network.
+        cfg.bus_url = Some("http://bus-host.tailnet.example:8787".into());
+        cfg.active_pack = Some(samples_packs_dir().join("demo-investor").display().to_string());
+        assert_eq!(
+            bus_endpoint(&cfg),
+            BusEndpoint::Local(demo_seal_state_dir().join("bus.db"))
+        );
+    }
+
+    #[test]
+    fn demo_seal_covers_the_bus_db() {
+        // The seal must reach the Inbox's direct bus.db read, not just spawns/file reads —
+        // a bundled pack active means a demo-scoped bus, never the real one.
+        let mut cfg = default_config();
+        cfg.active_pack = Some(samples_packs_dir().join("demo-investor").display().to_string());
+        assert_eq!(db_path(&cfg), demo_seal_state_dir().join("bus.db"));
+        // No pack (or a personal pack) → the normal resolution chain.
+        cfg.active_pack = None;
+        assert_ne!(db_path(&cfg), demo_seal_state_dir().join("bus.db"));
+        cfg.active_pack = Some("/somewhere/else/my-pack".into());
+        assert_ne!(db_path(&cfg), demo_seal_state_dir().join("bus.db"));
+    }
 }
