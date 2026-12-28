@@ -731,7 +731,7 @@ dev = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "jinja2" },
-    { name = "mcp", extras = ["cli"], specifier = ">=2.4,<3" },
+    { name = "mcp", extras = ["cli"], specifier = ">=2.4.1,<3" },
     { name = "pillow" },
     { name = "pydantic", specifier = ">=2.7,<3" },
     { name = "pydantic-settings", specifier = ">=2.4,<3" },
